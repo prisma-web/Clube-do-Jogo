@@ -1,7 +1,7 @@
 "use client";
 
-import { LibraryAddButton } from "@/components/library/library-page";
-import { useEffect, useMemo, useState } from "react";
+import { LibraryAddButton } from "@/components/library/library-add-button";
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -17,29 +17,56 @@ import {
 } from "lucide-react";
 import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
-import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
-import { AccountLink } from "./user-menu";
+import { PublicChrome } from "./public-chrome";
+import { SessionRetry } from "./session-retry";
+import { AccountLink } from "./account-link";
 import { Rail } from "./shell/rail";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery, useClientSession, useNotificationBadges } from "@clube-do-jogo/client";
+import { keepLoading } from "@/lib/keep-loading";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
-import { ClubSwitcherSheet } from "./club-switcher";
+import { isSeededPath } from "@/lib/seeded-page";
+import { isRememberedMember } from "@/lib/member-hint";
+import { isBarePath, isPublicBrowsePath, showsSessionRetry } from "@/lib/session-paths";
+import { tabPrefetch } from "@/lib/link-prefetch";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { holdTriggerClass } from "./ui/hold-press";
-import { HoldListLayer } from "./ui/hold-list";
-import { HoldWheelLayer } from "./ui/hold-wheel";
+import { holdList } from "./ui/hold-list";
+import { holdWheel } from "./ui/hold-wheel";
+import { cancelAddToVote } from "./game/add-to-vote";
+import { closeAddToList } from "./game/add-to-list-store";
+import { closeRegistroSheet } from "./registros/registro-store";
 import { QuestMarker } from "./quest-marker";
+import { LateLayer, WhenEngaged } from "./when-engaged";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
-const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
+const loadHoldLayers = keepLoading(() => import("./ui/hold-layers").then((module) => ({ default: module.HoldLayers })));
+const loadGameSheets = keepLoading(() => import("./game/game-sheets-layer").then((module) => ({ default: module.GameSheetsLayer })));
+const loadClubSwitcher = keepLoading(() => import("./club-switcher").then((module) => ({ default: module.ClubSwitcherSheet })));
+const MEMBER_LAYERS = [loadHoldLayers, loadGameSheets, loadClubSwitcher];
+const HoldLayers = lazy(loadHoldLayers);
+const GameSheetsLayer = lazy(loadGameSheets);
+const ClubSwitcherSheet = lazy(loadClubSwitcher);
+
+function cancelHolds() {
+  holdList.cancel();
+  holdWheel.cancel();
+}
+
+function cancelGameSheets() {
+  closeRegistroSheet();
+  closeAddToList();
+  cancelAddToVote();
+}
+
 const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
 const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
 const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
@@ -56,9 +83,11 @@ function sectionLinks(club: Club | null) {
 }
 
 function NotificationsLink({ count, known }: { count: number; known: boolean }) {
+  const pathname = usePathname();
   return (
     <NextLink
       href="/atividade"
+      prefetch={tabPrefetch("/atividade", pathname)}
       aria-label={count ? `Notificações, ${count} não lidas` : "Notificações"}
       title="Notificações"
       className="relative grid size-11 shrink-0 place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label"
@@ -72,8 +101,6 @@ function NotificationsLink({ count, known }: { count: number; known: boolean }) 
 const SHOW_COSMIC_BACKGROUND_VIEW =
   process.env.NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW === "true";
 
-const BARE_ROUTES = ["/entrar", "/recuperar-senha", "/verificar"];
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { clubId, club, clubs } = useClub();
   const pathname = usePathname();
@@ -82,18 +109,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     authLoading,
     sessionKnown,
+    sessionUnavailable,
     selectedMonth: chosenMonth,
     isHistorical: chosenIsHistorical,
     activeCycle,
     cycles,
     theme,
-  } = useAppPick("user", "authLoading", "sessionKnown", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
+  } = useAppPick("user", "authLoading", "sessionKnown", "sessionUnavailable", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
   const clientSession = useClientSession();
   const queryClient = useQueryClient();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const cancelSwitcher = useCallback(() => setSwitcherOpen(false), []);
   const lastClub = useLastClub(club, clubs);
   const badges = useNotificationBadges();
   const section = sectionOf(pathname);
@@ -119,6 +148,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
   const litSection = tabPress.lit ?? section;
   useModalCloseFallback();
+
+  useLayoutEffect(() => {
+    const boot = document.documentElement.dataset;
+    if (sessionKnown) delete boot.bootMember;
+    if (!boot.bootMember) delete boot.bootWait;
+  }, [sessionKnown]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -151,7 +186,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
-      sectionLinks(club).forEach((item) => router.prefetch(item.href));
       if (!hasCycles || !clientSession.ready) return;
       void queryClient.prefetchQuery({ ...rankingQuery(clientSession, selectedMonth, isHistorical), staleTime: 60_000 });
     };
@@ -177,22 +211,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     hasCycles,
     isHistorical,
     queryClient,
-    router,
     selectedMonth,
     user,
     clubId,
-    club,
   ]);
 
 
-  if (
-    BARE_ROUTES.includes(pathname) ||
-    pathname.startsWith("/auth/") ||
-    pathname.startsWith("/convite/") ||
-    pathname.startsWith("/legal/")
-  )
-    return <>{children}</>;
-  if (sessionKnown && !user && isPublicBrowsePath(pathname)) return <PublicChrome>{children}</PublicChrome>;
+  if (sessionUnavailable && showsSessionRetry(pathname, isRememberedMember())) return <SessionRetry />;
+  if (isBarePath(pathname)) return <>{children}</>;
+  if (sessionKnown ? !user && isPublicBrowsePath(pathname) : isSeededPath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
   if (backgroundOnly && theme === "cosmic-campfire") {
@@ -302,6 +329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NextLink
                     key={item.id}
                     href={item.href}
+                    prefetch={tabPrefetch(item.href, pathname)}
                     scroll={false}
                     {...menu}
                     data-lit={lit}
@@ -348,10 +376,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </>
       )}
 
-      <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
-      <HoldWheelLayer />
-      <HoldListLayer />
-      <GameSheetsLayer />
+      <WhenEngaged ahead={MEMBER_LAYERS}>
+        <LateLayer cancel={cancelSwitcher}>
+          <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
+        </LateLayer>
+        <LateLayer cancel={cancelHolds}>
+          <HoldLayers />
+        </LateLayer>
+        <LateLayer cancel={cancelGameSheets}>
+          <GameSheetsLayer />
+        </LateLayer>
+      </WhenEngaged>
     </div>
   );
 }

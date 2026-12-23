@@ -7,6 +7,7 @@ import {
   isVoteChoice,
   legacyRankingScore,
   rankingScore,
+  rankingVoters,
   voteChoices,
 } from './ranking';
 import { shiftMonth } from './dates';
@@ -32,8 +33,6 @@ function item(title: string, totalPoints: number, wouldPlay: number, wouldNotPla
     myChoice: null,
     votesCount: wouldPlay + wouldNotPlay,
     completedCount: 0,
-    voters: [],
-    completedBy: [],
     playtimePoints: 3,
     ratingMultiplier: 0.8,
     totalPoints,
@@ -111,7 +110,7 @@ test('answering neutral counts as voted and joins the neutral group', () => {
   assert.deepEqual(neutral.choiceProfiles.would_play.map(entry => entry.id), ['bia']);
   assert.deepEqual(neutral.choiceCounts, { would_play: 1, neutral: 1, would_not_play: 1 });
   assert.equal(neutral.totalPoints, 0);
-  assert.deepEqual(neutral.voters.map(entry => entry.id).sort(), ['bia', 'caio', 'me']);
+  assert.deepEqual(rankingVoters(neutral).map(entry => entry.id).sort(), ['bia', 'caio', 'me']);
   assert.equal(neutral.votesCount, 3);
 });
 

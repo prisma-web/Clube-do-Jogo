@@ -4,6 +4,7 @@ import { memo, useCallback, useState } from "react";
 import { useGameMarks } from "@clube-do-jogo/client";
 import { firstSentence, gameCardFacts, gameMenuItems, gameScene, GAME_STATUS_LABELS, type Game, type GameMenuKey, type GameStatus } from "@clube-do-jogo/domain";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import { CatalogImage } from "@/components/catalog-image";
 import { useClub } from "@/components/club-context";
 import { statusIcons } from "@/components/diary/game-icons";
 import { personal, useDiary } from "@/components/diary/scope";
@@ -74,7 +75,7 @@ function GamePreview({ game }: { game: TileGame }) {
         aria-label={[game.title, facts].filter(Boolean).join(", ")}
         className="ui-pop pointer-events-none z-[410] w-80 overflow-hidden rounded-[18px] bg-bg-3 text-label shadow-[0_26px_60px_rgb(0_0_0/0.5),0_0_0_1px_var(--separator)]"
       >
-        {scene && <img src={scene} alt="" decoding="async" className="aspect-video w-full bg-fill-3 object-cover" />}
+        {scene && <CatalogImage src={scene} sizes="320px" alt="" decoding="async" className="aspect-video w-full bg-fill-3 object-cover" />}
         <span className="block px-4 pb-4 pt-3.5">
           <span className="block text-headline [overflow-wrap:anywhere]">{game.title}</span>
           {facts && <span className="mt-0.5 block text-footnote text-label-2">{facts}</span>}

@@ -13,6 +13,7 @@ import { resolvedImages, resolvedMugshots } from './images';
 import { useImageAvatar } from './AvatarCropSheet';
 import { imagesPath } from './paths';
 import { bounded, FEW_MAX, GAME_GALLERY_MAX, PLATFORM_CATALOG_MAX } from '@/ui/bounded';
+import { catalogSource, useCatalogSource } from '@/ui/catalog-image';
 import { prefetchHead } from '@/ui/prefetch-window';
 
 const GAME_MUGSHOTS_MAX = 40;
@@ -37,18 +38,27 @@ function AvatarPick({ selected, label, small, onPress }: { selected: boolean; la
   );
 }
 
+export function galleryCard(screen: number, count: number) {
+  const width = count === 1 ? screen - 32 : Math.round(screen * 0.84);
+  const height = Math.round(count === 1 ? (width * 9) / 16 : (width * 10) / 16);
+  return { width, height, imageWidth: Math.max(width, Math.ceil((height * 16) / 9)) };
+}
+
+function GalleryImage({ url, label, card }: { url: string; label: string; card: ReturnType<typeof galleryCard> }) {
+  const { source, fallBack } = useCatalogSource(url, card.imageWidth);
+  return <Image source={source} accessibilityLabel={label} contentFit="cover" recyclingKey={url} cachePolicy="memory-disk" onError={fallBack} style={{ width: card.width, height: card.height }} />;
+}
+
 export function GameGallery({ gameId, title, sources }: { gameId: string; title: string; sources: readonly string[] }) {
   const { width } = useWindowDimensions();
   const key = sources.join('\n');
   const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
   const avatar = useImageAvatar();
+  const card = galleryCard(width, images.length);
   useEffect(() => {
-    if (images.length) void Image.prefetch(prefetchHead(images), 'disk');
-  }, [images]);
+    if (images.length) void Image.prefetch(prefetchHead(images).map((url) => catalogSource(url, card.imageWidth)), 'disk');
+  }, [images, card.imageWidth]);
   if (!images.length) return null;
-  const single = images.length === 1;
-  const cardWidth = single ? width - 32 : Math.round(width * 0.84);
-  const cardHeight = Math.round(single ? (cardWidth * 9) / 16 : (cardWidth * 10) / 16);
   return (
     <View>
       <SectionHeader title="Galeria" />
@@ -57,9 +67,9 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
           {bounded(images, GAME_GALLERY_MAX).map((url, index) => {
             const selected = avatar.isCurrent(url);
             return (
-              <View key={`${url}-${index}`} style={{ width: cardWidth, height: cardHeight }}>
-                <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: cardWidth, height: cardHeight }}>
-                  <Image source={url} accessibilityLabel={`Cena ${index + 1} de ${title}`} contentFit="cover" recyclingKey={url} cachePolicy="memory-disk" style={{ width: cardWidth, height: cardHeight }} />
+              <View key={`${url}-${index}`} style={{ width: card.width, height: card.height }}>
+                <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: card.width, height: card.height }}>
+                  <GalleryImage url={url} label={`Cena ${index + 1} de ${title}`} card={card} />
                 </Press>
                 {avatar.enabled ? <AvatarPick selected={selected} label={selected ? imageAvatarLabels.adjust : imageAvatarLabels.use} onPress={() => avatar.choose(url, imageAvatarLabels.imageOf(title), imageAvatarLabels.galleryDone)} /> : null}
               </View>

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Star } from "lucide-react";
 import { formatAverageRating, type RatingScale } from "@clube-do-jogo/domain";
 import { GameCollection, type GameEntry } from "@/components/game/game-card";
-import { CoverGrid } from "@/components/home/desktop/cover-tile";
+import { CoverGrid } from "@/components/home/desktop/cover-grid";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { Game } from "@/lib/types";
 import { useCoverGrid } from "./use-cover-grid";
@@ -21,6 +21,8 @@ function gameEntry(game: Game, scale: RatingScale): GameEntry {
     ),
   };
 }
+
+const COVERS_IN_VIEW = 4;
 
 export function CatalogGames({ games }: { games: readonly Game[] }) {
   const [scale] = useRatingScale();
@@ -40,5 +42,5 @@ export function CatalogGames({ games }: { games: readonly Game[] }) {
       })),
     [entries, games],
   );
-  return covers ? <CoverGrid tiles={tiles} /> : <GameCollection entries={entries} />;
+  return covers ? <CoverGrid tiles={tiles} /> : <GameCollection entries={entries} eagerCovers={COVERS_IN_VIEW} />;
 }

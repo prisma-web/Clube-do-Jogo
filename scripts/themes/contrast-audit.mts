@@ -73,7 +73,7 @@ const visits: Visit[] = [
 
 const CARD_SEPARATION = 1.1;
 const readingRpcs = new Set([
-  'can_read_library', 'club_capabilities', 'club_ranking', 'follow_suggestions', 'friend_activity',
+  'can_read_library', 'club_capabilities', 'club_ranking', 'club_ranking_compact', 'follow_suggestions', 'friend_activity',
   'game_club_relations', 'list_own_sessions', 'my_club_cards', 'profile_follows', 'profile_preview_access',
   'profile_preview_favorites', 'profile_preview_lists', 'profile_preview_logs', 'profile_preview_stats',
   'profile_stats', 'public_profile', 'session_assured', 'unread_notification_summary',

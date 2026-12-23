@@ -13,11 +13,16 @@ export function hasMemberHint(value: string | undefined): boolean {
   return value === "1";
 }
 
+export function isRememberedMember(): boolean {
+  return (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`);
+}
+
 export function rememberMember(signedIn: boolean) {
-  const hinted = (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`);
-  if (signedIn || hinted) document.cookie = hintCookie(signedIn, globalThis.location?.protocol === "https:");
+  if (signedIn || isRememberedMember()) document.cookie = hintCookie(signedIn, globalThis.location?.protocol === "https:");
 }
 
 export function landingRedirect(pathname: string, member: boolean): string | null {
   return pathname === "/" && member ? MEMBER_HOME : null;
 }
+
+export const memberBootScript = `if(document.cookie.split("; ").includes("${MEMBER_HINT_COOKIE}=1"))document.documentElement.dataset.bootMember="1"`;

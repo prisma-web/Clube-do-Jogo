@@ -44,10 +44,12 @@ export function withCoverAspect(url: string, aspect: string | null): string {
   return `${base}${base.includes('?') ? '&' : '?'}ar=${aspect}${rest}`;
 }
 
+export const containAbove = (frame = 3 / 4): number => Math.max(CONTAIN_MIN, frame * 1.1);
+
 export function coverFit(aspect: number | null | undefined, frame = 3 / 4): CoverFit | null {
   const value = Number(aspect);
   if (!(value > 0)) return null;
-  return value > Math.max(CONTAIN_MIN, frame * 1.1) ? 'contain' : 'cover';
+  return value > containAbove(frame) ? 'contain' : 'cover';
 }
 
 export function coverTier(width: number | null | undefined, hero = false): CoverTier {
@@ -55,30 +57,90 @@ export function coverTier(width: number | null | undefined, hero = false): Cover
   return Number(width) > 0 && Number(width) < COVER_THUMB_MAX ? 'thumb' : 'card';
 }
 
-export type CatalogVariantWidth = 200 | 400 | 640;
-export const COVER_VARIANT_WIDTHS = [200, 400] as const;
-export const SCREENSHOT_VARIANT_WIDTH = 640;
+export type CatalogVariantWidth = 160 | 200 | 320 | 400 | 640 | 960;
+type VariantKind = { original: RegExp; widths: readonly CatalogVariantWidth[]; full: number };
+const COVER: VariantKind = {
+  original: /(^|\/)(catalog\/covers\/[0-9a-f]{64})\.webp(?=[?#]|$)/,
+  widths: [200, 400],
+  full: 600,
+};
+const SCREENSHOT: VariantKind = {
+  original: /(^|\/)(catalog\/screenshots\/[0-9a-f]{64})\.webp(?=[?#]|$)/,
+  widths: [640, 960],
+  full: 1280,
+};
+const AVATAR: VariantKind = {
+  original: /(^|\/)(avatars\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{64})\.(?:webp|jpg|png)(?=[?#]|$)/,
+  widths: [160, 320],
+  full: 512,
+};
+const VARIANT_KINDS = [COVER, SCREENSHOT, AVATAR];
+const DENSE_RATIO = 2.5;
+const DENSE_COVER_MAX = 200;
+const DENSE_THUMB_PIXELS = 220;
+const PHONE_MAX = 440;
+export const DENSE_PHONE_MEDIA = `(max-width: ${PHONE_MAX}px) and (min-resolution: ${DENSE_RATIO}dppx)`;
+export const PHONE_SHOT_SIZES = `${DENSE_PHONE_MEDIA} 320px`;
 
-const CATALOG_ORIGINAL = /(^|\/)(catalog\/(?:covers|screenshots)\/[0-9a-f]{64})\.webp(?=[?#]|$)/;
+const variantKind = (url: unknown) =>
+  typeof url === 'string' ? VARIANT_KINDS.find((kind) => kind.original.test(url)) ?? null : null;
+
+export function imageVariantWidths(url: string): readonly CatalogVariantWidth[] {
+  return variantKind(url)?.widths ?? [];
+}
 
 export function catalogVariantUrl(url: string, width: CatalogVariantWidth): string {
-  if (typeof url !== 'string') return url;
-  return url.replace(CATALOG_ORIGINAL, (_, lead: string, path: string) => `${lead}${path}.w${width}.webp`);
+  const kind = variantKind(url);
+  return kind ? url.replace(kind.original, (_, lead: string, path: string) => `${lead}${path}.w${width}.webp`) : url;
 }
 
 export function isCatalogOriginal(url: unknown): boolean {
-  return typeof url === 'string' && CATALOG_ORIGINAL.test(url);
+  const kind = variantKind(url);
+  return kind === COVER || kind === SCREENSHOT;
 }
 
 export function coverVariantWidth(cssWidth: number | null | undefined, pixelRatio = 1): 200 | 400 | null {
-  const need = Number(cssWidth) * (Number(pixelRatio) > 0 ? Number(pixelRatio) : 1);
+  const width = Number(cssWidth);
+  const ratio = Number(pixelRatio) > 0 ? Number(pixelRatio) : 1;
+  const need = width * ratio;
   if (!(need > 0)) return null;
-  if (need <= 200) return 200;
-  return need <= 400 ? 400 : null;
+  const dense = ratio >= DENSE_RATIO;
+  if (need <= (dense ? DENSE_THUMB_PIXELS : 200)) return 200;
+  return need <= 400 || (dense && width <= DENSE_COVER_MAX) ? 400 : null;
 }
 
-export function tierVariantWidth(tier: CoverTier): 200 | 400 | null {
-  return tier === 'thumb' ? 200 : tier === 'card' ? 400 : null;
+export const isCatalogScreenshot = (url: unknown) => variantKind(url) === SCREENSHOT;
+
+export type CatalogImageSet = { src: string; srcSet: string };
+
+const variantSrcSet = (url: string, widths: readonly CatalogVariantWidth[]) =>
+  widths.map((width) => `${catalogVariantUrl(url, width)} ${width}w`).join(', ');
+
+export function catalogImageSet(url: unknown): CatalogImageSet | null {
+  const kind = variantKind(url);
+  if (!kind || typeof url !== 'string') return null;
+  const largest = kind.widths[kind.widths.length - 1];
+  return { src: catalogVariantUrl(url, largest), srcSet: `${variantSrcSet(url, kind.widths)}, ${url} ${kind.full}w` };
+}
+
+export function smallestCatalogImage(url: string): string {
+  return catalogImageFor(url, 1);
+}
+
+function screenshotVariantWidth(cssWidth: number, pixelRatio: number): CatalogVariantWidth | null {
+  if (cssWidth * pixelRatio <= 640) return 640;
+  return cssWidth * pixelRatio <= 960 || (pixelRatio >= DENSE_RATIO && cssWidth <= PHONE_MAX) ? 960 : null;
+}
+
+export function catalogImageFor(url: string, cssWidth: number | null | undefined, pixelRatio = 1): string {
+  const kind = variantKind(url);
+  const css = Number(cssWidth);
+  if (!kind || !(css > 0)) return url;
+  const width =
+    kind === COVER ? coverVariantWidth(css, pixelRatio)
+    : kind === SCREENSHOT ? screenshotVariantWidth(css, pixelRatio)
+    : kind.widths.find((candidate) => css * pixelRatio <= candidate);
+  return width ? catalogVariantUrl(url, width) : url;
 }
 
 const LOCAL_COVER = /^\/api\/local-catalog\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/cover(?:\?([^#]*))?$/i;

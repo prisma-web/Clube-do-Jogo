@@ -8,7 +8,8 @@ delete process.env.MAINTENANCE_MODE;
 
 const { cfBackend } = await import('../../apps/web/src/lib/cf-backend');
 const { proxy } = await import('../../apps/web/src/proxy');
-const { MEMBER_HINT_COOKIE } = await import('../../apps/web/src/lib/member-hint');
+const { hasMemberHint, MEMBER_HINT_COOKIE } = await import('../../apps/web/src/lib/member-hint');
+const { showsSessionRetry } = await import('../../apps/web/src/lib/session-paths');
 
 const visit = (path: string, cookie?: string) =>
   proxy(new NextRequest(`https://clube.example${path}`, { headers: cookie ? { cookie } : {} }));
@@ -37,4 +38,11 @@ test('in Cloudflare mode the hint only decides /', async () => {
     const response = await visit(path, hint);
     assert.equal(response.headers.get('x-middleware-next'), '1', path);
   }
+});
+
+test('a member whose session could not be confirmed goes from / to a page that offers to try again', async () => {
+  const response = await visit('/', hint);
+  const { pathname } = new URL(response.headers.get('location') ?? '');
+  assert.equal(showsSessionRetry(pathname, hasMemberHint('1')), true);
+  assert.equal(showsSessionRetry(pathname, hasMemberHint(undefined)), false);
 });

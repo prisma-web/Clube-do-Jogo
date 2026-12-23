@@ -27,7 +27,8 @@ mock.module('@supabase/ssr', {
 
 const { cfBackend } = await import('../../apps/web/src/lib/cf-backend');
 const { webCf } = await import('../../apps/web/src/lib/cf-ports');
-const { createClient, createDataPort } = await import('../../apps/web/src/lib/supabase/client');
+const { createDataPort } = await import('../../apps/web/src/lib/supabase/client');
+const { createClient } = await import('../../apps/web/src/lib/supabase/browser');
 const { proxy } = await import('../../apps/web/src/proxy');
 
 test('without NEXT_PUBLIC_CF_API_URL the web stays on Supabase', () => {

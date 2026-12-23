@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { mediaConfig } from "../../apps/web/src/lib/media-config.ts";
 import { AVATAR_IMAGE } from "../../packages/domain/src/media-image.ts";
 import { createMediaS3Client } from "../../apps/web/src/lib/media-s3.ts";
+import { putVariants } from "../../apps/web/src/lib/media-variants.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values: args } = parseArgs({
@@ -135,7 +136,10 @@ async function migrate(profile) {
     report.sourceBytes += source.length;
     report.storedBytes += stored.length;
     if (args.execute) {
-      if (!(await client.head(key))) await client.put(key, stored, { contentType: "image/webp", sha256: hash });
+      if (!(await client.head(key))) {
+        await putVariants(client, key, stored);
+        await client.put(key, stored, { contentType: "image/webp", sha256: hash });
+      }
       report.copied++;
     } else report.wouldCopy++;
     updates.push(`UPDATE public.profiles SET avatar_url = ${sqlText(`${config.publicUrl}/${key}`)} WHERE id = ${sqlText(profile.id)} AND avatar_url = ${sqlText(profile.avatar_url)};`);

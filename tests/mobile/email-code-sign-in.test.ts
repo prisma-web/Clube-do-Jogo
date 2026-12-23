@@ -93,6 +93,7 @@ beforeEach(() => {
   cf = createMobileCfBackend(
     { apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' },
     {
+      createCode: () => 'renewal-code-for-tests',
       storage: { getItem: async (key) => saved.get(key) ?? null, setItem: async (key, value) => void saved.set(key, value), removeItem: async (key) => void saved.delete(key) },
       fetch: async (input, init) => {
         const path = new URL(String(input)).pathname;

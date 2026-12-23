@@ -10,7 +10,7 @@ export interface ChangeBinding {
 export type TableChange = RealtimePostgresChangesPayload<Record<string, unknown>>;
 
 export interface ChangeListener {
-  onChange(change: TableChange): void;
+  onChange(change: TableChange, message?: Record<string, unknown>): void;
   onStatus?(status: string): void;
 }
 

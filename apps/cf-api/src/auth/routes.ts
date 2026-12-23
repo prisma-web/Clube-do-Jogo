@@ -130,6 +130,11 @@ function refreshTokenFrom(c: Context<AppEnv>, body: Body): { token: string; from
   return { token: cookie, fromCookie: true };
 }
 
+function renewalCodeFrom(body: Body): string | null {
+  const code = text(body.renewal_code);
+  return /^[A-Za-z0-9_-]{16,128}$/.test(code) ? code : null;
+}
+
 function setRefreshCookie(c: Context<AppEnv>, refreshToken: string): void {
   setCookie(c, REFRESH_COOKIE, refreshToken, {
     httpOnly: true,
@@ -261,18 +266,19 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
   });
 
   auth.post("/refresh", anonymous, async (c) => {
-    const source = refreshTokenFrom(c, await readBody(c));
+    const body = await readBody(c);
+    const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const outcome = await rotateRefreshToken(c.env.OPS_DB, source.token, now());
+    const outcome = await rotateRefreshToken(c.env, source.token, renewalCodeFrom(body), now());
     if (outcome.kind === "invalid" || outcome.kind === "reused") {
       if (source.fromCookie) clearRefreshCookie(c);
       return c.json({ error: outcome.kind === "reused" ? "refresh_token_reused" : "invalid_grant" }, 401);
     }
-    const body = await tokenBody(c.env, outcome.session, now());
-    if (outcome.kind === "grace") return c.json(body);
-    if (!source.fromCookie) return c.json({ ...body, refresh_token: outcome.refreshToken });
+    const tokens = await tokenBody(c.env, outcome.session, now());
+    if (outcome.kind === "grace") return c.json(tokens);
+    if (!source.fromCookie) return c.json({ ...tokens, refresh_token: outcome.refreshToken });
     setRefreshCookie(c, outcome.refreshToken);
-    return c.json(body);
+    return c.json({ ...tokens, rotated: true });
   });
 
   auth.post("/logout", anonymous, async (c) => {
@@ -281,7 +287,7 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    const revoked = await revokeSessions(c.env, source.token, renewalCodeFrom(body), scope, now());
     if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
     if (!revoked) return c.json({ error: "invalid_grant" }, 401);
     afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));

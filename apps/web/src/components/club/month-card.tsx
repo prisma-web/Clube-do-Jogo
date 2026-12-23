@@ -17,7 +17,7 @@ import { GameLink } from "@/components/game/game-link";
 import type { ClassProgressRow } from "@/components/progress-list";
 import { Avatar } from "@/components/ui/avatar";
 import { CoverTint, EdgeCover } from "@/components/ui/cover-card";
-import type { ClubCycle, Game } from "@/lib/types";
+import type { ClubCycle, CycleGame } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const MAX_FACES = 6;
@@ -65,15 +65,15 @@ function ClubLine({ rows, onOpen }: { rows: readonly ClassProgressRow[]; onOpen:
   );
 }
 
-export function MonthCard({ game, cycle, onOpenProgress }: { game: Game; cycle: ClubCycle; onOpenProgress: () => void }) {
+export function MonthCard({ game, cycle, onOpenProgress }: { game: CycleGame; cycle: ClubCycle; onOpenProgress: () => void }) {
   const { rows, onStatus } = useCycleProgress(game.id);
   const name = cycleGameName(cycle);
   const timing = cycleTiming(cycle, false);
   return (
     <section aria-label={`${name}: ${game.title}`} className="month-card">
-      <CoverTint src={game.image_url} />
+      <CoverTint src={game.image_url} sizes="280px" />
       <GameLink game={game} aria-hidden tabIndex={-1} draggable={false} className="month-card-cover">
-        <EdgeCover eager game={game} className="size-full" />
+        <EdgeCover eager sizes="280px" game={game} className="size-full" />
       </GameLink>
       <div className="month-card-text scene-text">
         <p className="flex items-baseline justify-between gap-4 text-subhead text-white/85">

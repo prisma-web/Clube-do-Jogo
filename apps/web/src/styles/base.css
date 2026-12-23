@@ -288,6 +288,25 @@
 .ui-alert[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;
 }
+@keyframes ui-disclose {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes ui-disclose-out {
+  to { opacity: 0; transform: translateY(-6px); }
+}
+.ui-disclosure[data-phase="opening"] {
+  animation: ui-disclose 300ms var(--ease-out-expo);
+}
+.ui-disclosure[data-phase="closing"] {
+  animation: ui-disclose-out 200ms var(--ease-out-soft) forwards;
+}
+.ui-disclosure-chevron {
+  transition: rotate 200ms var(--ease-out-soft);
+}
+.ui-disclosure-chevron[data-open="true"] {
+  rotate: 180deg;
+  transition: rotate 300ms var(--ease-out-expo);
+}
 @keyframes ui-tab-pop {
   40% { transform: scale(0.86); }
 }
@@ -324,6 +343,9 @@
   .ui-tab-pop {
     animation: none;
   }
+  .ui-disclosure-chevron[data-open] {
+    transition: none;
+  }
 }
 :root[data-reduce-motion="true"] :is(.ui-pop, .ui-alert)[data-state="open"],
 :root[data-reduce-motion="true"] .ui-push {
@@ -340,8 +362,22 @@
 :root[data-reduce-motion="true"] .ui-tab-pop {
   animation: none;
 }
+:root[data-reduce-motion="true"] .ui-disclosure-chevron[data-open] {
+  transition: none;
+}
 :root[data-reduce-motion="true"] :is(.ui-pop, .ui-alert)[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;
+}
+
+html:not([data-boot-member]) .boot-member,
+html[data-boot-member] .boot-visitor {
+  display: none !important;
+}
+html[data-boot-wait] .boot-content {
+  visibility: hidden;
+}
+html[data-boot-member] .boot-content :is(input, button) {
+  pointer-events: none;
 }
 
 img[data-arrival="pending"] {

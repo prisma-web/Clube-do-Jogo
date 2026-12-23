@@ -17,8 +17,12 @@ The Supabase project is a live production database with real data that must be p
 - Take a backup (or establish another recoverable path) before any migration with data risk.
 - After applying migrations, verify migration history, critical table counts and affected flows.
 - CI applies migrations, not people. On merge to `master`, `.github/workflows/db-migrations.yml`
-  applies each file in `supabase/migrations/` that `supabase_migrations.schema_migrations` does
-  not record, one transaction per file, and records it in that transaction.
+  applies to the Neon `clube-app` each file in `supabase/migrations/` that `app_migrations.history`
+  does not record, one transaction per file: the file rewritten by `infra/neon-app/rewrite.pl`, then
+  `infra/neon-app/002`, `003` and `004`, then the history row. Write migrations as before (`auth.uid()`,
+  `auth.users`); never apply one by hand. The frozen Supabase project receives none. The gate refuses a
+  migration that changes an object those three files define, because CI would restore their version:
+  change the file too and add `-- ci: neon-layer-updated <what changed>` to the migration.
 - The Vercel deploy of the same merge runs at the same time as the migration, in no fixed order.
   Every migration must work with the code that is live before the merge, and the merged code must
   work before the migration lands.
@@ -78,8 +82,8 @@ rule that only tool directives may be comments.
   views). No Supabase, React, Next, Expo or Node built-ins outside `*.test.ts`.
 - `packages/data` (`@clube-do-jogo/data`): club-scoped `DataClient` (`src/client.ts`) and its
   modules, API route contracts (`src/api-contracts.ts`), database types
-  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain` and
-  `@supabase/supabase-js`.
+  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain`,
+  `@supabase/supabase-js` and `@supabase/postgrest-js`.
   `src/port.ts` is the transport boundary: `DataPort` bundles `auth`, `realtime` and the PostgREST
   `database`, and `createSupabaseDataPort` is today's adapter (the web gets one from
   `createDataPort(clubId)`, the app from `getMobileDataPort(clubId)`). Screens, hooks and
@@ -107,6 +111,11 @@ rule that only tool directives may be comments.
   those by hand (`npm run test:domain` fails when they are stale). Web-only theme art (scenes, keyframes) stays in
   `apps/web/src/styles/themes/<id>.css` and reads tokens.
 
+- JavaScript a page downloads: `apps/web/js-budget.json` holds the limit in brotli KB, and CI fails above it.
+  Load code the first screen does not need with `dynamic(keepLoading(…))` or a layer inside `WhenEngaged`. To raise
+  a limit, build with the env of the `npm run build` step in `workspaces.yml`, run `npm run js-budget -- --update`
+  and say why in the PR.
+
 ### Generated files
 
 - `apps/web/src/styles/themes.generated.css` and `apps/mobile/src/theme/*.generated.*`:
@@ -128,7 +137,7 @@ rule that only tool directives may be comments.
 - Put new migrations in `supabase/migrations/` with a timestamp later than every existing one and
   regenerate `database.types.ts`. Editing a merged migration does not change production: CI applies
   each version once. A PR that deletes or renames a merged migration fails the `Database
-  migrations` check, which also scans the new files and applies them to a throwaway Postgres
+  migrations` check, which also scans the new files and applies them to a throwaway Neon-shaped Postgres
   (`npm run test:migrations` and `npm run test:migrations:e2e` locally).
-  `scripts/apply-migrations.sh plan|apply` is the script CI runs; `SUPABASE_DB_URL` must point at
+  `scripts/apply-migrations.sh plan|apply|baseline` is the script CI runs; `NEON_DB_URL` must point at
   the database.

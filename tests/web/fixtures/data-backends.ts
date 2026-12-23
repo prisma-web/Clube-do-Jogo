@@ -90,7 +90,9 @@ const CORS = {
 export async function fakeBackends(page: Page, context: BrowserContext, backend: Backend, baseURL: string) {
   const calls: Call[] = [];
   const tables = { ...TABLES };
-  const signIn: { signedOut: boolean; methods: string[]; start: ApiReply; verify: ApiReply } = {
+  const down = new Set<string>();
+  const signIn: { refresh: 'answer' | 'hang' | 'down'; signedOut: boolean; methods: string[]; start: ApiReply; verify: ApiReply } = {
+    refresh: 'answer',
     signedOut: false,
     methods: ['google', 'email_code'],
     start: { status: 202, json: { ok: true } },
@@ -123,6 +125,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
     if (method === 'OPTIONS') return reply(route, 200, null);
     if (path.startsWith('/auth/v1/user')) return reply(route, 200, legacy.user);
     if (path.startsWith('/auth/')) return reply(route, 200, {});
+    if (down.has(path)) return reply(route, 500, { code: 'XX000', message: 'fora do ar', details: null, hint: null });
     const result = rest(tables, method, path, body, (route.request().headers().accept ?? '').includes('pgrst.object'));
     return reply(route, result.status, result.json);
   };
@@ -132,6 +135,8 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   await page.route(`${CLOUDFLARE.api}/**`, (route) => {
     const { path, method, body } = record(route, 'api');
     if (method === 'OPTIONS') return reply(route, 200, null);
+    if (path === '/v1/auth/refresh' && signIn.refresh === 'hang') return new Promise<void>(() => {});
+    if (path === '/v1/auth/refresh' && signIn.refresh === 'down') return reply(route, 503, { error: 'unavailable' });
     if (path === '/v1/auth/refresh') return signIn.signedOut ? reply(route, 401, { error: 'invalid_grant' }) : reply(route, 200, SESSION);
     if (path === '/v1/auth/methods') return reply(route, 200, { methods: signIn.methods });
     if (path === '/v1/auth/email/start') return reply(route, signIn.start.status, signIn.start.json, signIn.start.headers);
@@ -156,6 +161,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   const stray = (call: Call) => (call.origin === 'supabase') === (backend === 'cloudflare') || stale(call);
   return {
     tables,
+    down,
     signIn,
     sent: (method: string, path: string) => calls.filter((call) => !stray(call) && call.method === method && call.path === path),
     strays: () => [...new Set(calls.filter(stray).map((call) => `${call.origin} ${call.method} ${call.path}${stale(call) ? ' as the stale member' : ''}`))].sort(),

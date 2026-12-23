@@ -8,7 +8,7 @@ export type ApiGateLimit = RateLimitBucket | "instance";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
 
 const instanceLimitedRead =
-  /^\/api\/(?:discover|explore|search(?:\/all)?|platforms\/search|games\/[^/]+(?:\/(?:reviews|lists))?|goty\/search-games|catalog\/requests|catalog\/games\/[^/]+)$/i;
+  /^\/api\/(?:discover|explore(?:\/(?:lists|people))?|search(?:\/all)?|lists\/[^/]+|platforms\/search|games\/[^/]+(?:\/(?:reviews|lists))?|goty\/search-games|catalog\/requests|catalog\/games\/[^/]+)$/i;
 
 export function apiGateLimit(method: string, path: string): ApiGateLimit {
   if ((method === "GET" || method === "HEAD") && instanceLimitedRead.test(path)) return "instance";
@@ -27,9 +27,13 @@ type ReadTimes = Map<string, number[]>;
 const memberReads: ReadTimes = new Map();
 const visitorReads: ReadTimes = new Map();
 
+function recentReads(reads: ReadTimes, actor: string, now: number): number[] {
+  return (reads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+}
+
 function allowInstanceRead(reads: ReadTimes, actor: string, limit = INSTANCE_READ_LIMIT): boolean {
   const now = Date.now();
-  const recent = (reads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+  const recent = recentReads(reads, actor, now);
   const allowed = recent.length < limit;
   if (allowed) recent.push(now);
   reads.delete(actor);
@@ -173,25 +177,15 @@ function logLimitOnce(message: string) {
 }
 
 function instanceVisitorGate(key: string): AnonymousGateResult {
+  if (recentReads(visitorReads, EVERY_VISITOR, Date.now()).length >= INSTANCE_VISITOR_LIMIT) return "limited";
   return allowInstanceRead(visitorReads, key) && allowInstanceRead(visitorReads, EVERY_VISITOR, INSTANCE_VISITOR_LIMIT) ? "ok" : "limited";
 }
 
-function countWithoutWorker(failure: string, key: string): AnonymousGateResult {
+function logCountedHere(failure: string) {
   logLimitOnce(`${failure} Each server counts visitors in memory meanwhile.`);
-  return instanceVisitorGate(key);
 }
 
-async function workerVisitorGate(apiUrl: string, address: string): Promise<AnonymousGateResult> {
-  const secret = process.env.VISITOR_LIMIT_SECRET;
-  if (!secret || !SENDABLE_SECRET.test(secret))
-    return countWithoutWorker(
-      `VISITOR_LIMIT_SECRET is ${secret ? "not a value a header can carry" : "not set"}.`,
-      await anonymousClientKey(address, instanceSecret),
-    );
-  const key = await anonymousClientKey(address, secret);
-  if (workerDaySpentUntil > Date.now()) return instanceVisitorGate(key);
-  if (refusedVisitor(EVERY_VISITOR) || refusedVisitor(key)) return "limited";
-  if (workerPausedUntil > Date.now()) return instanceVisitorGate(key);
+async function workerVerdict(apiUrl: string, secret: string, key: string): Promise<AnonymousGateResult | null> {
   if (workerPausedUntil) workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
   const response = await fetch(`${apiUrl}/v1/limits/visitor`, {
     method: "POST",
@@ -201,20 +195,22 @@ async function workerVisitorGate(apiUrl: string, address: string): Promise<Anony
   }).catch(() => null);
   if (!response) {
     workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
-    return countWithoutWorker("The cf-api Worker did not answer the visitor limit (no answer).", key);
+    logCountedHere("The cf-api Worker did not answer the visitor limit (no answer).");
+    return null;
   }
   const answer = (await response.json().catch(() => null)) as { verdict?: unknown; retryAfterSeconds?: unknown; error?: unknown } | null;
   const opensAt = Date.now() + Number(answer?.retryAfterSeconds ?? 0) * 1000;
   if (response.ok && answer?.verdict === "day") {
     workerDaySpentUntil = opensAt;
     logLimitOnce("Visitors used their daily calls to the cf-api Worker. Each server counts them in memory until 00:00 UTC.");
-    return instanceVisitorGate(key);
+    return null;
   }
   const result = response.ok ? verdicts.get(answer?.verdict) : undefined;
   if (!result) {
     const reason = typeof answer?.error === "string" ? answer.error : `HTTP ${response.status}`;
     workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
-    return countWithoutWorker(`The cf-api Worker refused the visitor limit (${reason}). Check VISITOR_LIMIT_SECRET here and in the Worker.`, key);
+    logCountedHere(`The cf-api Worker refused the visitor limit (${reason}). Check VISITOR_LIMIT_SECRET here and in the Worker.`);
+    return null;
   }
   workerPausedUntil = 0;
   loggedLimitFailures.clear();
@@ -222,7 +218,25 @@ async function workerVisitorGate(apiUrl: string, address: string): Promise<Anony
   return result;
 }
 
-export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
+export type RunAfterAnswer = (work: Promise<unknown>) => void;
+
+async function workerVisitorGate(apiUrl: string, address: string, runAfterAnswer?: RunAfterAnswer): Promise<AnonymousGateResult> {
+  const secret = process.env.VISITOR_LIMIT_SECRET;
+  if (!secret || !SENDABLE_SECRET.test(secret)) {
+    logCountedHere(`VISITOR_LIMIT_SECRET is ${secret ? "not a value a header can carry" : "not set"}.`);
+    return instanceVisitorGate(await anonymousClientKey(address, instanceSecret));
+  }
+  const key = await anonymousClientKey(address, secret);
+  if (workerDaySpentUntil > Date.now()) return instanceVisitorGate(key);
+  if (refusedVisitor(EVERY_VISITOR) || refusedVisitor(key)) return "limited";
+  if (workerPausedUntil > Date.now()) return instanceVisitorGate(key);
+  if (!runAfterAnswer) return (await workerVerdict(apiUrl, secret, key)) ?? instanceVisitorGate(key);
+  const counted = instanceVisitorGate(key);
+  if (counted === "ok") runAfterAnswer(workerVerdict(apiUrl, secret, key));
+  return counted;
+}
+
+export async function anonymousGate(headers: Headers, runAfterAnswer?: RunAfterAnswer): Promise<AnonymousGateResult> {
   const address = clientAddress(headers);
-  return cfBackend ? workerVisitorGate(cfBackend.apiUrl, address) : supabaseVisitorGate(address);
+  return cfBackend ? workerVisitorGate(cfBackend.apiUrl, address, runAfterAnswer) : supabaseVisitorGate(address);
 }

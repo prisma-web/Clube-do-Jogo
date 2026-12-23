@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { catalogVariantUrl, isCatalogOriginal, parseLocalCover, probeImage, usableImageUrl, type CatalogVariantWidth } from "@clube-do-jogo/domain";
 import { readFileCatalogScreenshot } from "@/lib/file-catalog";
+import { CATALOG_VARIANTS_ON } from "@/lib/catalog-variants";
 import { publicImageOrigins } from "@/lib/image-hosts";
 import { localCatalogDirectory, localCatalogEnabled, readLocalCatalog } from "@/lib/local-catalog";
 import { readBodyCapped } from "@/lib/media";
@@ -10,7 +11,6 @@ import { readBodyCapped } from "@/lib/media";
 export const SHARE_IMAGE_MAX_BYTES = 4_000_000;
 const MAX_SIDE = 4_096;
 const TIMEOUT_MS = 4_000;
-const VARIANTS_ON = process.env.NEXT_PUBLIC_CATALOG_VARIANTS === "1";
 const LOCAL_SCREENSHOT = /^\/api\/local-catalog\/([0-9a-f-]{36})\/screenshots\/([0-9a-f]{64})$/;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 
@@ -68,7 +68,7 @@ async function read(url: string): Promise<SourceImage | null> {
 export async function loadShareImage(source: string | null | undefined, variant?: CatalogVariantWidth): Promise<SourceImage | null> {
   const url = usableImageUrl(source);
   if (!url) return null;
-  if (VARIANTS_ON && variant && isCatalogOriginal(url)) {
+  if (CATALOG_VARIANTS_ON && variant && isCatalogOriginal(url)) {
     const small = await read(catalogVariantUrl(url, variant));
     if (small) return small;
   }

@@ -53,7 +53,7 @@ function MedallionVisual({ node, size, selected, scope }: { node: RetrospectiveM
       <span className={cn('absolute inset-0 rounded-full transition', selected && 'shadow-[0_0_0_3px_var(--accent)]')} />
       <ProgressRing ratio={node.ratio} tone={node.tone} size={size} strokeWidth={size > 70 ? 5 : 4} />
       <span className={cn('absolute overflow-hidden rounded-full bg-fill-3', node.tone === 'skipped' && scope === 'personal' && 'opacity-45 grayscale')} style={{ inset }}>
-        <CoverImage src={gameCoverUrl(stage.game.image_url)} alt="" />
+        <CoverImage src={gameCoverUrl(stage.game.image_url)} sizes={`${size}px`} alt="" />
       </span>
       {stage.reward && (
         <span title={stage.reward.name} className="absolute -right-0.5 -top-0.5 grid size-6 place-items-center rounded-full bg-raised text-label shadow-[0_0_0_1px_var(--separator)]">

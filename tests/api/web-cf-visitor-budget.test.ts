@@ -35,6 +35,7 @@ const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: 
 
 const gameOf = (listId: string) => listId.replace(/^\d+/, '00000001');
 let closed: string[] = [];
+let trending: string[] = [];
 let community: { people: ReturnType<typeof person>[]; lists: ReturnType<typeof list>[] };
 let now = START;
 
@@ -43,7 +44,7 @@ const pageOf = <T>(items: T[], { page_offset = 0, page_size = 24 }: { page_offse
   has_more: items.length > page_offset + page_size,
 });
 web.state.rpcs = {
-  explore_home: () => ({ posts: [], trending: [], reviews: [], lists: community.lists.slice(0, 8), people: community.people.slice(0, 12) }),
+  explore_home: () => ({ posts: [], trending: trending.map((game) => ({ game: { id: game, title: game, image_url: null, release_year: null }, people: 3 })), reviews: [], lists: community.lists.slice(0, 8), people: community.people.slice(0, 12) }),
   public_game_lists: (body) => pageOf(community.lists.filter((row) => gameOf(row.id) === body.target_game), body),
   search_people: (body) => pageOf(community.people, body),
   project_catalog_games: ({ payloads }) =>
@@ -61,7 +62,7 @@ web.state.rpcs = {
 
 web.state.tables = {
   game_lists: (filters) =>
-    community.lists.slice(0, Number(filters.get('limit'))).map((row) => ({ id: row.id, game_list_items: [{ game_id: gameOf(row.id), games: { custom_club_id: null } }] })),
+    community.lists.slice(0, Number(filters.get('limit'))).map((row) => ({ id: row.id, game_list_items: [{ game_id: gameOf(row.id), games: { custom_club_id: null, genres: [], release_year: null } }] })),
   profiles: (filters) =>
     filters.get('deleted_at') === 'is.null' ? (filters.get('id')?.match(/[0-9a-f-]{36}/g) ?? []).filter((who) => !closed.includes(who)).map((who) => ({ id: who })) : [],
 };
@@ -72,9 +73,11 @@ beforeEach(async () => {
   log.mock.resetCalls();
   passTime(HOUR - (now % HOUR) + HOUR);
   await web.renewSession();
+  web.state.dataCache.clear();
   community = { people: many(3, (n) => person(n)), lists: many(3, (n) => list(n)) };
   Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false, refuseTokenless: true });
   closed = [];
+  trending = [];
 });
 
 const visit = async (route: string, entry: Partial<RouteCase> = {}) => {
@@ -102,6 +105,8 @@ const crawl = (round: number): RouteCase[] =>
       { route: 'api/discover', as: 'visitor', status: 401, query: `anonymous=1&source=${n % 2 ? 'friends' : 'ranking'}&club_id=${params.id}` },
       { route: 'api/search', as: 'visitor', status: 200, query: `anonymous=1&q=termo${key}` },
       { route: 'api/search/all', as: 'visitor', status: 200, query: `q=lista+${key}` },
+      { route: 'api/explore/lists', as: 'visitor', status: 200, query: `q=lista+${key}&offset=${n}` },
+      { route: 'api/explore/people', as: 'visitor', status: 200, query: `q=pessoa+${key}` },
       { route: 'api/explore', as: 'visitor', status: 200, query: `anonymous=1&volta=${key}` },
       { route: 'api/explore', as: 'visitor', status: 200, query: `volta=${key}`, headers: { authorization: `Bearer falso-${key}` } },
       { route: 'api/catalog/games/[id]', as: 'visitor', status: key < 5 ? 200 : 404, params },
@@ -147,8 +152,8 @@ test('another server of the site uses the copy already read this hour', async ()
   await read('api/explore', { query: 'anonymous=1' });
   web.state.data = [];
   const another = (await import(`../../apps/web/src/lib/visitor-community?servidor=${now}`)) as typeof import('../../apps/web/src/lib/visitor-community');
-  const { lists } = await another.searchVisitorCommunity('lista', 4);
-  assert.equal(lists.items.length, 3);
+  const lists = await another.searchVisitorLists({ search: 'lista', sort: 'recent', offset: 0, limit: 4 });
+  assert.equal(lists?.items.length, 3);
   assert.deepEqual(web.state.data, []);
 });
 
@@ -170,6 +175,17 @@ test('a visitor gets the ids and fields a member gets, linked games included', a
   for (const games of [search, all.games.items, home.recent]) assert.deepEqual(games, visitor.items.map(({ game }) => game));
   for (const { game } of visitor.items) assert.deepEqual(await read('api/catalog/games/[id]', { params: { id: String(game.id) } }), game);
   for (const gone of [linked.catalog_id, id(1, 9)]) assert.equal((await visit('api/catalog/games/[id]', { params: { id: gone } })).status, 404, gone);
+});
+
+test('the trending games of a signed-out home are the same games their pages show, linked games included', async () => {
+  const linked = { catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: 113112, platform_ids: [6, 130] };
+  Object.assign(web.state, { links: [linked] });
+  trending = [linked.game_id, linked.catalog_id, id(1, 3), id(1, 4), id(1, 99)];
+  type Trends = { featured: unknown; trending: Array<{ game: { id: string }; genres?: string[] }> };
+  const home = await read<Trends>('api/explore', { query: 'anonymous=1' });
+  assert.deepEqual(home.trending.map(({ game }) => game.id), trending);
+  assert.deepEqual(home.trending.filter(({ genres }) => genres).map(({ game }) => game.id), [linked.game_id, id(1, 3), id(1, 4)]);
+  assert.deepEqual(home.featured, await read('api/catalog/games/[id]', { params: { id: linked.game_id } }));
 });
 
 test('a visitor gets announced games with their announcement, linked games included, without the club database', async () => {
@@ -195,6 +211,7 @@ test('a visitor gets announced games with their announcement, linked games inclu
   const home = await read<{ announced: Announced[] }>('api/explore', { query: 'anonymous=1' });
   assert.ok(!web.state.data.includes('service POST rpc/project_catalog_games'));
   assert.deepEqual(home.announced, visitor.items);
+  web.state.dataCache.clear();
   const memberHome = (await (await signedIn('api/explore')).json()) as { announced: Announced[] };
   assert.ok(web.state.data.includes('service POST rpc/project_catalog_games'));
   assert.deepEqual(memberHome.announced, member.items);

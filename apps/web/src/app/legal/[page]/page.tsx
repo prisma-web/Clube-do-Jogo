@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { LEGAL_DRAFT_NOTICE, LEGAL_PAGES, legalDocument, otherLegalPages } from "@clube-do-jogo/domain";
@@ -36,7 +36,7 @@ export default async function Legal({
       ))}
       <footer className="mt-12 flex flex-wrap gap-x-5 pt-4 text-footnote text-label-2 hairline-t">
         {otherLegalPages(page).map((other) => (
-          <Link scroll={false} key={other.page} href={`/legal/${other.page}`} className="inline-flex min-h-11 items-center hover:text-label">
+          <Link prefetch={false} scroll={false} key={other.page} href={`/legal/${other.page}`} className="inline-flex min-h-11 items-center hover:text-label">
             {other.title}
           </Link>
         ))}

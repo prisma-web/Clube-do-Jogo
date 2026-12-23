@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useCatalogGames, useSearchAll, type CatalogFilters } from "@clube-do-jogo/client";
 import { isSearchableQuery } from "@clube-do-jogo/data";
+import type { Game } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 import { Button } from "@/components/ui/button";
@@ -41,14 +42,18 @@ function NoGames({ search, filtered, onKind }: { search: string; filtered: boole
   );
 }
 
-function CatalogResults({ search, filters, onKind }: { search: string; filters: CatalogFilters; onKind: (kind: SearchKind) => void }) {
+const unfiltered = ({ search, source, genre, platform, year }: CatalogFilters) =>
+  source === "recent" && !search && !genre && !platform && !year;
+
+function CatalogResults({ search, filters, onKind, seed }: GamesProps & { filters: CatalogFilters }) {
   const { isDemo, user } = useAppPick("isDemo", "user");
   const query = useCatalogGames(filters);
+  const seeded = seed && !query.items && !query.error && unfiltered(filters);
   return (
     <>
       <div className="min-h-[60svh]">
         <PagedResults
-          query={query}
+          query={seeded ? { items: seed, error: null, isFetching: true, isPlaceholderData: false, refetch: query.refetch } : query}
           errorTitle="Não foi possível carregar os jogos"
           skeleton={<GamesSkeleton count={12} />}
           empty={<NoGames search={search} filtered={Boolean(filters.platform || filters.genre || filters.year)} onKind={onKind} />}
@@ -61,14 +66,14 @@ function CatalogResults({ search, filters, onKind }: { search: string; filters: 
   );
 }
 
-type GamesProps = { search: string; onKind: (kind: SearchKind) => void };
+type GamesProps = { search: string; onKind: (kind: SearchKind) => void; seed: readonly Game[] | null };
 
 export function GameOrderMenu({ search }: { search: string }) {
   const { order, orders, setOrder } = useGameFilters(search);
   return <FilterMenu label="Ordem" value={order} options={orders} onChange={setOrder} />;
 }
 
-export function GamesResults({ search, onKind }: GamesProps) {
+export function GamesResults({ search, onKind, seed }: GamesProps) {
   const { filters, announced } = useGameFilters(search);
   return (
     <>
@@ -82,7 +87,7 @@ export function GamesResults({ search, onKind }: GamesProps) {
         )}
         <GameOrderMenu search={search} />
       </ChipRow>
-      {announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} />}
+      {announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} seed={seed} />}
     </>
   );
 }
@@ -100,7 +105,7 @@ export function GameFilterColumn({ search }: { search: string }) {
   );
 }
 
-export function DesktopGames({ search, onKind }: GamesProps) {
+export function DesktopGames({ search, onKind, seed }: GamesProps) {
   const { filters, announced } = useGameFilters(search);
-  return announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} />;
+  return announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} seed={seed} />;
 }

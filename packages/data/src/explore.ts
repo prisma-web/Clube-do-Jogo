@@ -1,5 +1,6 @@
 import {
   TRENDING,
+  visitorLabels,
   type CommunityHome,
   type CommunityList,
   type CommunityPerson,
@@ -14,8 +15,9 @@ import {
   type TrendingSignal,
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
-import { readApiJson, type ApiTransport } from './api';
-import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE } from './api-contracts';
+import { ApiError, readApiJson, type ApiTransport } from './api';
+import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE, type ExploreListsRequestQuery, type ExplorePeopleRequestQuery } from './api-contracts';
+import type { ListDetail } from './diary';
 import { DataError, withDataErrors } from './errors';
 import type { Json } from './supabase';
 import type { DatabasePort } from './port';
@@ -148,6 +150,27 @@ export class ExploreDataClient {
 
   searchPeople(query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
     return this.read('buscar pessoas', 'Não foi possível carregar as pessoas.', supabase => searchPeople(supabase, query));
+  }
+
+  searchPublicLists(query: ExploreListsRequestQuery = {}): Promise<ExplorePage<CommunityList>> {
+    return this.request('buscar listas públicas', 'Não foi possível carregar as listas.', apiRoutes.exploreLists.path(query));
+  }
+
+  searchPublicPeople(query: ExplorePeopleRequestQuery = {}): Promise<ExplorePage<CommunityPerson>> {
+    return this.request('buscar pessoas sem conta', 'Não foi possível carregar as pessoas.', apiRoutes.explorePeople.path(query));
+  }
+
+  readPublicList(listId: string): Promise<ListDetail | null> {
+    return this.publicPage('abrir lista pública', apiRoutes.publicList.path(listId));
+  }
+
+  private publicPage<T>(operation: string, path: string): Promise<T | null> {
+    return this.request<T>(operation, visitorLabels.failed, path).catch((error: unknown) => {
+      if (!(error instanceof DataError) || !(error.cause instanceof ApiError)) throw error;
+      const { code, message } = error.cause;
+      if (code === '404') return null;
+      throw code === '429' ? new DataError(operation, message, error.cause, code) : error;
+    });
   }
 
   readStaffPost(postId: string): Promise<StaffPost | null> {

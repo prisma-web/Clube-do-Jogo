@@ -1,5 +1,6 @@
 import pg from "pg";
 import webpush from "web-push";
+import { logLostPoolConnections } from "../../../packages/catalog-core/src/lost-connections.ts";
 const dsn = process.env.APP_DATABASE_URL;
 if (!dsn) throw Error("APP_DATABASE_URL is required");
 const keys = [
@@ -15,6 +16,7 @@ const db = new pg.Pool({
   max: 2,
   statement_timeout: 10000,
 });
+logLostPoolConnections(db, "App");
 function allowed(endpoint: string) {
   try {
     const u = new URL(endpoint);

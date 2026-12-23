@@ -41,6 +41,7 @@ jobs:
       - run: npm run test:migrations
       - run: npm run test:backup
       - run: npm run test:media-cli
+      - run: npm run test:media-scripts
       - run: npm run lab:quality
 
   web:
@@ -58,6 +59,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:web
       - run: npm run build
+        env:
+          NEXT_PUBLIC_CF_API_URL: https://cf-api.invalid
+          NEXT_PUBLIC_NEON_DATA_API_URL: https://neon.invalid/rest/v1
+          NEXT_PUBLIC_SUPABASE_URL: https://supabase.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+      - run: npm run js-budget
 
   mobile:
     runs-on: ubuntu-latest

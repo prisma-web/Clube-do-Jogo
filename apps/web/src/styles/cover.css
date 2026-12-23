@@ -10,7 +10,7 @@
     height: 100%;
     object-fit: cover;
   }
-  .ui-cover[data-cover="bare"] > .ui-cover-art {
+  .ui-cover[data-cover="bare"] .ui-cover-art {
     object-fit: contain;
   }
   .ui-cover[data-cover="contain"] {
@@ -21,7 +21,7 @@
     isolation: isolate;
     background: linear-gradient(to bottom, var(--cover-rim), var(--cover-center) 50%, var(--cover-rim));
   }
-  .ui-cover[data-cover="contain"] > .ui-cover-art {
+  .ui-cover[data-cover="contain"] .ui-cover-art {
     position: relative;
     z-index: 1;
     height: auto;

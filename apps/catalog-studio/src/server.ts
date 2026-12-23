@@ -14,6 +14,7 @@ import pg from "pg";
 import { page, css, js } from "./ui.ts";
 import { reviewJs } from "./review-ui.ts";
 import { studioCss } from "./studio-design.ts";
+import { logLostPoolConnections } from "../../../packages/catalog-core/src/lost-connections.ts";
 import { researchPromptVersion } from "../../catalog-worker/src/prompts.ts";
 
 type Role = "viewer" | "curator" | "reviewer" | "publisher" | "operator";
@@ -44,6 +45,7 @@ const pool = new pg.Pool({
   statement_timeout: 30000,
   options: "-c role=catalog_studio",
 });
+logLostPoolConnections(pool, "Catalog");
 const host = process.env.CATALOG_STUDIO_HOST || "127.0.0.1";
 if (!local && !["127.0.0.1", "::1"].includes(host))
   throw new Error(

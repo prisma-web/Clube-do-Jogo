@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@clube-do-jogo/domain": "0.1.0",
+    "@supabase/postgrest-js": "^2.120.0",
     "@supabase/supabase-js": "^2.120.0"
   }
 }

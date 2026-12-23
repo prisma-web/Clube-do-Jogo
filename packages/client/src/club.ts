@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { ClubMember, ClubPicture, CycleArt, CycleState } from '@clube-do-jogo/data';
 import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
-import { keys } from './keys';
+import { keys, type ClubScope } from './keys';
 import { useClientSession, type ClientSession } from './session';
 import { staleTimeOf } from './query-cache';
 import { voteLedger } from './votes';
@@ -16,6 +16,21 @@ export function useCycles() {
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
     queryFn: () => session.dataClient.readCycles(session.isDemo),
     staleTime: 60_000,
+  });
+}
+
+export async function readSharedCycles(queryClient: QueryClient, scope: ClubScope, isCurrent: () => boolean): Promise<CycleState> {
+  const state = await scope.dataClient.readCycles(scope.isDemo);
+  if (isCurrent()) queryClient.setQueryData(keys.cycles(scope), state);
+  return state;
+}
+
+export function useCycleArt(month: string, enabled = true) {
+  const session = useClientSession();
+  return useQuery<CycleArt | null, Error>({
+    queryKey: keys.cycleArt(session, month),
+    enabled: enabled && signedIn(session) && !!month,
+    queryFn: () => session.dataClient.readCycleArt(month, session.isDemo),
   });
 }
 

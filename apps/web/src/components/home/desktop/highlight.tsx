@@ -29,8 +29,8 @@ function SceneHero({ game, label }: { game: Game; label: string }) {
           <img src={scene} alt="" fetchPriority="high" decoding="async" onError={() => setBroken(scene)} />
         ) : (
           <>
-            <CoverTint src={game.image_url} />
-            <EdgeCover game={game} eager className="absolute bottom-8 right-8 top-8 z-[2] aspect-[2/3] rounded-[12px] shadow-[0_18px_44px_rgb(0_0_0/0.6)]" />
+            <CoverTint src={game.image_url} sizes="240px" />
+            <EdgeCover game={game} eager sizes="240px" className="absolute bottom-8 right-8 top-8 z-[2] aspect-[2/3] rounded-[12px] shadow-[0_18px_44px_rgb(0_0_0/0.6)]" />
           </>
         )}
         <span className={cn("scene-text relative z-[2] block p-[1.875rem]", !scene && "max-w-[60%]")}>
@@ -53,7 +53,7 @@ function RankRow({ game, rank, detail }: { game: LinkedGame; rank?: number; deta
             {rank}
           </span>
         )}
-        <EdgeCover game={{ ...game, image_url: game.image_url ?? null }} className="aspect-[2/3] w-[2.75rem] rounded-[7px]" />
+        <EdgeCover game={{ ...game, image_url: game.image_url ?? null }} sizes="44px" className="aspect-[2/3] w-[2.75rem] rounded-[7px]" />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-subhead font-semibold leading-snug text-label [overflow-wrap:anywhere]">{game.title}</span>
           <span className="mt-0.5 block truncate text-footnote text-label-2">{detail}</span>

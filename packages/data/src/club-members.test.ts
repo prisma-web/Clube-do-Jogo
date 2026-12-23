@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoProfiles } from '@clube-do-jogo/domain';
+import { demoProfiles } from '@clube-do-jogo/domain/demo';
 import { demoClubMembers, manageClubMember, readClubMembers } from './club-members';
 import type { DataSupabaseClient } from './supabase';
 

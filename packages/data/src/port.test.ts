@@ -167,27 +167,31 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
   const database = {
     from(table: string) {
       if (table === 'club_cycles') {
-        return {
-          select: () => ({
-            eq: () => ({
-              order: async () => ({
-                data: [
-                  {
-                    id: 'c1',
-                    club_id: clubId,
-                    month: '2026-12',
-                    status: 'closed',
-                    game_id: 'g1',
-                    started_at: '2026-12-01T00:00:00Z',
-                    closed_at: '2026-12-31T00:00:00Z',
-                    game: { id: 'g1', title: 'Hades', cover_url: null, igdb_id: null, platforms: [] },
-                  },
-                ],
-                error: null,
-              }),
-            }),
-          }),
+        const cycles = {
+          data: [
+            {
+              id: 'c1',
+              club_id: clubId,
+              month: '2026-12',
+              status: 'closed',
+              game_id: 'g1',
+              started_at: '2026-12-01T00:00:00Z',
+              closed_at: '2026-12-31T00:00:00Z',
+              game: { id: 'g1', title: 'Hades', cover_url: null, igdb_id: null, platforms: [] },
+            },
+          ],
+          error: null,
         };
+        const query = {
+          select: () => query,
+          eq: () => query,
+          gte: () => query,
+          order: () => query,
+          limit: () => query,
+          abortSignal: () => query,
+          then: (resolve: (value: typeof cycles) => unknown) => resolve(cycles),
+        };
+        return query;
       }
       if (table === 'game_progress' || table === 'cycle_progress_snapshots' || table === 'club_comments' || table === 'comment_reactions') {
         const query = {

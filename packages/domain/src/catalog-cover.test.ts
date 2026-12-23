@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, isCatalogOriginal, tierVariantWidth, withCoverAspect } from './catalog-cover';
+import { avatarImageWidth } from './avatar';
+import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
@@ -54,6 +55,8 @@ test('small covers draw the bare image; the game page poster is the only hero', 
 
 const HASH = 'ab'.repeat(32);
 const SHOT = `https://media.example.net/catalog/screenshots/${HASH}.webp`;
+const AVATAR_BASE = `https://media.example.net/avatars/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}`;
+const AVATAR = `${AVATAR_BASE}.webp`;
 const COVER = `https://media.example.net/catalog/covers/${HASH}.webp`;
 
 test('catalog originals map to the width variant on any origin', () => {
@@ -117,8 +120,66 @@ test('the variant width is the smallest that covers the rendered pixels', () => 
   assert.equal(coverVariantWidth(undefined, 2), null);
 });
 
-test('tiers map to variants and the hero keeps the original', () => {
-  assert.equal(tierVariantWidth('thumb'), 200);
-  assert.equal(tierVariantWidth('card'), 400);
-  assert.equal(tierVariantWidth('hero'), null);
+test('a dense phone screen shows a grid cover at twice its size, not at every pixel', () => {
+  assert.equal(coverVariantWidth(173, 2.75), 400);
+  assert.equal(coverVariantWidth(200, 3), 400);
+  assert.equal(coverVariantWidth(201, 3), null);
+  assert.equal(coverVariantWidth(66, 3), 200);
+  assert.equal(coverVariantWidth(72, 3), 200);
+  assert.equal(coverVariantWidth(74, 3), 400);
+});
+
+test('the browser can choose between every width of a catalog image', () => {
+  assert.deepEqual(catalogImageSet(`${COVER}?ar=0.667`), {
+    src: `https://media.example.net/catalog/covers/${HASH}.w400.webp?ar=0.667`,
+    srcSet: [
+      `https://media.example.net/catalog/covers/${HASH}.w200.webp?ar=0.667 200w`,
+      `https://media.example.net/catalog/covers/${HASH}.w400.webp?ar=0.667 400w`,
+      `${COVER}?ar=0.667 600w`,
+    ].join(', '),
+  });
+  assert.deepEqual(catalogImageSet(SHOT), {
+    src: `https://media.example.net/catalog/screenshots/${HASH}.w960.webp`,
+    srcSet: `https://media.example.net/catalog/screenshots/${HASH}.w640.webp 640w, https://media.example.net/catalog/screenshots/${HASH}.w960.webp 960w, ${SHOT} 1280w`,
+  });
+  assert.equal(catalogImageSet(AVATAR)?.srcSet, `${AVATAR_BASE}.w160.webp 160w, ${AVATAR_BASE}.w320.webp 320w, ${AVATAR} 512w`);
+  for (const url of [null, undefined, '', '/game-placeholder.svg', 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1abc.jpg', catalogVariantUrl(COVER, 200)])
+    assert.equal(catalogImageSet(url), null, String(url));
+});
+
+test('a fixed width downloads the smallest file that covers the screen pixels, and the original beyond the largest', () => {
+  assert.equal(catalogImageFor(COVER, 40, 3), catalogVariantUrl(COVER, 200));
+  assert.equal(catalogImageFor(COVER, 113, 2.75), catalogVariantUrl(COVER, 400));
+  assert.equal(catalogImageFor(COVER, 180, 3), catalogVariantUrl(COVER, 400));
+  assert.equal(catalogImageFor(COVER, 240, 3), COVER);
+  assert.equal(catalogImageFor(SHOT, 40, 3), catalogVariantUrl(SHOT, 640));
+  assert.equal(catalogImageFor(COVER, 0, 3), COVER);
+  assert.equal(smallestCatalogImage(COVER), catalogVariantUrl(COVER, 200));
+  assert.equal(smallestCatalogImage(SHOT), catalogVariantUrl(SHOT, 640));
+  assert.equal(catalogImageFor('https://media.example.net/avatars/a.webp', 40, 3), 'https://media.example.net/avatars/a.webp');
+});
+
+test('a screenshot stops at 960 px on a dense phone and keeps every pixel elsewhere', () => {
+  assert.equal(catalogImageFor(SHOT, 320, 2), catalogVariantUrl(SHOT, 640));
+  assert.equal(catalogImageFor(SHOT, 480, 2), catalogVariantUrl(SHOT, 960));
+  assert.equal(catalogImageFor(SHOT, 481, 2), SHOT);
+  assert.equal(catalogImageFor(SHOT, 440, 3), catalogVariantUrl(SHOT, 960));
+  assert.equal(catalogImageFor(SHOT, 441, 3), SHOT);
+});
+
+test('an uploaded avatar has WebP variants whatever the format of the original', () => {
+  for (const type of ['webp', 'jpg', 'png']) assert.equal(catalogImageFor(`${AVATAR_BASE}.${type}`, 40, 3), `${AVATAR_BASE}.w160.webp`, type);
+  assert.equal(catalogImageFor(AVATAR, 88, 3), `${AVATAR_BASE}.w320.webp`);
+  assert.equal(catalogImageFor(AVATAR, 176, 2), AVATAR);
+  assert.equal(catalogImageFor(`${AVATAR_BASE}.w160.webp`, 40, 3), `${AVATAR_BASE}.w160.webp`);
+  assert.equal(catalogImageFor(`https://media.example.net/clubs/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}.webp`, 40, 3), `https://media.example.net/clubs/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}.webp`);
+  assert.equal(isCatalogOriginal(AVATAR), false);
+});
+
+test('an avatar asks for the pixels its zoom and square crop really show', () => {
+  assert.equal(avatarImageWidth(COVER, 40, null), 40);
+  assert.equal(avatarImageWidth(COVER, 40, { x: 50, y: 50, zoom: 2.5 }), 100);
+  assert.equal(avatarImageWidth(SHOT, 90, null), 160);
+  assert.equal(avatarImageWidth(SHOT, 90, { x: 50, y: 50, zoom: 2 }), 320);
+  assert.equal(avatarImageWidth(null, 40, null), 40);
 });

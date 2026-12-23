@@ -3,7 +3,7 @@
 import { useGotyCard, useGotyEdition } from "@clube-do-jogo/client";
 import {
   GOTY_2026_DEFAULT_EVENT,
-  GOTY_2026_OFFICIAL_CATEGORIES,
+  GOTY_2026_CATEGORY_COUNT,
   GOTY_PATH,
   gotyCardSummary,
   gotyCopy,
@@ -36,7 +36,7 @@ function MemberGoty() {
         </div>
       </div>
     );
-  const summary = gotyCardSummary(gotyPhase(event), card?.answered, GOTY_2026_OFFICIAL_CATEGORIES.length);
+  const summary = gotyCardSummary(gotyPhase(event), card?.answered, GOTY_2026_CATEGORY_COUNT);
   return (
     <GotyCard
       title={event.title}
@@ -102,7 +102,7 @@ function PostCard({ post }: { post: StaffPostCard }) {
     <div className={cardClass}>
       {post.cover_url && (
         <span className="relative w-52 shrink-0 self-stretch overflow-hidden bg-fill-3">
-          <GameCover src={post.cover_url} alt="" className="absolute inset-0 size-full object-cover" />
+          <GameCover src={post.cover_url} alt="" sizes="320px" className="absolute inset-0 size-full object-cover" />
         </span>
       )}
       <div className="min-w-0 flex-1 self-center px-5 py-4">

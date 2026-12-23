@@ -13,6 +13,13 @@ export interface ThreadState {
   level: ThreadNotificationLevel;
   levelCustom: boolean;
   clubDefault: ThreadNotificationLevel;
+  syncedAt: string | null;
+  removed: readonly string[];
+}
+
+export interface RefreshedMessages {
+  asked: readonly string[];
+  items: readonly ThreadMessage[];
 }
 
 export interface MentionPerson {
@@ -28,7 +35,16 @@ export function isPendingMessage(message: Pick<ThreadMessage, 'id'>): boolean {
   return message.id.startsWith(OPTIMISTIC_PREFIX);
 }
 
-const time = (message: Pick<ThreadMessage, 'created_at'>) => Date.parse(message.created_at);
+function compareInstants(left: string, right: string): number {
+  const micros = (at: string) => Number((/\.(\d+)/.exec(at)?.[1] ?? '').padEnd(6, '0').slice(3, 6));
+  return Date.parse(left) - Date.parse(right) || micros(left) - micros(right);
+}
+
+type Placed = Pick<ThreadMessage, 'id' | 'created_at'>;
+
+function compareMessages(left: Placed, right: Placed): number {
+  return compareInstants(left.created_at, right.created_at) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+}
 
 export function spoilerHint(spoiler: MessageSpoiler | null | undefined): string | null {
   return spoiler?.hint?.trim() || null;
@@ -39,39 +55,87 @@ export function sameSpoiler(message: Pick<ThreadMessage, 'spoiler' | 'spoiler_hi
 }
 
 export function emptyThread(): ThreadState {
-  return { messages: [], nextBefore: null, level: 'replies', levelCustom: false, clubDefault: 'replies' };
+  return { messages: [], nextBefore: null, level: 'replies', levelCustom: false, clubDefault: 'replies', syncedAt: null, removed: [] };
 }
 
-export function mergeLatestPage(current: ThreadState | undefined, page: ThreadMessagesPage): ThreadState {
-  const fresh = [...(page.items || [])].reverse();
-  const settings = {
+function withReplies(messages: readonly ThreadMessage[], ids: readonly string[]): Set<string> {
+  const gone = new Set(ids);
+  for (let size = -1; size !== gone.size;) {
+    size = gone.size;
+    for (const message of messages) if (message.parent_id && gone.has(message.parent_id)) gone.add(message.id);
+  }
+  return gone;
+}
+
+function withoutRemoved(messages: readonly ThreadMessage[], removed: readonly string[]): ThreadMessage[] {
+  if (!removed.length) return [...messages];
+  const gone = withReplies(messages, removed);
+  return messages.filter(message => !gone.has(message.id));
+}
+
+function placeMessage(messages: readonly ThreadMessage[], message: ThreadMessage): ThreadMessage[] {
+  let at = messages.length;
+  while (at > 0 && (isPendingMessage(messages[at - 1]) || compareMessages(messages[at - 1], message) > 0)) at -= 1;
+  return [...messages.slice(0, at), message, ...messages.slice(at)];
+}
+
+function withoutArrived(messages: readonly ThreadMessage[], arrived: readonly ThreadMessage[]): ThreadMessage[] {
+  const left = [...messages];
+  for (const saved of arrived) {
+    const at = left.findIndex(message => isPendingMessage(message) && message.user_id === saved.user_id && message.body === saved.body && message.parent_id === saved.parent_id);
+    if (at >= 0) left.splice(at, 1);
+  }
+  return left;
+}
+
+function newestInstant(known: string | null, messages: readonly ThreadMessage[]): string | null {
+  return messages.reduce<string | null>((newest, { created_at }) => (newest === null || compareInstants(created_at, newest) > 0 ? created_at : newest), known);
+}
+
+export function messagesBeyondPage(current: ThreadState | undefined, page: ThreadMessagesPage): ThreadMessage[] {
+  const oldest = page.items?.at(-1);
+  if (!current || !oldest || page.next_before === null) return [];
+  if (current.syncedAt === null || compareInstants(oldest.created_at, current.syncedAt) > 0) return [];
+  return current.messages.filter(message => !isPendingMessage(message) && compareMessages(message, oldest) < 0);
+}
+
+export function mergeLatestPage(current: ThreadState | undefined, page: ThreadMessagesPage, refreshed: RefreshedMessages = { asked: [], items: [] }): ThreadState {
+  const removed = current?.removed ?? [];
+  const fresh = withoutRemoved([...(page.items || [])].reverse(), removed);
+  const shared = {
     level: page.notification_level,
     levelCustom: page.notification_level_custom,
     clubDefault: page.club_default_level,
+    syncedAt: newestInstant(null, page.items || []),
+    removed,
   };
-  if (!current) return { messages: fresh, nextBefore: page.next_before, ...settings };
-  const freshIds = new Set(fresh.map(message => message.id));
-  const knownIds = new Set(current.messages.map(message => message.id));
-  const windowStart = page.next_before === null || !fresh.length ? Number.NEGATIVE_INFINITY : time(fresh[0]);
-  const older = current.messages.filter(
-    message => !isPendingMessage(message) && !freshIds.has(message.id) && time(message) < windowStart,
-  );
-  const arrived = fresh.filter(message => !knownIds.has(message.id));
-  const pending = current.messages.filter(
-    message =>
-      isPendingMessage(message)
-      && !arrived.some(saved => saved.user_id === message.user_id && saved.body === message.body && saved.parent_id === message.parent_id),
-  );
+  if (!current) return { messages: fresh, nextBefore: page.next_before, ...shared };
+  const asked = new Set(refreshed.asked);
+  const renewed = new Map(refreshed.items.map(message => [message.id, message]));
+  const older = messagesBeyondPage(current, page).flatMap(message => renewed.get(message.id) ?? (asked.has(message.id) ? [] : [message]));
+  const known = new Set(current.messages.map(message => message.id));
+  const pending = withoutArrived(current.messages.filter(isPendingMessage), fresh.filter(message => !known.has(message.id)));
   return {
     messages: [...older, ...fresh, ...pending],
     nextBefore: older.length ? current.nextBefore : page.next_before,
-    ...settings,
+    ...shared,
   };
 }
 
-export function prependOlderPage(current: ThreadState, page: ThreadMessagesPage): ThreadState {
+export function mergeMessages(state: ThreadState, items: readonly ThreadMessage[]): ThreadState {
+  const readable = withoutRemoved(items, state.removed);
+  const known = new Set(state.messages.map(message => message.id));
+  const first = state.messages.find(message => !isPendingMessage(message));
+  const arrived = readable.filter(message => !known.has(message.id) && !(state.nextBefore !== null && first && compareMessages(message, first) < 0));
+  const updates = new Map(readable.map(message => [message.id, message]));
+  const kept = withoutArrived(state.messages, arrived).map(message => updates.get(message.id) ?? message);
+  return { ...state, messages: arrived.reduce(placeMessage, kept), syncedAt: newestInstant(state.syncedAt, arrived) };
+}
+
+export function prependOlderPage(current: ThreadState, page: ThreadMessagesPage, cursor: string | null = current.nextBefore): ThreadState {
+  if (cursor !== current.nextBefore) return current;
   const known = new Set(current.messages.map(message => message.id));
-  const older = [...(page.items || [])].reverse().filter(message => !known.has(message.id));
+  const older = withoutRemoved([...(page.items || [])].reverse(), current.removed).filter(message => !known.has(message.id));
   return { ...current, messages: [...older, ...current.messages], nextBefore: page.next_before };
 }
 
@@ -125,14 +189,14 @@ export function appendMessage(state: ThreadState, message: ThreadMessage): Threa
   return { ...state, messages: [...state.messages, message] };
 }
 
-export function replaceMessage(state: ThreadState, id: string, message: ThreadMessage): ThreadState {
-  const duplicate = id !== message.id && state.messages.some(item => item.id === message.id);
-  return {
-    ...state,
-    messages: duplicate
-      ? state.messages.filter(item => item.id !== id)
-      : state.messages.map(item => (item.id === id ? message : item)),
-  };
+export function settleMessage(state: ThreadState, pendingId: string, saved: ThreadMessage): ThreadState {
+  const messages = state.messages.filter(item => item.id !== pendingId);
+  const present = messages.some(item => item.id === saved.id) || state.removed.includes(saved.id);
+  return { ...state, messages: present ? messages : placeMessage(messages, saved) };
+}
+
+export function dropMessage(state: ThreadState, id: string): ThreadState {
+  return { ...state, messages: state.messages.filter(item => item.id !== id) };
 }
 
 export function patchMessage(state: ThreadState, id: string, patch: (message: ThreadMessage) => ThreadMessage): ThreadState {
@@ -148,16 +212,8 @@ export function removeMessage(state: ThreadState, kind: ThreadKind, id: string, 
       mentioned_user_ids: [],
       deleted_at: now.toISOString(),
     }));
-  const gone = new Set([id]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const message of state.messages)
-      if (message.parent_id && gone.has(message.parent_id) && !gone.has(message.id)) {
-        gone.add(message.id);
-        grew = true;
-      }
-  }
-  return { ...state, messages: state.messages.filter(message => !gone.has(message.id)) };
+  const gone = withReplies(state.messages, [id]);
+  return { ...state, messages: state.messages.filter(message => !gone.has(message.id)), removed: [...new Set([...state.removed, ...gone])] };
 }
 
 export function withReaction(message: ThreadMessage, emoji: string, userId: string, enabled: boolean): ThreadMessage {

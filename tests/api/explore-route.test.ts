@@ -12,6 +12,8 @@ let rpc: Record<string, { data: unknown; error: unknown }> = {};
 let searches: Array<{ query: string; sort?: string; limit?: number }> = [];
 let catalogDown = false;
 let rankedDown = false;
+let catalogHeld: Promise<void> | null = null;
+let rankedAsked = () => {};
 let sessions: string[] = [];
 
 const client = (session: string) => ({
@@ -21,6 +23,7 @@ const client = (session: string) => ({
   },
   from: (table: string) => {
     sessions.push(`${session}:${table}`);
+    rankedAsked();
     let ids: string[] = [];
     const query = {
       select: () => query,
@@ -33,6 +36,7 @@ const client = (session: string) => ({
   },
 });
 
+mock.module('next/cache', { exports: { unstable_cache: (read: () => Promise<unknown>) => read } });
 mock.module('../../apps/web/src/lib/supabase/server', {
   exports: {
     createClient: async () => client('request'),
@@ -45,6 +49,7 @@ mock.module('../../apps/web/src/lib/catalog', {
     catalog: {
       search: async (query: string, options: { sort?: string; limit?: number } = {}) => {
         if (catalogDown) throw new Error('catalog down');
+        await catalogHeld;
         searches.push({ query, sort: options.sort, limit: options.limit });
         return games(options.sort ?? 'found', options.limit ?? 24);
       },
@@ -77,6 +82,8 @@ beforeEach(() => {
   searches = [];
   catalogDown = false;
   rankedDown = false;
+  catalogHeld = null;
+  rankedAsked = () => {};
   sessions = [];
 });
 
@@ -154,6 +161,14 @@ test('/api/explore features the top trending game in full and keeps the rest of 
   body = await response.json();
   assert.deepEqual([response.status, body.trending.length, body.recent.length], [200, 4, 12]);
   assert.equal(response.headers.get('cache-control'), 'private, no-store', 'a home without its featured read is not shared');
+});
+
+test('/api/explore asks for the trending games while the catalog sections are still loading', { timeout: 5_000 }, async () => {
+  claims = { sub: 'member-1' };
+  rpc.explore_home = { data: community(4), error: null };
+  catalogHeld = new Promise((resolve) => (rankedAsked = resolve));
+  const body = await (await (await home).GET(explore())).json();
+  assert.deepEqual([body.featured.id, body.recent.length], ['community0', 12]);
 });
 
 test('/api/search/all brings a few games, lists and people, each saying if there is more', async () => {

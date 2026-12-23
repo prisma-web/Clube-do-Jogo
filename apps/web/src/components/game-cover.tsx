@@ -1,26 +1,29 @@
 "use client";
 import { useState, type CSSProperties, type ImgHTMLAttributes } from "react";
 import {
+  DENSE_PHONE_MEDIA,
   MAX_EDITIONS,
   MIN_EDITIONS,
+  catalogImageFor,
   coverAspect,
   coverFit,
-  catalogVariantUrl,
   editionCoverUrls,
-  isCatalogOriginal,
   parseLocalCover,
 } from "@clube-do-jogo/domain";
 import { markImageArrival, settleImageArrival } from "@/lib/image-arrival";
+import { useCatalogImage } from "./catalog-image";
 import { GameCoverPack } from "./game-cover-pack";
 
 export type GameCoverEdition = { title: string; cover: string };
 
-type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
+type GameCoverProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "srcSet"> & {
   editions?: readonly GameCoverEdition[] | null;
   hero?: boolean;
+  phoneGrid?: boolean;
+  exactSizes?: boolean;
 };
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
-const VARIANTS_ON = process.env.NEXT_PUBLIC_CATALOG_VARIANTS === "1";
+export const HERO_COVER_SIZES = "(min-width: 1800px) 338px, (min-width: 1200px) 293px, (min-width: 900px) 225px, (min-width: 640px) 144px, 117px";
 type AspectStyle = CSSProperties & { "--cover-aspect"?: number };
 
 export function GameCover({
@@ -32,12 +35,16 @@ export function GameCover({
   style,
   editions,
   hero,
+  phoneGrid,
+  exactSizes,
+  sizes = hero ? HERO_COVER_SIZES : "200px",
+  loading = "lazy",
   ...props
 }: GameCoverProps) {
   const [failedSource, setFailedSource] = useState<Source>();
-  const [measured, setMeasured] = useState<{ src: Source; aspect: number }>();
+  const [measured, setMeasured] = useState<{ src: Source; aspect: number; late: boolean }>();
   const [failedPack, setFailedPack] = useState<string>();
-  const [variantFailed, setVariantFailed] = useState<Source>();
+  const { source, fallBack } = useCatalogImage(src, sizes, exactSizes ? undefined : loading);
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 360,
@@ -62,7 +69,7 @@ export function GameCover({
         label={alt || `Capas das edições de ${title}`}
         className={className}
         style={style}
-        loading={props.loading}
+        loading={loading}
         decoding={props.decoding}
         fetchPriority={props.fetchPriority}
         onFail={() => setFailedPack(packKey)}
@@ -96,56 +103,54 @@ export function GameCover({
   const hinted = coverAspect(src);
   const aspect = hinted ?? (measured?.src === src ? measured.aspect : null);
   const fit = bare ? "bare" : (coverFit(aspect) ?? "pending");
-  const late = fit === "contain" && hinted === null;
-  const measure = (image: HTMLImageElement) => {
+  const late = fit === "contain" && hinted === null && measured?.late;
+  const measure = (image: HTMLImageElement, late: boolean) => {
     if (aspect === null && image.naturalWidth && image.naturalHeight)
-      setMeasured({ src, aspect: image.naturalWidth / image.naturalHeight });
+      setMeasured({ src, aspect: image.naturalWidth / image.naturalHeight, late });
   };
   const frameStyle: AspectStyle | undefined =
     fit === "contain" && aspect ? { ...style, "--cover-aspect": aspect } : style;
-  const variant =
-    VARIANTS_ON && !hero && !props.srcSet && typeof src === "string" && isCatalogOriginal(src) && variantFailed !== src;
-  const variantProps = variant
-    ? {
-        src: catalogVariantUrl(src, 400),
-        srcSet: `${catalogVariantUrl(src, 200)} 200w, ${catalogVariantUrl(src, 400)} 400w, ${src} 600w`,
-        sizes: props.sizes ?? (props.loading === "eager" ? "300px" : "auto, 200px"),
-      }
-    : null;
+  const art = (
+    <img
+      {...props}
+      ref={(node) => {
+        markImageArrival(node);
+        if (node?.complete) measure(node, false);
+      }}
+      loading={loading}
+      {...source}
+      alt={alt}
+      className="ui-cover-art"
+      decoding={props.decoding || "async"}
+      onLoad={(event) => {
+        settleImageArrival(event.currentTarget);
+        measure(event.currentTarget, true);
+        onLoad?.(event);
+      }}
+      onError={(event) => {
+        if (fallBack()) return;
+        setFailedSource(src);
+        onError?.(event);
+      }}
+    />
+  );
   return (
     <span
+      suppressHydrationWarning
       data-cover={fit}
       className={`ui-cover ${late ? "ui-arrive" : ""} ${className || ""}`}
       style={frameStyle}
     >
-      <img
-        {...props}
-        ref={(node) => {
-          markImageArrival(node);
-          if (node?.complete) measure(node);
-        }}
-        src={src}
-        {...variantProps}
-        alt={alt}
-        className="ui-cover-art"
-        loading={props.loading || "lazy"}
-        decoding={props.decoding || "async"}
-        onLoad={(event) => {
-          settleImageArrival(event.currentTarget);
-          measure(event.currentTarget);
-          onLoad?.(event);
-        }}
-        onError={(event) => {
-          if (variant) {
-            setVariantFailed(src);
-            return;
-          }
-          setFailedSource(src);
-          onError?.(event);
-        }}
-      />
+      {phoneGrid && source.srcSet && typeof src === "string" ? (
+        <picture className="contents">
+          <source media={DENSE_PHONE_MEDIA} srcSet={catalogImageFor(src, 200, 2)} />
+          {art}
+        </picture>
+      ) : (
+        art
+      )}
       {hero && fit === "contain" ? (
-        <img src={src} alt="" aria-hidden="true" decoding="async" className="ui-cover-backdrop" />
+        <img {...source} alt="" aria-hidden="true" decoding="async" className="ui-cover-backdrop" />
       ) : null}
     </span>
   );

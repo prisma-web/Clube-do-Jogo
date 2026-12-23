@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { afterEach, mock, test } from 'node:test';
+import { afterEach, mock, test, type TestContext } from 'node:test';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -53,6 +54,7 @@ const doc = Object.assign(new EventTarget(), {
   nodeType: 9,
   activeElement: null,
   visibilityState: 'visible',
+  cookie: '',
   documentElement: { dataset: {} as Record<string, string>, style: {}, removeAttribute() {} },
   querySelector: () => null,
 });
@@ -85,8 +87,8 @@ const OFFLINE_MESSAGE = 'Não foi possível conectar. Tente novamente.';
 const RESTORE_MESSAGE = 'Não foi possível restaurar sua sessão.';
 const toasts: string[] = [];
 const sessionToasts = () => toasts.filter((message) => message === OFFLINE_MESSAGE || message === RESTORE_MESSAGE);
-const harness: { ports: WebCfPorts | null } = { ports: null };
-const net = { refresh: offline, refreshes: 0 };
+const harness: { ports: WebCfPorts | null; path: string } = { ports: null, path: '/inicio' };
+const net: { refresh: Reply; refreshes: number; memberships: Reply } = { refresh: offline, refreshes: 0, memberships: async () => Response.json([]) };
 
 const { createWebCfPorts } = await import('../../apps/web/src/lib/cf-ports');
 mock.module('../../apps/web/src/lib/cf-ports.ts', {
@@ -97,7 +99,7 @@ const supabase = new Proxy({ auth: new Proxy({ getSession: () => new Promise(() 
 mock.module('@supabase/ssr', { exports: { createBrowserClient: () => supabase } });
 mock.module('next/navigation', {
   exports: {
-    usePathname: () => '/inicio',
+    usePathname: () => harness.path,
     useRouter: () => ({ push() {}, replace() {}, back() {}, prefetch() {} }),
     useSearchParams: () => new URLSearchParams(),
   },
@@ -121,30 +123,34 @@ const [{ ClubProvider, useClub }, { AppProvider, useAppPick }] = await Promise.a
   import('../../apps/web/src/components/app-provider'),
 ]);
 
+const { retryWebSession } = await import('../../apps/web/src/lib/web-session');
 const shared = createRequire(import.meta.url);
 const { QueryClient, QueryClientProvider } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
 const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function seedCaches() {
+function seedCaches(clubs: unknown[]) {
   session.items.clear();
-  session.setItem(CLUBS_KEY, JSON.stringify({ accountId: USER, clubs: [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }] }));
+  local.items.clear();
+  const saved = { savedAt: Date.now(), accountId: USER };
+  local.setItem(CLUBS_KEY, JSON.stringify({ ...saved, value: clubs }));
   session.setItem(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: `${PERSISTED_CACHE.version}:local`, clientState: { queries: [], mutations: [] } }));
-  session.setItem(CLUB_STATE_KEY, JSON.stringify({ accountId: USER, cycles: [] }));
+  local.setItem(CLUB_STATE_KEY, JSON.stringify({ ...saved, value: { cycles: [], voteLimit: null } }));
 }
 
-const cachedKeys = () => [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+const cachedKeys = () => ALL_CACHES.filter((key) => (key === QUERIES_KEY ? session : local).items.has(key));
 const ALL_CACHES = [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY];
-const signedOutCaches = () => [CLUBS_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+const signedOutCaches = () => [CLUBS_KEY, CLUB_STATE_KEY].filter((key) => local.items.has(key));
 
 const open = new Set<() => Promise<void>>();
 afterEach(async () => {
   for (const close of [...open]) await close();
 });
 
-async function openWeb(boot: Reply) {
-  seedCaches();
+async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }], cookie = '') {
+  seedCaches(clubs);
+  doc.cookie = cookie;
   toasts.length = 0;
   net.refresh = boot;
   net.refreshes = 0;
@@ -157,16 +163,16 @@ async function openWeb(boot: Reply) {
           net.refreshes += 1;
           return net.refresh();
         }
-        return Response.json([]);
+        return path.endsWith('/club_memberships') ? net.memberships() : Response.json([]);
       }) as typeof fetch,
     },
   );
   harness.ports = ports;
   let club: ReturnType<typeof useClub> | null = null;
-  let app: { user: { id: string } | null; sessionKnown: boolean } | null = null;
+  let app: { user: { id: string } | null; sessionKnown: boolean; sessionUnavailable: boolean } | null = null;
   const Probe = () => {
     club = useClub();
-    app = useAppPick('user', 'sessionKnown');
+    app = useAppPick('user', 'sessionKnown', 'sessionUnavailable');
     return null;
   };
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
@@ -209,6 +215,36 @@ async function openWeb(boot: Reply) {
     close,
   };
 }
+
+test('a new tab opens a club this browser knows while the membership list is still loading', async (t) => {
+  t.after(() => Object.assign(harness, { path: '/inicio' }));
+  t.after(() => Object.assign(net, { memberships: async () => Response.json([]) }));
+  net.memberships = () => new Promise(() => {});
+  harness.path = '/c/clube';
+  const known = await openWeb(signedIn);
+  assert.equal(known.club().clubId, 'club-1');
+  assert.equal(known.club().loading, false);
+  await known.close();
+
+  harness.path = '/c/entrou-pelo-celular';
+  const joined = await openWeb(signedIn);
+  assert.equal(joined.club().club, null);
+  assert.equal(joined.club().loading, true);
+  await joined.close();
+
+  net.memberships = async () => Response.json([]);
+  const left = await openWeb(signedIn);
+  assert.equal(left.club().club, null);
+  assert.equal(left.club().loading, false);
+  await left.close();
+
+  harness.path = '/ranking';
+  net.memberships = () => new Promise(() => {});
+  const firstClub = await openWeb(signedIn, []);
+  assert.deepEqual(firstClub.club().clubs, []);
+  assert.equal(firstClub.club().loading, true);
+  await firstClub.close();
+});
 
 for (const [label, failure, message] of [
   ['offline', offline, OFFLINE_MESSAGE],
@@ -272,7 +308,7 @@ test('the Cloudflare web with a live session signs in with one refresh and no er
   assert.equal(web.app().user?.id, USER);
   assert.equal(web.club().accountId, USER);
   assert.deepEqual(sessionToasts(), []);
-  assert.ok(session.items.has(CLUBS_KEY));
+  assert.ok(local.items.has(CLUBS_KEY));
   await web.close();
 });
 
@@ -283,4 +319,63 @@ test('the Cloudflare web closed while offline stops asking the API', async () =>
   await act(tick);
   assert.equal(net.refreshes, 1);
   assert.deepEqual(cachedKeys(), ALL_CACHES);
+});
+
+function shortenLimit(t: TestContext) {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+}
+
+const pastTheLimit = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+
+test('the Cloudflare web whose renewal hangs stops waiting, keeps the caches and recovers on another try', async (t) => {
+  shortenLimit(t);
+  const web = await openWeb(() => new Promise(() => {}));
+  await pastTheLimit();
+  assert.equal(web.app().sessionKnown, true);
+  assert.equal(web.app().sessionUnavailable, true);
+  assert.deepEqual(cachedKeys(), ALL_CACHES);
+  net.refresh = signedIn;
+  await act(() => new Promise<void>(resolve => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10)));
+  await act(async () => retryWebSession());
+  await web.settle();
+  assert.equal(web.app().user?.id, USER);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.equal(web.club().accountId, USER);
+  assert.equal(net.refreshes, 2);
+  await web.close();
+});
+
+test('the Cloudflare web opens by itself when the slow renewal answers after the limit', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const web = await openWeb(() => slow.promise);
+  await pastTheLimit();
+  assert.equal(web.app().sessionUnavailable, true);
+  slow.resolve(await signedIn());
+  await web.settle();
+  assert.equal(web.app().user?.id, USER);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.equal(net.refreshes, 1);
+  await web.close();
+});
+
+test('the Cloudflare web signs out when the slow renewal ends in a refusal', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const web = await openWeb(() => slow.promise);
+  await pastTheLimit();
+  slow.resolve(await revoked());
+  await web.settle();
+  assert.equal(web.app().user, null);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.deepEqual(signedOutCaches(), []);
+  await web.close();
+});
+
+test('a browser that knows its member leaves the message to the retry screen', async () => {
+  const web = await openWeb(offline, undefined, 'clube-membro=1');
+  assert.equal(web.app().sessionUnavailable, true);
+  assert.deepEqual(sessionToasts(), []);
+  await web.close();
 });

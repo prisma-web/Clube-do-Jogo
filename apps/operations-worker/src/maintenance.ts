@@ -1,4 +1,5 @@
 import pg from "pg";
+import { logLostPoolConnections } from "../../../packages/catalog-core/src/lost-connections.ts";
 const dsn = process.env.APP_DATABASE_URL;
 if (!dsn) throw Error("APP_DATABASE_URL is required");
 const db = new pg.Pool({
@@ -6,6 +7,7 @@ const db = new pg.Pool({
   max: 1,
   statement_timeout: 10000,
 });
+logLostPoolConnections(db, "App");
 try {
   const result = await db.query(`WITH expirations AS(
   SELECT club_id,max(ends_at) AS ends_at FROM club_boosts WHERE revoked_at IS NULL GROUP BY club_id

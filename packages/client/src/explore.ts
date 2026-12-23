@@ -105,13 +105,35 @@ export function useHasRatedGames() {
 
 const nothing = <T>(): ExplorePage<T> => ({ items: [], hasMore: false });
 
+type Reader = Pick<ClientSession, 'userId' | 'isDemo'>;
+
+export interface ListFilters {
+  search: string;
+  genre: string;
+  year: string;
+  sort: 'recent' | 'size';
+}
+
+export async function readListsPage(dataClient: DataClient, session: Reader, filters: Partial<ListFilters>, offset = 0, limit?: number): Promise<ExplorePage<CommunityList>> {
+  if (session.isDemo) return nothing();
+  const year = numberOrUndefined(filters.year ?? '');
+  const query = { genre: numberOrUndefined(filters.genre ?? ''), sort: filters.sort, offset, limit };
+  if (!session.userId) return dataClient.explore.searchPublicLists({ ...query, q: filters.search || undefined, year });
+  return dataClient.explore.searchLists({ ...query, search: filters.search, yearFrom: year, yearTo: year });
+}
+
+export async function readPeoplePage(dataClient: DataClient, session: Reader, search: string, offset = 0, limit?: number): Promise<ExplorePage<CommunityPerson>> {
+  if (session.isDemo) return nothing();
+  if (!session.userId) return dataClient.explore.searchPublicPeople({ q: search || undefined, offset, limit });
+  return dataClient.explore.searchPeople({ search: search || undefined, sort: search ? undefined : 'suggested', offset, limit });
+}
+
 export async function readSearchAll(dataClient: DataClient, session: Pick<ClientSession, 'userId' | 'isDemo'>, search: string): Promise<ExploreSearch> {
-  const withPeople = !session.isDemo && Boolean(search || session.userId);
   if (!session.isDemo && search.trim().length > 1) return dataClient.explore.searchAll(search);
   const [games, lists, people] = await Promise.all([
     readCatalogPage(dataClient, session, { search, source: 'recent', genre: '', platform: '', year: '' }, 0, SEARCH_ALL_GAMES),
-    session.isDemo ? nothing<CommunityList>() : dataClient.explore.searchLists({ search, limit: SEARCH_ALL_OTHERS }).catch(() => nothing<CommunityList>()),
-    withPeople ? dataClient.explore.searchPeople({ search, sort: search ? undefined : 'suggested', limit: SEARCH_ALL_OTHERS }).catch(() => nothing<CommunityPerson>()) : nothing<CommunityPerson>(),
+    readListsPage(dataClient, session, { search }, 0, SEARCH_ALL_OTHERS).catch(() => nothing<CommunityList>()),
+    search || session.userId ? readPeoplePage(dataClient, session, search, 0, SEARCH_ALL_OTHERS).catch(() => nothing<CommunityPerson>()) : nothing<CommunityPerson>(),
   ]);
   return { games, lists, people };
 }
@@ -127,27 +149,9 @@ export function useSearchAll(search: string, enabled = true) {
   });
 }
 
-export interface ListFilters {
-  search: string;
-  genre: string;
-  year: string;
-  sort: 'recent' | 'size';
-}
-
 export function useCommunityLists(filters: ListFilters) {
   const session = useClientSession();
-  return usePaged<CommunityList>([...keys.catalog(session), 'lists', filters], session.ready, (offset) =>
-    session.isDemo
-      ? Promise.resolve(nothing<CommunityList>())
-      : session.dataClient.explore.searchLists({
-          search: filters.search,
-          genre: numberOrUndefined(filters.genre),
-          yearFrom: numberOrUndefined(filters.year),
-          yearTo: numberOrUndefined(filters.year),
-          sort: filters.sort,
-          offset,
-        }),
-  );
+  return usePaged<CommunityList>([...keys.catalog(session), 'lists', filters], session.ready, (offset) => readListsPage(session.dataClient, session, filters, offset));
 }
 
 export function useGameReviews(gameId: string, enabled = true) {
@@ -180,9 +184,7 @@ export function useSimilarGames(game: Pick<Game, 'id' | 'genres'>, enabled = tru
 
 export function usePeopleSearch(search: string) {
   const session = useClientSession();
-  return usePaged<CommunityPerson>([...keys.catalog(session), 'people', search], session.ready && !!search, (offset) =>
-    session.isDemo ? Promise.resolve(nothing<CommunityPerson>()) : session.dataClient.explore.searchPeople({ search, offset }),
-  );
+  return usePaged<CommunityPerson>([...keys.catalog(session), 'people', search], session.ready && !!search, (offset) => readPeoplePage(session.dataClient, session, search, offset));
 }
 
 export function useSuggestedPeople() {
@@ -191,7 +193,7 @@ export function useSuggestedPeople() {
   const query = useQuery<CommunityPerson[], Error>({
     queryKey: [...keys.catalog(session), 'suggested-people'],
     enabled: session.ready,
-    queryFn: async () => (session.isDemo ? [] : (await session.dataClient.explore.searchPeople({ sort: session.userId ? 'suggested' : 'active', limit })).items),
+    queryFn: async () => (await readPeoplePage(session.dataClient, session, '', 0, limit)).items,
     staleTime: 5 * 60_000,
   });
   return { ...query, title };

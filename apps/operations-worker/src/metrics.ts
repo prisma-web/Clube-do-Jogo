@@ -1,10 +1,12 @@
 import pg from "pg";
+import { logLostConnection } from "../../../packages/catalog-core/src/lost-connections.ts";
 if (!process.env.APP_DATABASE_URL) throw Error("APP_DATABASE_URL is required");
 const db = new pg.Client({
   connectionString: process.env.APP_DATABASE_URL,
   connectionTimeoutMillis: 5000,
   statement_timeout: 10000,
 });
+logLostConnection(db, "App");
 await db.connect();
 try {
   const reviews = await db.query(

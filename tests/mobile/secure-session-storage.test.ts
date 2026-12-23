@@ -21,6 +21,7 @@ mock.module('expo-crypto', {
     CryptoDigestAlgorithm: { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA384: 'SHA-384', SHA512: 'SHA-512' },
     digest: async () => new ArrayBuffer(0),
     getRandomValues: <T>(array: T) => array,
+    randomUUID: () => crypto.randomUUID(),
   },
 });
 mock.module('@react-native-async-storage/async-storage', {
@@ -239,12 +240,13 @@ test('Cloudflare: the migrated refresh token renews the session, the rotated one
   const { cf } = await modules;
   reset();
   legacy.set(CF_KEY, 'refresh-old');
-  const sent: unknown[] = [];
+  const sent: Array<Record<string, string>> = [];
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path === '/v1/auth/refresh') {
       sent.push(JSON.parse(String(init?.body)));
+      assert.ok([...keychain.values()].some(({ value }) => value === sent.at(-1)?.renewal_code), 'the code is saved before the request');
       return tokens(sent.length, `refresh-${sent.length + 1}`);
     }
     return Response.json({});
@@ -256,11 +258,15 @@ test('Cloudflare: the migrated refresh token renews the session, the rotated one
     const backend = cf.getMobileCf();
     assert.ok(backend);
     assert.equal((await backend.auth.session())?.userId, USER);
-    assert.deepEqual(sent, [{ refresh_token: 'refresh-old' }]);
+    const { renewal_code: firstCode } = sent[0];
+    assert.match(firstCode, /^[\w-]{36}$/);
+    assert.deepEqual(sent, [{ refresh_token: 'refresh-old', renewal_code: firstCode }]);
     assert.equal(keychain.get(CF_KEYCHAIN_KEY)?.value, 'refresh-2');
     assert.equal(legacy.has(CF_KEY), false);
     assert.equal(await backend.auth.getAccessToken({ forceRefresh: true, rejectedToken: 'access-1' }), 'access-2');
-    assert.deepEqual(sent, [{ refresh_token: 'refresh-old' }, { refresh_token: 'refresh-2' }]);
+    const { renewal_code: secondCode } = sent[1];
+    assert.notEqual(secondCode, firstCode);
+    assert.deepEqual(sent[1], { refresh_token: 'refresh-2', renewal_code: secondCode });
     assert.equal(keychain.get(CF_KEYCHAIN_KEY)?.value, 'refresh-3');
     await backend.auth.signOut('local');
     assert.equal(keychain.has(CF_KEYCHAIN_KEY), false);

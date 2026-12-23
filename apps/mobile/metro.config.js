@@ -1,7 +1,10 @@
+const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 const { withUniwindConfig } = require('uniwind/metro');
+const { targetsCloudflare } = require('./cloudflare-build');
 
 const config = getDefaultConfig(__dirname);
+const supabaseStub = path.join(__dirname, 'src/platform/supabase-js.cloudflare.ts');
 
 const nonInlinedRequires = [
   'React',
@@ -28,6 +31,15 @@ const nonInlinedRequires = [
 config.transformer.getTransformOptions = async () => ({
   transform: { experimentalImportSupport: true, inlineRequires: true, nonInlinedRequires },
 });
+
+const cloudflareBuild = targetsCloudflare(process.env);
+const { resolveRequest } = config.resolver;
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const resolve = resolveRequest ?? context.resolveRequest;
+  if (cloudflareBuild && !context.dev && moduleName === '@supabase/supabase-js') return { type: 'sourceFile', filePath: supabaseStub };
+  return resolve(context, moduleName, platform);
+};
 
 module.exports = withUniwindConfig(config, {
   cssEntryFile: './src/global.css',

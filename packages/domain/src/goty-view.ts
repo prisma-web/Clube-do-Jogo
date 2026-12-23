@@ -25,7 +25,6 @@ import {
   gotyEventStatusLabels,
   type GotyBallotFilter,
 } from './labels';
-import { GOTY_2026_CURATED_CATALOG } from './goty-data-2026';
 import type { Profile } from './types';
 
 export const GOTY_PATH = '/goty-2026';
@@ -541,11 +540,4 @@ export function gotySharedPickCount(
 ): number {
   if (showcase.user_id === userId) return 0;
   return new Set(showcase.picks.map(({ pick }) => titleKey(pick.game_title)).filter(title => myTitles.has(title))).size;
-}
-
-const foldTitle = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
-
-export function searchGotyCuratedCatalog(query: string, limit = 18): GotySearchGameResult[] {
-  const needle = foldTitle(query);
-  return GOTY_2026_CURATED_CATALOG.filter(game => !needle || foldTitle(game.title).includes(needle)).slice(0, limit);
 }

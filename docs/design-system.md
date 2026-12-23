@@ -618,7 +618,8 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 ## Anti-piscada
 
 0. **Estado do clube em cache:** a lista de clubes (`club-provider`) e os ciclos de cada clube (`app-provider`)
-   ficam em memória e em sessionStorage, por conta; voltar de outra seção ao clube renderiza na hora.
+   ficam em memória e em localStorage, por conta e por até 3 dias (`lib/account-cache.ts`); voltar de outra seção
+   ao clube, ou abri-lo em outra aba, renderiza na hora enquanto a leitura nova chega. Sair da conta apaga os dois.
 1. **SWR entre navegações:** os hooks de `packages/client` usam o TanStack Query (o cache sobrevive à
    navegação e vai para o sessionStorage por conta, conforme `PERSISTED_HEADS`); `placeholderData` mantém os
    dados da chave anterior enquanto a nova carrega.

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, ListPlus, Plus } from "lucide-react";
 import { useClientSession, useListMembershipActions, useListMemberships, useLists } from "@clube-do-jogo/client";
-import { ListEditorSheet } from "@/components/diary/lists";
+import { ListEditorSheet } from "@/components/diary/list-editor-sheet";
 import { personal } from "@/components/diary/scope";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";

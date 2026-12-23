@@ -65,6 +65,7 @@
     "perf:ranking": "node scripts/perf-ranking.mjs",
     "perf:auth": "node scripts/perf-auth.mjs",
     "perf:discover": "tsx scripts/latency-probe.mts",
+    "js-budget": "node scripts/js-budget.mjs",
     "test:lint": "node --test tests/lint/*.test.mjs",
     "test:release-notes": "node --test tests/release-notes/*.test.mjs",
     "test:migrations": "node --test tests/migrations/*.test.mjs",
