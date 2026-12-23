@@ -28,6 +28,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,16 +57,21 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
+import { linksToProductUpdate } from "@/lib/product-update-request";
+import { keepLoading } from "@/lib/keep-loading";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
-import { RewardCelebration } from "./reward-celebration";
-import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import { authMessage, demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { authMessage, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { demoClubCycles } from "@clube-do-jogo/domain/demo";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
+import { WhenEngaged } from "./when-engaged";
 import { clientLocalDevelopment } from "@/lib/local-preview";
+
+const RewardCelebration = dynamic(keepLoading(() => import("./reward-celebration").then((module) => module.RewardCelebration)), { ssr: false });
+const ProductUpdateDialog = dynamic(keepLoading(() => import("./product-update-dialog").then((module) => module.ProductUpdateDialog)), { ssr: false });
 
 interface AccountContextValue {
   user: { id: string; email?: string } | null;
@@ -726,7 +732,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {children}
       </ClubStateProvider>
       {user && sessionKnown && productUpdate && pathname !== "/verificar" && (
-        <ProductUpdateDialog digest={productUpdate} />
+        <WhenEngaged now={productUpdate.pending || linksToProductUpdate()}>
+          <ProductUpdateDialog digest={productUpdate} />
+        </WhenEngaged>
       )}
       {clubId && pendingReward && (
         <RewardCelebration

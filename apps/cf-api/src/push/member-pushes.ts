@@ -22,7 +22,7 @@ const aboutMeeting = (kind: unknown) => typeof kind === "string" && kind.startsW
 function delivery(job: PostgrestRow): MemberPush[] {
   const raw = (job.message ?? {}) as Record<string, unknown>;
   const message = parsePushMessage({ ...raw, title: clip(raw.title, MAX_TITLE), body: clip(raw.body, MAX_BODY) });
-  return message ? [{ eventKey: String(job.event_key), userId: String(job.recipient_user_id), message, urgent: aboutMeeting(raw.kind) }] : [];
+  return message ? [{ eventKey: String(job.event_key), userId: String(job.recipient_user_id), message, priority: aboutMeeting(raw.kind) ? "urgent" : "normal" }] : [];
 }
 
 async function pushesWaiting(neon: Postgrest): Promise<boolean> {

@@ -1,4 +1,5 @@
-import { createClient, createDataPort } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
+import { signOutOfSupabase } from "@/lib/supabase/legacy-port";
 import { webCf } from "./cf-ports";
 import { watchCfSession, type CfSessionChange } from "./cf-session";
 
@@ -11,5 +12,5 @@ export function watchWebSession(listener: (change: CfSessionChange) => void): ()
 export async function signOutOfWeb(): Promise<{ error: unknown } | void> {
   const cf = webCf();
   if (cf) return cf.auth.signOut();
-  return createClient().auth.signOut();
+  return signOutOfSupabase();
 }

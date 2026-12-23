@@ -9,18 +9,9 @@ import { useClub } from "./club-provider";
 import { Sheet } from "./ui/sheet";
 import { ListRow, ListSection } from "./ui/list";
 import { Badge } from "./ui/badge";
-import { clubHomeHref, clubTabHref, isClubHome, isClubTab } from "@/lib/sections";
+import { clubHref } from "@/lib/sections";
 import { ClubMark } from "./club/club-mark";
 import { CreateClubSheet, JoinClubSheet } from "./club/club-sheets";
-
-export { ClubMark };
-
-export function clubHref(slug: string, pathname: string) {
-  const sub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
-  if (sub && ["jogos", "encontros", "conversa"].includes(sub)) return `/c/${slug}/${sub}`;
-  const tab = isClubHome(pathname) ? new URLSearchParams(window.location.search).get("aba") : null;
-  return isClubTab(tab) ? clubTabHref(slug, tab) : clubHomeHref(slug);
-}
 
 export function ClubSwitcherSheet({
   open,

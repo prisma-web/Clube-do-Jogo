@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type Animated from 'react-native-reanimated';
 import type { AnimatedRef } from 'react-native-reanimated';
-import { demoGames } from '@clube-do-jogo/domain';
+import { demoGames } from '@clube-do-jogo/domain/demo';
 import { Text } from '@/ui/base';
 import { Disclosure } from '@/ui/disclosure';
 import { FormRow, Notice, RowNumber, Stepper } from '@/ui/form';

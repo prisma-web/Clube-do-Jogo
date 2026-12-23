@@ -25,7 +25,7 @@ import { GameMugshots } from "@/components/game-mugshots";
 import { ClubRelationRows } from "@/components/game/club-relations";
 import { CreditLinks, Fact, PlatformChips } from "@/components/game/game-info";
 import { GameTiles } from "@/components/game/game-tiles";
-import { useSignInHref } from "@/components/public-chrome";
+import { useSignInHref } from "@/hooks/use-sign-in-href";
 import { RegistroActions } from "@/components/registros/registro-actions";
 import { FollowedRegistroRow, RegistroRow } from "@/components/registros/registro-row";
 import { useGameActions } from "@/components/registros/use-game-actions";

@@ -46,8 +46,6 @@ type Row = Record<string, unknown>;
 type Cycle = NonNullable<RewardGrant['reward']['cycle']>;
 
 const REWARD_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, eligibility, cycle:club_cycles(month, game:games(title, image_url)))';
-const DEMO_REWARD_MONTH = demoMonths[1];
-const DEMO_CURRENT_MONTH_START = `${shiftMonth(DEMO_REWARD_MONTH, 1)}-01T00:00:00.000Z`;
 const DEMO_REWARD_ID = 'demo-ori-reward';
 const DEMO_THEME_REWARD_ID = 'demo-ori-theme';
 
@@ -182,22 +180,24 @@ function demoEligible(userId: string) {
 
 function demoGrant(seen: boolean): RewardGrant {
   const game = demoGames[0];
+  const rewardMonth = demoMonths[1];
+  const nextMonthStart = `${shiftMonth(rewardMonth, 1)}-01T00:00:00.000Z`;
   return {
     id: DEMO_REWARD_ID,
     reward_id: DEMO_THEME_REWARD_ID,
-    granted_at: new Date(Date.parse(DEMO_CURRENT_MONTH_START) - 1000).toISOString(),
-    seen_at: seen ? DEMO_CURRENT_MONTH_START : null,
+    granted_at: new Date(Date.parse(nextMonthStart) - 1000).toISOString(),
+    seen_at: seen ? nextMonthStart : null,
     reward: {
       id: DEMO_THEME_REWARD_ID,
-      club_month: DEMO_REWARD_MONTH,
-      code: `${DEMO_REWARD_MONTH}-theme-luminous-grove`,
+      club_month: rewardMonth,
+      code: `${rewardMonth}-theme-luminous-grove`,
       kind: 'theme',
       name: 'Tema Bosque Luminoso',
       description: 'Uma floresta noturna iluminada por espíritos e vida bioluminescente.',
       theme_id: 'luminous-grove',
       image_url: null,
       cycle: {
-        month: DEMO_REWARD_MONTH,
+        month: rewardMonth,
         game: game ? { title: game.title, image_url: game.image_url } : null,
       },
     },

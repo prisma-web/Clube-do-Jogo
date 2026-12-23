@@ -49,8 +49,8 @@ function dataImports(depth, { tests = false } = {}) {
       message: "packages/data must not import outside itself by path. Use @clube-do-jogo/domain; platform code belongs in apps/web or apps/mobile.",
     },
     {
-      regex: "^(?![./]|node:|@clube-do-jogo/domain(/|$)|@supabase/supabase-js$)",
-      message: "packages/data may import only @clube-do-jogo/domain and @supabase/supabase-js (its package.json). Next, React Native and Expo code belongs in apps/web or apps/mobile.",
+      regex: "^(?![./]|node:|@clube-do-jogo/domain(/|$)|@supabase/(supabase-js|postgrest-js)$)",
+      message: "packages/data may import only @clube-do-jogo/domain, @supabase/supabase-js and @supabase/postgrest-js (its package.json). Next, React Native and Expo code belongs in apps/web or apps/mobile.",
     },
     ...(tests ? [] : [noNodeInPackageSource]),
   ];

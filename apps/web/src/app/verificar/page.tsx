@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { mfaVerifyMessage } from "@clube-do-jogo/domain";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/redirects";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { useHydrated } from "@/hooks/use-hydrated";

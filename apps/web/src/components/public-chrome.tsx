@@ -7,6 +7,7 @@ import { tabPrefetch } from "@/lib/link-prefetch";
 import { Rail } from "@/components/shell/rail";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
+import { signInHref } from "@/lib/redirects";
 
 export function isPublicBrowsePath(pathname: string) {
   return (
@@ -17,14 +18,6 @@ export function isPublicBrowsePath(pathname: string) {
     pathname === "/jogos" ||
     /^\/jogos\/[^/]+$/.test(pathname)
   );
-}
-
-export function signInHref(path: string) {
-  return `/entrar?next=${encodeURIComponent(path)}`;
-}
-
-export function useSignInHref() {
-  return signInHref(usePathname());
 }
 
 const publicLinks = [

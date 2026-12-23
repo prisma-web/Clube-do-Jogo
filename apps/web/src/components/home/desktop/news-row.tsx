@@ -3,7 +3,7 @@
 import { useGotyCard, useGotyEdition } from "@clube-do-jogo/client";
 import {
   GOTY_2026_DEFAULT_EVENT,
-  GOTY_2026_OFFICIAL_CATEGORIES,
+  GOTY_2026_CATEGORY_COUNT,
   GOTY_PATH,
   gotyCardSummary,
   gotyCopy,
@@ -36,7 +36,7 @@ function MemberGoty() {
         </div>
       </div>
     );
-  const summary = gotyCardSummary(gotyPhase(event), card?.answered, GOTY_2026_OFFICIAL_CATEGORIES.length);
+  const summary = gotyCardSummary(gotyPhase(event), card?.answered, GOTY_2026_CATEGORY_COUNT);
   return (
     <GotyCard
       title={event.title}

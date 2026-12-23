@@ -326,6 +326,19 @@ membro insere a linha. Nenhuma linha existente muda, e o app e o site não preci
 - [ ] Um Desfazer tocado nos segundos da aplicação responde "Este jogo mudou em outro lugar" (o aviso antigo não
       tem id). É esperado e só acontece uma vez.
 
+### Ranking compacto (`20261222190000_club_ranking_compact.sql`)
+
+Só acrescenta a função `club_ranking_compact`, que devolve o mesmo ranking com cada pessoa escrita uma vez. A
+`club_ranking` fica como está para os apps já instalados. Sem a função, o site e o app novos recebem um erro de função
+ausente uma vez por sessão e seguem na `club_ranking`; por isso a ordem entre a migração e o deploy não importa.
+
+- [ ] O `db-migrations.yml` aplica o arquivo no Neon `clube-app` no merge e reaplica o `003` (seção 2). A função lê
+      `auth.uid()`, e é o `003` que a faz recusar uma sessão encerrada.
+- [ ] Confira que o `003` a alcançou: `select prosrc like '%assured_uid%' from pg_proc where proname = 'club_ranking_compact';`
+      volta `t`.
+- [ ] Se o job avisou que não atualizou o cache, recarregue-o na página Data API do painel do Neon. Sem isso o
+      ranking segue na `club_ranking`. Confira na aba de votação: `club_ranking_compact` responde 200, não 404.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
@@ -777,10 +790,10 @@ sem data no fim).
 
 ## 8. Cloudflare Worker `apps/cf-api`: push, lembretes e crons
 
-O Worker roda a fila de push e os agendamentos no D1 `ops`. Com `POSTGREST_URL`, ele também abre o Neon, mas só em três
+O Worker roda a fila de push e os agendamentos no D1 `ops`. Com `POSTGREST_URL`, ele também abre o Neon, mas só nestes
 momentos: numa escrita que gera aviso, nos horários gravados em `neon_wakes` (os lembretes de encontro e as repetições do
-que falhou) e uma vez por dia, às 06:00 UTC. Um tick sem nada vencido não toca no Postgres. Os passos de conta, domínio e
-segredos de login estão em `apps/cf-api/README.md` (Production).
+que falhou), uma vez por dia, às 06:00 UTC, e às 22:00 UTC, para o aviso diário de votos pendentes. Um tick
+sem nada vencido não toca no Postgres. Os passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
 
 - [ ] **Configuração de produção.** O `wrangler.jsonc` do repositório, que é público, não traz o domínio nem o id do D1.
       Publicado com ele, o Worker liga o endereço `workers.dev` e as prévias e não declara o domínio próprio. Em
@@ -823,6 +836,12 @@ segredos de login estão em `apps/cf-api/README.md` (Production).
       depois que o JWKS e `/health` não mudaram. O cron `*/5 * * * *` começa na hora; com a
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
       `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
+- [ ] **Aviso diário de votos pendentes.** Publique o Worker depois que a migração
+      `20261223120000_pending_vote_reminders.sql` estiver no Neon e o job **Database migrations** tiver atualizado o
+      cache da Data API (se ele só avisou, clique em **Refresh schema cache** no console do Neon), e antes do release que
+      leva a nota de novidade. Gere o `wrangler.prod.jsonc` de novo, porque o `wrangler.jsonc` ganhou o cron
+      `0 22 * * *`. Sem a migração ou o cache, esse cron falha e ninguém é avisado; o resto do Worker segue igual. Depois
+      das 22:00 UTC, confira em Workers → Logs `{"cron":"0 22 * * *","result":{"members":...,"queued":...}}`.
 - [ ] Deixe `TRENDING_CRON_URL` sem valor enquanto o workflow **Em alta** estiver ligado, para o recálculo não rodar
       duas vezes por dia.
 

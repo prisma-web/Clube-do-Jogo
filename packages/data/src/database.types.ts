@@ -3537,6 +3537,10 @@ export type Database = {
         Args: { target_club: string; vote_month: string }
         Returns: Json
       }
+      club_ranking_compact: {
+        Args: { target_club: string; vote_month: string }
+        Returns: Json
+      }
       club_role: { Args: { target_club: string }; Returns: string }
       club_vote_participation: { Args: { target_club: string }; Returns: Json }
       club_vote_privacy: { Args: { target_club: string }; Returns: Json }
@@ -3834,6 +3838,7 @@ export type Database = {
         Args: { target_club_id: string; target_vote_month: string }
         Returns: boolean
       }
+      pending_vote_reminders: { Args: { target_users: string[] }; Returns: Json }
       plain_message_text: { Args: { body: string }; Returns: string }
       post_thread_message: {
         Args: {

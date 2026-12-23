@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { DECK_FINALE as F, deckPalette, easeBack, impactKick, impactTime, phase, tossedCard } from "@clube-do-jogo/domain";
-import { playDeckSound } from "@/lib/brand-sound";
+import { playDeckSound } from "@/lib/deck-sound";
 import { accentHex, deckLayer, finaleEffects, runDeckClock } from "./deck-effects";
 import { QuickCardBack } from "./quick-card";
 

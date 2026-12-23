@@ -16,11 +16,14 @@ import { AboutContent } from "@/components/about/about-content";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
 import { tabIds } from "@/components/ui/tab-swipe";
-import { DesktopFriends, momentTile, PeopleGrid } from "./friends";
+import { DesktopFriends, momentTile } from "./friends";
 import { Highlight, HighlightSkeleton } from "./highlight";
 import { MemberRow } from "./member-row";
+import { ListTiles } from "./list-tiles";
 import { NewsRow } from "./news-row";
-import { CoverShelf, DesktopSection, ListTiles, ReviewCards, reviewItems, SceneShelf, ShelfSkeleton, shelfTile } from "./shelves";
+import { PeopleGrid } from "./people-grid";
+import { CoverShelf, DesktopSection, ReviewCards, reviewItems, SceneShelf, ShelfSkeleton } from "./shelves";
+import { shelfTile } from "./shelf-tile";
 
 type HomeTab = "todos" | "amigos";
 
