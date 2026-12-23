@@ -811,6 +811,28 @@ momentos: numa escrita que gera aviso, nos horários gravados em `neon_wakes` (o
 que falhou), uma vez por dia, às 06:00 UTC, e às 22:00 UTC, para o aviso diário de votos pendentes. Um tick
 sem nada vencido não toca no Postgres. Os passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
 
+**Token da Cloudflare.** Os comandos `npx wrangler` contra a produção usam um token de API próprio, só deste Worker:
+
+- **Onde fica:** 1Password, cofre `Clube do Jogo`, item `Clube do Jogo - Cloudflare API Token (deploy cf-api)`, campo
+  `credential`. Na Cloudflare ele se chama `clube-cf-api-deploy-2027-03`, no login do dono da conta
+  (My Profile → API Tokens). Nenhum workflow do GitHub usa este token.
+- **Vence em 23/03/2027.** Troque até 13/03/2027. O Worker publicado segue no ar depois do vencimento; só os comandos
+  `wrangler` param.
+- **Permissões:** na conta, Workers Scripts Edit (publicar, segredos, crons e rollback), D1 Edit (migrações e consultas) e
+  Account Settings Read (o `wrangler` achar a conta); na zona `prismasoft.net`, e só nela, Workers Routes Edit (domínio
+  próprio). Sem R2: as imagens e o backup têm chaves separadas (seção 4).
+- **Uso:** leia o valor direto para o ambiente, sem imprimir nem gravar em arquivo, e rode `unset CLOUDFLARE_API_TOKEN` no
+  fim. O `CLOUDFLARE_ACCOUNT_ID` sai de `npx wrangler whoami`.
+
+  ```sh
+  item=$(op item get "Clube do Jogo - Cloudflare API Token (deploy cf-api)" --vault "Clube do Jogo" --format json | jq -r .id)
+  export CLOUDFLARE_API_TOKEN="$(op read "op://Clube do Jogo/$item/credential")"
+  ```
+
+- **Troca:** crie outro com as mesmas permissões e 90 dias de validade, salve no mesmo item do 1Password e teste só com
+  leitura: `npx wrangler whoami`, `npx wrangler versions list --name clube-do-jogo-api` e
+  `npx wrangler d1 migrations list OPS_DB --remote`. Só então revogue o antigo e atualize aqui o nome e a data.
+
 - [ ] **Configuração de produção.** O `wrangler.jsonc` do repositório, que é público, não traz o domínio nem o id do D1.
       Publicado com ele, o Worker liga o endereço `workers.dev` e as prévias e não declara o domínio próprio. Em
       `apps/cf-api`, com `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no ambiente e `D1_ID` copiado de
