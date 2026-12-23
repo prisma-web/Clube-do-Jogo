@@ -42,6 +42,15 @@
     outline-offset: -3px;
   }
 
+  .lp :is(.lp-brand, .lp-nav a, .lp-footer a, .lp-hero-copy p a) {
+    margin-inline: -5px;
+    padding-inline: 5px;
+  }
+
+  .lp :is(.lp-nav a, .lp-footer a) {
+    min-width: 54px;
+  }
+
   .lp .lp-press:focus-visible {
     outline-offset: -6px;
   }
