@@ -1,8 +1,9 @@
 import pg from "pg";
+import { logLostPoolConnections } from "../../../packages/catalog-core/src/lost-connections.ts";
 export function database(mode: boolean | "publisher" = false) {
   const connectionString = process.env.CATALOG_DATABASE_URL;
   if (!connectionString) throw new Error("CATALOG_DATABASE_URL is required");
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString,
     max: 3,
     connectionTimeoutMillis: 5000,
@@ -13,4 +14,6 @@ export function database(mode: boolean | "publisher" = false) {
         }
       : {}),
   });
+  logLostPoolConnections(pool, "Catalog");
+  return pool;
 }

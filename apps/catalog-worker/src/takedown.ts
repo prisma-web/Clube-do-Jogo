@@ -1,6 +1,7 @@
 import { database } from "./db.ts";
 import { s3Storage } from "./storage.ts";
 import pg from "pg";
+import { logLostConnection } from "../../../packages/catalog-core/src/lost-connections.ts";
 import { mediaPurger } from "./purge-media.ts";
 const [key, reason, confirmation] = process.argv.slice(2);
 if (!key || !reason || reason.length > 2000)
@@ -42,6 +43,7 @@ try {
       connectionTimeoutMillis: 5000,
       statement_timeout: 10000,
     });
+    logLostConnection(app, "App");
     await app.connect();
     const base = process.env.CATALOG_MEDIA_PUBLIC_URL;
     if (!base)

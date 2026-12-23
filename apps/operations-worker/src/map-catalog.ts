@@ -1,4 +1,5 @@
 import pg from "pg";
+import { logLostConnection } from "../../../packages/catalog-core/src/lost-connections.ts";
 import { uuidPattern } from "../../../packages/catalog-contracts/src/index.ts";
 const [catalogId, legacyId] = process.argv.slice(2, 4).map((id) => id?.toLowerCase()),
   apply = process.argv[4];
@@ -14,6 +15,8 @@ const app = new pg.Client({ connectionString: process.env.APP_DATABASE_URL }),
   catalog = new pg.Client({
     connectionString: process.env.CATALOG_DATABASE_URL,
   });
+logLostConnection(app, "App");
+logLostConnection(catalog, "Catalog");
 await app.connect();
 await catalog.connect();
 try {
