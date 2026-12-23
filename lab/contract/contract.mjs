@@ -52,11 +52,11 @@ const token = /\/convite\/([A-Za-z0-9_-]{43})$/.exec(created.url)?.[1];
 if (!token) throw Error(`created invite URL has no token: ${created.url}`);
 const preview = await request("invitePreview", "invitePreview", { args: [token], token: guestToken, expect: 200 });
 if (preview.club?.name !== clubName) problems.push(`preview names ${preview.club?.name}, expected ${clubName}`);
-if (preview.memberCount !== 1) problems.push(`preview counts ${preview.memberCount} members, expected 1`);
+if (preview.member_count !== 1) problems.push(`preview counts ${preview.member_count} members, expected 1`);
 await request("invitePreviewMalformed", "invitePreview", { args: ["not-a-token"], expect: 404 });
 const accepted = await request("inviteAccept", "inviteAccept", { args: [token], token: guestToken, expect: 200 });
 if (accepted.slug !== club.slug) problems.push(`accept returned slug ${accepted.slug}, expected ${club.slug}`);
-await request("invitePreviewUsed", "invitePreview", { args: [token], token: guestToken, expect: 404 });
+await request("invitePreviewUsed", "invitePreview", { args: [token], expect: 410 });
 
 const typed = typecheckResponses(join(dir, "typecheck"), cases);
 console.log(typed.output.trim() || "tsc: every response matches its entry in packages/data/src/api-contracts.ts");

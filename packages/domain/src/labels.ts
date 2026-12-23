@@ -708,6 +708,7 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
 export const visitorLabels = {
   paused: 'As páginas públicas estão em pausa para quem não entrou. Entre na sua conta ou volte mais tarde.',
   failed: 'Tente de novo em alguns instantes.',
+  tooMany: 'Muitas solicitações. Tente novamente em um minuto.',
 } as const;
 
 export const listLabels = {

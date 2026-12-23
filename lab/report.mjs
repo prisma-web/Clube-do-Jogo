@@ -111,7 +111,7 @@ const out = [
     const guest = state.memberships.find((row) => row.user_id === hop2.account.id);
     return [
       `1. Web: ${hop1.owner.email} created \`${hop1.club.slug}\` and an invite with code \`${hop1.invite.code}\` (\`flow/hop1.png\`).`,
-      `2. API: ${hop2.account.email} previewed the token read from hop 1: ${hop2.status}, club "${hop2.body.club.name}", ${hop2.body.memberCount} member.`,
+      `2. API: ${hop2.account.email} previewed the token read from hop 1: ${hop2.status}, club "${hop2.body.club.name}", ${hop2.body.member_count} member.`,
       `3. Android app (${hop3.device.appId} on ${hop3.device.avd}, Android ${hop3.device.release}, APK ${hop3.apk.sha256.slice(0, 12)}): the same account signed in, typed hop 1's code, expected "${hop3.expectedClubName}" from hop 2 and the app answered "${hop3.confirmation}" (\`flow/hop3.png\`).`,
       `4. iOS app (${hop4.device.appId} on simulator ${hop4.device.simulator}, ${hop4.device.runtime}, on ${hop4.device.host}, JavaScript ${hop4.build.bundleSha256.slice(0, 12)}): the same account signed in and the app listed "${hop4.expectedClubName}", the club joined on Android (\`flow/hop4.png\`).`,
       `5. State from \`${state.container}\`: ${state.memberships.length} memberships, the second account is ${guest ? `${guest.role} ${guest.status} since ${guest.joined_at}` : "absent"}.`,

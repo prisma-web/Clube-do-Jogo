@@ -15,7 +15,8 @@ import {
 import { renderClub, renderGame, renderList, renderProfile, renderWall } from "./render";
 
 const CATALOG = "public, max-age=86400, s-maxage=2592000";
-const PERSONAL = "public, max-age=300, s-maxage=300";
+const LIVE = "private, no-store";
+const CLUB = "public, max-age=300, s-maxage=300";
 const NEUTRAL = "public, max-age=60, s-maxage=60";
 
 interface ShareImage {
@@ -33,17 +34,17 @@ async function shareImage({ kind, id }: ShareTarget): Promise<ShareImage | null>
   }
   if (kind === "lista") {
     const list = await readShareList(id);
-    return list && { version: shareVersion(list), cache: PERSONAL, render: () => renderList(list) };
+    return list && { version: shareVersion(list), cache: LIVE, render: () => renderList(list) };
   }
   if (kind === "perfil") {
     const profile = await readShareProfile(id);
-    return profile && { version: shareVersion(profile), cache: PERSONAL, render: () => renderProfile(profile) };
+    return profile && { version: shareVersion(profile), cache: LIVE, render: () => renderProfile(profile) };
   }
   const club = await readShareClub(id);
   return (
     club && {
       version: shareVersion(club),
-      cache: PERSONAL,
+      cache: CLUB,
       render: () => renderClub(club),
     }
   );

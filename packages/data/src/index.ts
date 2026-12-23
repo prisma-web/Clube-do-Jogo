@@ -34,6 +34,7 @@ export * from './profiles';
 export * from './notification-details';
 export * from './notifications';
 export * from './profile-showcase';
+export * from './visitor-profile';
 export * from './rewards';
 export * from './goty';
 export * from './retrospective';

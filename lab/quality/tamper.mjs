@@ -190,8 +190,8 @@ const cases = [
     name: "edited contract response",
     gate: "contract",
     change: (dir) => {
-      editJson(dir, "contract/05-invitePreview.json", (value) => (value.body.memberCount = String(value.body.memberCount)));
-      return "invitePreview memberCount turned into a string after tsc ran";
+      editJson(dir, "contract/05-invitePreview.json", (value) => (value.body.member_count = String(value.body.member_count)));
+      return "invitePreview member_count turned into a string after tsc ran";
     },
   },
   {
@@ -235,7 +235,7 @@ const cases = [
     change: (dir) => {
       const path = "contract/05-invitePreview.json";
       const before = declaration(JSON.parse(readFileSync(join(dir, path), "utf8")));
-      editJson(dir, path, (value) => (value.body = { completely: "broken", memberCount: "not-a-number" }));
+      editJson(dir, path, (value) => (value.body = { completely: "broken", member_count: "not-a-number" }));
       const after = declaration(JSON.parse(readFileSync(join(dir, path), "utf8")));
       editText(dir, "contract/typecheck/check.ts", (raw) => raw.replace(before, after));
       return "invitePreview body replaced and its line in check.ts rewritten to match";

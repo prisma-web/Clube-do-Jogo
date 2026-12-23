@@ -34,6 +34,11 @@ export function previewInvite(supabase: DatabasePort, tokenOrCode: string): Prom
   return callRpc<ClubInvitePreview | null>(supabase, 'preview_club_invite', { token_or_code: tokenOrCode }, 'Não foi possível abrir o convite. Tente novamente.');
 }
 
+export async function fetchPublicInvite(supabase: DatabasePort, token: string): Promise<ClubInvitePreview | null> {
+  const invite = await previewInvite(supabase, token);
+  return invite && { ...invite, members: [], inviter: null };
+}
+
 export async function redeemInvite(supabase: DatabasePort, tokenOrCode: string): Promise<RedeemedClubInvite> {
   const joined = await callRpc<RedeemedClubInvite | null>(
     supabase,
