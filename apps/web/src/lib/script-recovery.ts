@@ -14,6 +14,7 @@ function reloadWhenAppNeverStarts(lastReload: string, gap: number, lostWait: num
   const recover = () => {
     if ("appStarted" in document.documentElement.dataset) return;
     if (!navigator.onLine) return window.addEventListener("online", recover, { once: true });
+    if ([...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].some((field) => field.value !== field.defaultValue)) return void setTimeout(recover, stallCheck);
     try {
       if (Date.now() - Number(sessionStorage.getItem(lastReload)) < gap) return;
       sessionStorage.setItem(lastReload, String(Date.now()));
@@ -25,16 +26,34 @@ function reloadWhenAppNeverStarts(lastReload: string, gap: number, lostWait: num
   document.addEventListener("error", (event) => {
     if (event.target instanceof HTMLScriptElement && event.target.src.includes("/_next/static/")) lost = true;
   }, true);
+  const missing = (url: string) =>
+    url === location.href ? document.readyState === "loading" : performance.getEntriesByName(url).every((entry) => (entry as PerformanceResourceTiming).initiatorType === "fetch");
   let arrived = 0;
   let still = 0;
+  let comparing = false;
   const stall = setInterval(() => {
     if ("appStarted" in document.documentElement.dataset) return clearInterval(stall);
     const now = document.getElementsByTagName("*").length + performance.getEntriesByType("resource").length;
     still = now === arrived ? still + 1 : 0;
     arrived = now;
-    if (still < stalledChecks) return;
-    clearInterval(stall);
-    fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store" }).then(recover, () => window.addEventListener("online", recover, { once: true }));
+    if (still < stalledChecks || comparing) return;
+    const scripts = [...document.scripts].filter((script) => script.src.includes("/_next/static/") && !script.noModule).map((script) => script.src);
+    const stuck = [location.href, ...scripts].find(missing);
+    if (!stuck) return;
+    comparing = true;
+    fetch(stuck, { cache: "reload", priority: "low" })
+      .then((copy) => (copy.ok ? copy.arrayBuffer() : Promise.reject()))
+      .then(() => new Promise((resolve) => setTimeout(resolve, stallCheck)))
+      .then(() => {
+        if (!missing(stuck)) return;
+        clearInterval(stall);
+        recover();
+      })
+      .catch(() => {})
+      .finally(() => {
+        comparing = false;
+        still = 0;
+      });
   }, stallCheck);
   window.addEventListener("load", () => {
     clearInterval(stall);
