@@ -473,19 +473,33 @@ export function readMigrations(dir) {
     .map(file => ({ file, path: join(dir, file), sql: readFileSync(join(dir, file), 'utf8') }));
 }
 
-function baselineHelp(migrations) {
-  const rows = migrations.map(m => `  ('${m.version}', '${m.name}')`).join(',\n');
-  return [
-    'Production has no recorded migration history, so CI cannot tell what is already applied.',
-    'Baseline it once by hand: record every version that is already live, then rerun this workflow.',
-    'Delete any row below whose migration is NOT yet applied in production; CI applies those after the baseline.',
-    '',
-    'CREATE SCHEMA IF NOT EXISTS supabase_migrations;',
-    'CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text PRIMARY KEY, statements text[], name text);',
-    'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES',
-    `${rows}`,
-    'ON CONFLICT (version) DO NOTHING;',
+const NO_HISTORY = [
+  'Production has no recorded migration history, so CI cannot tell what is already applied.',
+  'Baseline it once: run the Database migrations workflow by hand with the last version that is known to be live.',
+  'The next apply runs every later file.',
+].join('\n');
+
+export function migrationBody(sql) {
+  const wrapped = ({ statements }) => statements[0]?.sql === 'BEGIN' || statements.at(-1)?.sql === 'COMMIT';
+  if (!wrapped(parseSql(sql))) return sql;
+  const body = sql.replace(/^BEGIN;[ \t]*$/im, '').replace(/^COMMIT;[ \t]*$(?![\s\S]*^COMMIT;)/im, '');
+  if (wrapped(parseSql(body))) throw new Error('write the leading BEGIN; and the trailing COMMIT; each alone on its line');
+  return body;
+}
+
+export function baselineSql({ files, through }) {
+  const { migrations, refusals } = parseFiles(files);
+  if (!migrations.some(m => m.version === through)) refusals.push(`no migration has version ${through}`);
+  if (refusals.length > 0) return { ok: false, refusals, notes: [], sql: '' };
+  const rows = migrations.filter(m => m.version <= through).map(m => `  ('${m.version}', '${m.name}')`);
+  const sql = [
+    'CREATE SCHEMA app_migrations;',
+    'REVOKE ALL ON SCHEMA app_migrations FROM PUBLIC;',
+    'CREATE TABLE app_migrations.history (version text PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());',
+    'INSERT INTO app_migrations.history (version, name) VALUES',
+    `${rows.join(',\n')};`,
   ].join('\n');
+  return { ok: true, refusals, notes: [], sql };
 }
 
 function parseFiles(files) {
@@ -541,7 +555,7 @@ export function planMigrations({ files, applied }) {
   const { migrations, refusals } = parseFiles(files);
   const notes = [];
   if (!applied || applied.length === 0) {
-    return { ok: false, pending: [], refusals: [...refusals, baselineHelp(migrations)], notes };
+    return { ok: false, pending: [], refusals: [...refusals, NO_HISTORY], notes };
   }
 
   const recorded = new Set(applied);
@@ -580,13 +594,16 @@ export function planMigrations({ files, applied }) {
 const USAGE = `Usage:
   migrations-gate.mjs plan [--dir DIR] (--applied VERSIONS_FILE | --no-history)
   migrations-gate.mjs check [--dir DIR] FILE...
-  migrations-gate.mjs tables FILE...`;
+  migrations-gate.mjs tables FILE...
+  migrations-gate.mjs body FILE
+  migrations-gate.mjs baseline [--dir DIR] --through VERSION`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
   const options = { command, dir: MIGRATIONS_DIR, applied: undefined, files: [] };
   for (let i = 0; i < rest.length; i += 1) {
     if (rest[i] === '--dir') options.dir = rest[++i];
+    else if (rest[i] === '--through') options.through = rest[++i];
     else if (rest[i] === '--applied') options.applied = rest[++i];
     else if (rest[i] === '--no-history') options.applied = null;
     else options.files.push(rest[i]);
@@ -604,6 +621,16 @@ function main(argv) {
   const options = parseArgs(argv);
   if (options.command === 'tables') {
     for (const file of options.files) for (const table of touchedTables(readFileSync(file, 'utf8'))) console.log(table);
+    return 0;
+  }
+  if (options.command === 'body') {
+    process.stdout.write(`${migrationBody(readFileSync(options.files[0], 'utf8'))}\n`);
+    return 0;
+  }
+  if (options.command === 'baseline') {
+    const result = baselineSql({ files: readMigrations(resolve(options.dir)), through: options.through });
+    if (!report(result)) return 1;
+    console.log(result.sql);
     return 0;
   }
   if (options.command === 'check') {

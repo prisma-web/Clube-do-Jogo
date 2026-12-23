@@ -6,15 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary-comments.mjs';
-import {
-  approvalReason,
-  checkMigrations,
-  LATE_MIGRATIONS,
-  destructiveFindings,
-  planMigrations,
-  readMigrations,
-  touchedTables,
-} from '../../scripts/migrations-gate.mjs';
+import { approvalReason, baselineSql, checkMigrations, destructiveFindings, LATE_MIGRATIONS, migrationBody, planMigrations, readMigrations, touchedTables } from '../../scripts/migrations-gate.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const gate = join(root, 'scripts', 'migrations-gate.mjs');
@@ -45,16 +37,32 @@ test('only pending versions newer than production history are planned, in versio
   assert.deepEqual(planMigrations({ files, applied: ['20260101000000', '20260201000000', '20260301000000'] }).pending, []);
 });
 
-test('missing or empty history is refused with a baseline that lists every local version', () => {
-  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second')];
+test('missing or empty history is refused and points at the baseline run', () => {
+  const files = [file('20260101000000'), file('20260201000000')];
   for (const applied of [null, []]) {
     const plan = planMigrations({ files, applied });
     assert.equal(plan.ok, false);
     assert.deepEqual(plan.pending, []);
-    const help = plan.refusals.join('\n');
-    assert.match(help, /CREATE TABLE IF NOT EXISTS supabase_migrations\.schema_migrations/);
-    assert.match(help, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\)/);
+    assert.match(plan.refusals.join('\n'), /Baseline it once: run the Database migrations workflow by hand/);
   }
+});
+
+test('the baseline records every version up to the given one and refuses an unknown version', () => {
+  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second'), file('20260301000000', 'SELECT 1;', 'third')];
+  const baseline = baselineSql({ files, through: '20260201000000' });
+  assert.equal(baseline.ok, true);
+  assert.match(baseline.sql, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\);$/);
+  assert.doesNotMatch(baseline.sql, /third/);
+  assert.equal(baselineSql({ files, through: '20260115000000' }).ok, false);
+});
+
+test('a migration loses only its own BEGIN and COMMIT, and one that hides them is refused', () => {
+  const inner = "CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nBEGIN\n PERFORM 1;\nEND $$;\n";
+  assert.equal(migrationBody(`BEGIN;\n${inner}COMMIT;\n`).trim(), inner.trim());
+  assert.equal(migrationBody(`-- note\nbegin;\n${inner}commit;`).replace('-- note', '').trim(), inner.trim());
+  assert.equal(migrationBody(inner), inner);
+  assert.throws(() => migrationBody(`BEGIN; ${inner}COMMIT;`), /alone on its line/);
+  assert.throws(() => migrationBody(`BEGIN;\n${inner} COMMIT; -- done`), /alone on its line/);
 });
 
 test('a pending migration older than the newest recorded version is a history gap', () => {

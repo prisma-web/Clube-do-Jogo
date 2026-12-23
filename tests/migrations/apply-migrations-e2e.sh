@@ -9,11 +9,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/scripts/sql-steps.sh"
 # shellcheck source=scripts/throwaway-postgres.sh
 source "$ROOT/scripts/throwaway-postgres.sh"
+# shellcheck source=scripts/throwaway-neon.sh
+source "$ROOT/scripts/throwaway-neon.sh"
 PORT=55441
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cdj-apply-e2e-XXXXXX")"
 trap 'throwaway_pg_stop "$WORK"; rm -rf "$WORK"' EXIT
 
-PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK/sock" -p "$PORT" -U postgres -d postgres)
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK/sock" -p "$PORT" -U neondb_owner -d neondb)
 q() { "${PSQL[@]}" -tA -c "$1"; }
 fail() { echo "FALHOU: $*" >&2; exit 1; }
 expect() { [[ "$2" == "$3" ]] || fail "$1: esperado '$3', obtido '$2'"; echo "ok - $1"; }
@@ -21,12 +23,12 @@ run_apply() {
   local name="$1"
   shift
   set +e
-  SUPABASE_DB_URL="${URL:-$THROWAWAY_PG_URL}" CDJ_MIGRATIONS_DIR="$WORK/migrations" "$ROOT/scripts/apply-migrations.sh" "$@" --out "$WORK/out-$name" > "$WORK/$name.log" 2>&1
+  NEON_DB_URL="${URL:-$OWNER_URL}" CDJ_MIGRATIONS_DIR="$WORK/migrations" "$ROOT/scripts/apply-migrations.sh" "$@" --out "$WORK/out-$name" > "$WORK/$name.log" 2>&1
   STATUS=$?
   set -e
   sed "s/^/    [$name] /" "$WORK/$name.log"
 }
-recorded() { q 'SELECT count(*) FROM supabase_migrations.schema_migrations'; }
+recorded() { q 'SELECT count(*) FROM app_migrations.history'; }
 add_migration() { printf '%s\n' "$2" > "$WORK/migrations/$1"; }
 is_new() { local file; for file in "${NEW[@]}"; do [[ "$1" == "$file" ]] && return 0; done; return 1; }
 table_signatures() {
@@ -54,18 +56,19 @@ for file in "${MIGRATIONS[@]}"; do is_new "$file" || BASELINE_FILES+=("$file"); 
 mkdir -p "$WORK/migrations"
 cp "$ROOT/supabase/migrations/"*.sql "$WORK/migrations/"
 
-echo "> Postgres descartável em $WORK/sock; aplicando SQL_STEPS sem ${NEW[*]}"
-throwaway_pg_start "$WORK" "$PORT"
-throwaway_pg_supabase_stub "${PSQL[@]}" > /dev/null
-for step in "${SQL_STEPS[@]}"; do
-  [[ "$step" == supabase/migrations/* ]] && is_new "${step#supabase/migrations/}" && continue
-  if [[ "$step" == seed:* ]]; then sql_step_seed "${step#seed:}" | "${PSQL[@]}" 2>/dev/null; else "${PSQL[@]}" < "$ROOT/$step" 2>/dev/null; fi
-done
+echo "> Neon descartável em $WORK/sock; install.sh sem ${NEW[*]}"
+mkdir -p "$WORK/tree/infra" "$WORK/tree/supabase/migrations"
+cp -R "$ROOT/scripts" "$WORK/tree/scripts"
+cp -R "$ROOT/infra/neon-app" "$ROOT/infra/app-db" "$WORK/tree/infra/"
+for file in "${BASELINE_FILES[@]}"; do cp "$ROOT/supabase/migrations/$file" "$WORK/tree/supabase/migrations/"; done
+throwaway_neon_start "$ROOT" "$WORK" "$PORT"
+throwaway_neon_install "$WORK/tree" neondb "$WORK/install.log"
+OWNER_URL="$(throwaway_neon_url neondb neondb_owner)"
 
 echo "> Sem conexão: erro de conexão, não baseline"
 URL="postgresql://postgres@localhost:1/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$WORK/sock")" run_apply no-connection plan
 expect "sem conexão sai com erro" "$STATUS" 1
-grep -q 'Não foi possível ler o histórico' "$WORK/no-connection.log" || fail "sem conexão sem mensagem de conexão"
+grep -q 'Não foi possível ler o banco' "$WORK/no-connection.log" || fail "sem conexão sem mensagem de conexão"
 ! grep -q 'Baseline it once' "$WORK/no-connection.log" || fail "sem conexão caiu no caminho de baseline"
 echo "ok - sem conexão não sugere baseline"
 
@@ -73,15 +76,23 @@ echo "> Sem histórico: recusa com instruções de baseline"
 run_apply no-history plan
 expect "sem histórico sai com erro" "$STATUS" 1
 grep -q 'Baseline it once' "$WORK/no-history.log" || fail "sem instrução de baseline"
-echo "ok - imprime o SQL de baseline"
+echo "ok - manda rodar o baseline"
+
+echo "> Banco que não é o clube-app preparado"
+URL="$(throwaway_neon_url postgres neondb_owner)" run_apply other-database plan
+expect "outro banco sai com erro" "$STATUS" 1
+grep -q 'não é o Neon clube-app preparado' "$WORK/other-database.log" || fail "outro banco sem mensagem"
 
 echo "> Baseline com todas as versões menos ${NEW[*]}"
-"${PSQL[@]}" <<SQL
-CREATE SCHEMA supabase_migrations;
-CREATE TABLE supabase_migrations.schema_migrations (version text NOT NULL PRIMARY KEY, statements text[], name text);
-INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES
-$(for file in "${BASELINE_FILES[@]}"; do base="${file%.sql}"; echo "('${base%%_*}', '${base#*_}'),"; done | sed '$ s/,$//');
-SQL
+LAST="${BASELINE_FILES[-1]}"
+run_apply baseline-unknown baseline --through 20000101000000
+expect "baseline com versão desconhecida sai com erro" "$STATUS" 1
+expect "baseline recusado não cria histórico" "$(q "SELECT to_regnamespace('app_migrations') IS NULL")" t
+run_apply baseline baseline --through "${LAST%%_*}"
+expect "baseline sai com sucesso" "$STATUS" 0
+run_apply baseline-twice baseline --through "${LAST%%_*}"
+expect "segundo baseline sai com erro" "$STATUS" 1
+expect "a API não enxerga o histórico" "$(q "SELECT bool_or(has_schema_privilege(r, 'app_migrations', 'USAGE')) FROM unnest(ARRAY['anon', 'anonymous', 'authenticated', 'service_role', 'authenticator']) r")" f
 BASELINE="$(recorded)"
 
 run_apply plan plan
@@ -96,7 +107,7 @@ AFTER=$((BASELINE + ${#NEW[@]}))
 expect "apply registra cada nova" "$(recorded)" "$AFTER"
 for file in "${NEW[@]}"; do
   base="${file%.sql}"
-  expect "apply registra $base com nome" "$(q "SELECT name FROM supabase_migrations.schema_migrations WHERE version = '${base%%_*}'")" "${base#*_}"
+  expect "apply registra $base com nome" "$(q "SELECT name FROM app_migrations.history WHERE version = '${base%%_*}'")" "${base#*_}"
 done
 table_signatures > "$WORK/tables-after.txt"
 mapfile -t CHANGED < <(LC_ALL=C comm -3 "$WORK/tables-before.txt" "$WORK/tables-after.txt" | awk '{print $1}' | LC_ALL=C sort -u)
@@ -113,7 +124,7 @@ done
 echo "ok - as contagens do resumo batem com o banco (${#SUMMARY_ROWS[@]} tabela(s))"
 mapfile -t EXTRA < <(find "$WORK/out-apply" -type f -printf '%f\n' | grep -Ev '^(summary\.md|pending\.txt|gate\.log|apply-[0-9]{14}\.log)$' || true)
 [[ ${#EXTRA[@]} -eq 0 ]] || fail "evidência com arquivos inesperados: ${EXTRA[*]}"
-! grep -rqF "$THROWAWAY_PG_URL" "$WORK/out-apply" || fail "a evidência contém a URL do banco"
+! grep -rqF "$OWNER_URL" "$WORK/out-apply" || fail "a evidência contém a URL do banco"
 echo "ok - a evidência tem só resumo, plano, gate e logs, sem a URL"
 
 run_apply again apply
@@ -123,19 +134,19 @@ expect "segunda execução não grava" "$(recorded)" "$AFTER"
 
 echo "> Lacuna no histórico"
 GAP_VERSION="${BASELINE_FILES[0]%%_*}"
-q "DELETE FROM supabase_migrations.schema_migrations WHERE version = '$GAP_VERSION'" > /dev/null
+q "DELETE FROM app_migrations.history WHERE version = '$GAP_VERSION'" > /dev/null
 run_apply gap apply
 expect "lacuna sai com erro" "$STATUS" 1
 grep -q "history gap" "$WORK/gap.log" || fail "lacuna sem mensagem"
 expect "lacuna não grava" "$(recorded)" "$((AFTER - 1))"
-q "INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('$GAP_VERSION', 'restored')" > /dev/null
+q "INSERT INTO app_migrations.history (version, name) VALUES ('$GAP_VERSION', 'restored')" > /dev/null
 
 echo "> Tabela própria do teste"
 add_migration 20991231000000_e2e_probe.sql $'CREATE TABLE public.e2e_probe (id int PRIMARY KEY, note text);\nINSERT INTO public.e2e_probe VALUES (1, \'a\'), (2, \'b\');'
 run_apply probe apply
 expect "tabela do teste aplicada" "$STATUS" 0
 probe_column() { q "SELECT count(*) FROM information_schema.columns WHERE table_name = 'e2e_probe' AND column_name = '$1'"; }
-version_recorded() { q "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '$1'"; }
+version_recorded() { q "SELECT count(*) FROM app_migrations.history WHERE version = '$1'"; }
 
 echo "> Arquivo destrutivo sem marcador"
 add_migration 20991231000001_drop_probe_note.sql 'ALTER TABLE public.e2e_probe DROP COLUMN note;'
@@ -166,5 +177,20 @@ run_apply fixed apply
 expect "corrigido sai com sucesso" "$STATUS" 0
 expect "corrigido registrado" "$(version_recorded 20991231000002)" 1
 expect "coluna do corrigido existe" "$(probe_column extra)" 1
+
+echo "> Função que lê auth.uid(): reescrita e coberta pelo 003 na mesma transação"
+add_migration 20991231000003_uid_reader.sql $'BEGIN;\nCREATE FUNCTION public.e2e_reader() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT auth.uid() $$;\nCREATE TABLE public.e2e_owned (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);\nALTER TABLE public.e2e_owned ENABLE ROW LEVEL SECURITY;\nCOMMIT;'
+run_apply uid apply
+expect "função com auth.uid() aplicada" "$STATUS" 0
+expect "função lê a sessão garantida" "$(q "SELECT prosrc LIKE '%private.assured_uid()%' AND prosrc NOT LIKE '%auth_compat.uid()%' FROM pg_proc WHERE proname = 'e2e_reader'")" t
+expect "FK de auth.users aponta para profiles" "$(q "SELECT confrelid::regclass FROM pg_constraint WHERE conrelid = 'public.e2e_owned'::regclass AND contype = 'f'")" profiles
+expect "tabela nova ganhou a guarda de conta excluída" "$(q "SELECT count(*) > 0 FROM pg_trigger WHERE tgrelid = 'public.e2e_owned'::regclass AND tgname LIKE 'neon_live_actor%'")" t
+
+echo "> O 003 recusa: a migração inteira volta atrás"
+add_migration 20991231000004_no_rls.sql 'CREATE TABLE public.e2e_no_rls (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);'
+run_apply no-rls apply
+expect "tabela sem RLS sai com erro" "$STATUS" 1
+expect "tabela recusada não ficou" "$(q "SELECT to_regclass('public.e2e_no_rls') IS NULL")" t
+expect "recusada não registrada" "$(version_recorded 20991231000004)" 0
 
 echo "Todos os cenários passaram."

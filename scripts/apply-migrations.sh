@@ -3,27 +3,32 @@
 set -euo pipefail
 
 usage() {
-  echo "Uso: SUPABASE_DB_URL=... $0 plan|apply [--out DIR]" >&2
+  echo "Uso: NEON_DB_URL=... $0 plan|apply|baseline [--through VERSÃO] [--out DIR]" >&2
   exit 2
 }
 
 MODE="${1:-}"
-[[ "$MODE" == plan || "$MODE" == apply ]] || usage
+[[ "$MODE" == plan || "$MODE" == apply || "$MODE" == baseline ]] || usage
 shift
 OUT=""
+THROUGH=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) [[ $# -ge 2 ]] || usage; OUT="$2"; shift 2 ;;
+    --through) [[ $# -ge 2 ]] || usage; THROUGH="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
 
-DB_URL="${SUPABASE_DB_URL:-}"
-[[ -n "$DB_URL" ]] || { echo "SUPABASE_DB_URL não está definido." >&2; exit 1; }
-while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|DATABASE_URL|SUPABASE_)' || true)
+if [[ "$MODE" == baseline ]]; then [[ "$THROUGH" =~ ^[0-9]{14}$ ]] || usage; else [[ -z "$THROUGH" ]] || usage; fi
+
+DB_URL="${NEON_DB_URL:-}"
+[[ -n "$DB_URL" ]] || { echo "NEON_DB_URL não está definido." >&2; exit 1; }
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|DATABASE_URL|SUPABASE_|NEON_)' || true)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${CDJ_MIGRATIONS_DIR:-$ROOT/supabase/migrations}"
+NEON="$ROOT/infra/neon-app"
 GATE=(node "$ROOT/scripts/migrations-gate.mjs")
 PSQL="${CDJ_PG_BIN:+$CDJ_PG_BIN/}psql"
 LOCK_TIMEOUT="${CDJ_MIGRATION_LOCK_TIMEOUT:-10s}"
@@ -45,7 +50,7 @@ finish() {
 trap finish EXIT
 
 recorded_versions() {
-  read_only -c 'SELECT version FROM supabase_migrations.schema_migrations ORDER BY version'
+  read_only -c 'SELECT version FROM app_migrations.history ORDER BY version'
 }
 
 count_rows() {
@@ -61,8 +66,25 @@ count_rows() {
     FROM (VALUES $values) AS v(t)" | LC_ALL=C sort
 }
 
+body() { node "$ROOT/scripts/migrations-gate.mjs" body "$1"; }
+
+neon_migration() {
+  cat "$WORK/record.sql"
+  body "$1" | perl -p "$NEON/rewrite.pl" | sed 's/auth_compat\.users/public.profiles/g'
+  body "$NEON/002_detach_auth_users_fks.sql"
+  body "$NEON/003_neon_profile_lifecycle.sql"
+  body "$NEON/004_live_schema.sql"
+}
+
+echo "> Conferindo se o banco é o clube-app preparado (somente leitura)"
+PREPARED="$(read_only -c "SELECT to_regclass('private.deleted_accounts') IS NOT NULL AND to_regprocedure('private.assured_uid()') IS NOT NULL AND to_regnamespace('supabase_migrations') IS NULL")" || {
+  say "Não foi possível ler o banco (conexão, senha ou permissão). Nada foi aplicado."
+  exit 1
+}
+[[ "$PREPARED" == t ]] || { say "Este banco não é o Neon clube-app preparado. Nada foi aplicado."; exit 1; }
+
 echo "> Lendo o histórico de produção (somente leitura)"
-HAS_HISTORY="$(read_only -c "SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL")" || {
+HAS_HISTORY="$(read_only -c "SELECT to_regclass('app_migrations.history') IS NOT NULL")" || {
   say "Não foi possível ler o histórico (conexão, senha ou permissão). Nada foi aplicado."
   exit 1
 }
@@ -83,6 +105,15 @@ esac
 
 say "## Migrations ($MODE)"
 say ""
+
+if [[ "$MODE" == baseline ]]; then
+  [[ "$HAS_HISTORY" == f ]] || { say "Produção já tem histórico ($(wc -l < "$WORK/recorded-before.txt" | tr -d ' ') versões). Nada foi gravado."; exit 1; }
+  "${GATE[@]}" baseline --dir "$DIR" --through "$THROUGH" > "$OUT/baseline.sql" || { say "Baseline recusado pelo gate. Nada foi gravado."; exit 1; }
+  db --single-transaction -f "$OUT/baseline.sql"
+  say "Histórico criado com $(recorded_versions | wc -l | tr -d ' ') versões, até \`$THROUGH\`. O próximo \`apply\` aplica as posteriores."
+  exit 0
+fi
+
 if ! "${GATE[@]}" plan --dir "$DIR" "${HISTORY[@]}" > "$OUT/pending.txt" 2> "$OUT/gate.log"; then
   cat "$OUT/gate.log" >&2
   say "Recusado pelo gate. Nada foi aplicado."
@@ -116,7 +147,7 @@ count_rows "${TABLES[@]}" > "$WORK/counts-before.txt"
 
 cat > "$WORK/record.sql" <<'SQL'
 SET LOCAL lock_timeout = :'lock_timeout';
-INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES (:'version', :'name');
+INSERT INTO app_migrations.history (version, name) VALUES (:'version', :'name');
 SQL
 
 APPLIED=()
@@ -124,8 +155,9 @@ for file in "${PENDING[@]}"; do
   base="$(basename "$file" .sql)"
   version="${base%%_*}"
   echo "> Aplicando $base"
+  neon_migration "$file" > "$WORK/$base.sql"
   if ! db --single-transaction -v lock_timeout="$LOCK_TIMEOUT" -v version="$version" -v name="${base#*_}" \
-      -f "$WORK/record.sql" -f "$file" 2>&1 | tee "$OUT/apply-$version.log"; then
+      -f "$WORK/$base.sql" 2>&1 | tee "$OUT/apply-$version.log"; then
     say ""
     say "Falhou em \`$base\`; a transação dele foi desfeita. Aplicadas antes da falha: ${APPLIED[*]:-nenhuma}."
     exit 1
