@@ -207,6 +207,10 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 - **Boot.** The member's last session (`src/boot/session-snapshot.ts`, MMKV, checked against member, format version
   and 3 days) ends the splash before the network; memberships, stored club, profile and cycles load in parallel.
   Switching to a club whose cycles are cached happens at the tap with no skeleton.
+- **A session that stops answering.** While no account is open, one screen covers the app and offers another try. With
+  the account open, the app and the web keep the screens, hold the reads through `onlineManager` and show one notice
+  after 3 s (`SESSION_NOTICE_DELAY_MS`), until the session comes back or the server refuses it. A renewal never replaces
+  the demo; only a sign-in does.
 - **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
   `drop` (sign-in, account switch, demo) stops persisting before it clears memory, or the cleared cache would be
   saved over the stored one; `forget` stops persisting and deletes every stored copy whenever no member is signed
