@@ -61,6 +61,7 @@ export interface CfAuthPort extends AuthPort {
   getAccessToken(options?: AccessTokenOptions): Promise<string | null>;
   retry(): Promise<AuthSession | null>;
   finishSignOut(): Promise<void>;
+  signOutPending(): boolean;
   onUnavailable(listener: (error: unknown) => void): () => void;
   close(): void;
 }
@@ -406,6 +407,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     if (stale()) return supersedingSession();
     const refreshToken = unsaved && repeat?.code === sent ? repeat.refreshToken : newest;
     const sentAt = now();
+    const openedBefore = browser?.opened();
     const response = await request(`${baseUrl}/v1/auth/refresh`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -430,7 +432,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await drop();
       return null;
     }
-    browser?.open(sessionIdOf(body.session.accessToken));
+    if (browser?.opened() === openedBefore) browser?.open(sessionIdOf(body.session.accessToken));
     cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken, refreshToken && sent ? { refreshToken, code: sent } : null);
@@ -525,6 +527,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     retry: () => ensureFresh(false, undefined, CF_AUTH_SAME_WAKE_MS),
 
     finishSignOut,
+
+    signOutPending: () => signOutLeft() !== null,
 
     onUnavailable(listener) {
       unavailableListeners.add(listener);

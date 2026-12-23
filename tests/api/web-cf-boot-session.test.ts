@@ -439,6 +439,21 @@ test('an open account whose renewal hangs says so once, holds the screens and fi
   await web.close();
 });
 
+for (const [label, left, user] of [
+  ['opens the account that came after it', 'another-session', USER],
+  ['finishes it', '', undefined],
+] as const) {
+  test(`opened offline with a sign-out left to finish, the page shows no account and, once the network returns, ${label}`, async () => {
+    const web = await openWeb(offline, undefined, '', undefined, undefined, { [PENDING_SIGN_OUT]: left });
+    assert.deepEqual([web.app().user, web.app().sessionKnown, web.app().sessionUnavailable], [null, true, false]);
+    assert.equal(local.getItem(PENDING_SIGN_OUT), left);
+    await web.fire(win, 'online', signedIn);
+    assert.equal(web.app().user?.id, user);
+    assert.equal(local.getItem(PENDING_SIGN_OUT), null);
+    await web.close();
+  });
+}
+
 test('a sign-out the browser cannot remember says it failed, because a reload opens the account again', async (t) => {
   t.after(() => Object.assign(net, { logout: confirmed }));
   const web = await openWeb(signedIn);

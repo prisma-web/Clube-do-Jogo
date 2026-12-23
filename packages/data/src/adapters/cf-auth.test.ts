@@ -512,9 +512,11 @@ describe('the email code sign-in', () => {
   });
 
   it('announces a sign-in made while the first renewal hangs as a sign-in', async () => {
-    const { port, events, record } = setup({}, { '/v1/auth/refresh': () => new Promise<Response>(() => {}), '/v1/auth/email/verify': () => tokens(50) });
+    const gate = deferred<Response>();
+    const { port, events, record } = setup({}, { '/v1/auth/refresh': () => gate.promise, '/v1/auth/email/verify': () => tokens(50) });
     record();
     await port.verifyEmailCode(MEMBER_EMAIL, '04251783');
+    gate.resolve(tokens(1));
     await flush();
     assert.deepEqual(events.map(([event, session]) => [event, session?.accessToken]), [['SIGNED_IN', 'access-50']]);
   });

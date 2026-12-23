@@ -306,6 +306,50 @@ describe('a sign-out the server did not confirm', () => {
     assert.ok(await open('web', device).port.session());
   });
 
+  it('is dropped by a reloaded tab that waited while another tab signed in', async () => {
+    const { h, open, device } = await world();
+    const [tab, other] = [open('web', device), open('web', device)];
+    assert.ok(await tab.port.session());
+    assert.ok(await other.port.session());
+    const code = await emailCode(h, other.port);
+    const slow = Promise.withResolvers<void>();
+    other.net.travelling = { '/v1/auth/email/verify': slow.promise };
+    const signingIn = other.port.verifyEmailCode(ANA.email, code);
+    await settle();
+    const leaving = assert.rejects(tab.port.signOut(), unconfirmed);
+    assert.equal(await open('web', device).port.session(), null);
+    await settle();
+    slow.resolve();
+    assert.ok(await signingIn);
+    await leaving;
+    await settle();
+    assert.ok(await open('web', device).port.session());
+  });
+
+  it('still ends the newest session when a late renewal of the one before it answers in another tab', async () => {
+    const { h, open, active, device } = await world();
+    const [slow, tab] = [open('web', device), open('web', device)];
+    assert.ok(await slow.port.session());
+    assert.ok(await tab.port.session());
+    h.advance(RENEWAL_MS);
+    const late = Promise.withResolvers<void>();
+    slow.net.travelling = { '/v1/auth/refresh': late.promise };
+    const old = device.token;
+    const renewing = slow.port.getAccessToken().catch(() => null);
+    await settle();
+    device.token = old;
+    await tab.port.signOut();
+    await tab.port.verifyEmailCode(ANA.email, await emailCode(h, tab.port));
+    const newest = device.token;
+    late.resolve();
+    await renewing;
+    device.token = newest;
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    assert.equal(await open('web', device).port.session(), null);
+    await endedOnServer(active);
+  });
+
   it('does not stop the account Google opened from being asked for again after a failed first renewal', async () => {
     const { h, open, device } = await left('down');
     device.token = (await h.signInWeb(ANA)).refreshToken;
