@@ -91,7 +91,8 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   const calls: Call[] = [];
   const tables = { ...TABLES };
   const down = new Set<string>();
-  const signIn: { signedOut: boolean; methods: string[]; start: ApiReply; verify: ApiReply } = {
+  const signIn: { refresh: 'answer' | 'hang' | 'down'; signedOut: boolean; methods: string[]; start: ApiReply; verify: ApiReply } = {
+    refresh: 'answer',
     signedOut: false,
     methods: ['google', 'email_code'],
     start: { status: 202, json: { ok: true } },
@@ -134,6 +135,8 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   await page.route(`${CLOUDFLARE.api}/**`, (route) => {
     const { path, method, body } = record(route, 'api');
     if (method === 'OPTIONS') return reply(route, 200, null);
+    if (path === '/v1/auth/refresh' && signIn.refresh === 'hang') return new Promise<void>(() => {});
+    if (path === '/v1/auth/refresh' && signIn.refresh === 'down') return reply(route, 503, { error: 'unavailable' });
     if (path === '/v1/auth/refresh') return signIn.signedOut ? reply(route, 401, { error: 'invalid_grant' }) : reply(route, 200, SESSION);
     if (path === '/v1/auth/methods') return reply(route, 200, { methods: signIn.methods });
     if (path === '/v1/auth/email/start') return reply(route, signIn.start.status, signIn.start.json, signIn.start.headers);

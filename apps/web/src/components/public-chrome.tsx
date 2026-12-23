@@ -11,17 +11,6 @@ import { useDesktop } from "@/hooks/use-desktop";
 import { signInHref } from "@/lib/redirects";
 import { cn } from "@/lib/utils";
 
-export function isPublicBrowsePath(pathname: string) {
-  return (
-    /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|resenhas|listas))?$/.test(pathname) ||
-    /^\/(?:listas|novidades)\/[^/]+$/.test(pathname) ||
-    pathname === "/inicio" ||
-    pathname === "/sobre" ||
-    pathname === "/jogos" ||
-    /^\/jogos\/[^/]+$/.test(pathname)
-  );
-}
-
 const publicLinks = [
   { href: "/inicio", label: "Início" },
   { href: "/jogos", label: "Buscar" },
