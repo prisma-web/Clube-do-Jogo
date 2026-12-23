@@ -54,7 +54,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   `tests/sql/public-game-community.test.ts` (resenhas e listas da página do jogo). Rodam em um
   Postgres descartável com `npm run test:sql -- <arquivo>`.
 - O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
-  ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
+  ordens do catálogo, `/api/explore`, `/api/explore/lists`, `/api/explore/people`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
   as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
   por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
   `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). No modo Cloudflare quem conta é o Worker
@@ -72,6 +72,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 |---|---|
 | `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
 | `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
+| `/api/explore/lists`, `/api/explore/people` (abas Listas, Pessoas e Tudo de `/jogos`) | da mesma cópia, sem consulta própria. Sem a cópia, `503` |
 | `/api/games/<id>/reviews`, `/api/games/<id>/lists` | da cópia das páginas de jogo, lida na mesma hora que a da comunidade |
 | Prévia do link de um clube (`/c/<slug>` e a imagem) | `public_club_card`, até duas leituras por clube a cada hora cheia (uma da página, outra da imagem) |
 | `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
@@ -96,6 +97,9 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
   o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
+- **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta a página
+  usa a API do site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. No app a busca pede login. Os filtros de gênero
+  e ano usam só os jogos de catálogo de cada lista, guardados na cópia.
 - **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos, e das páginas de jogo em até 72, pela soma com a CDN. No Início o limite
   é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
   `clube-cgdb` some na leitura seguinte. As cópias guardadas somem em até 12 minutos na CDN da Vercel e em até 15 no

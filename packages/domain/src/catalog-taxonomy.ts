@@ -321,11 +321,15 @@ export const SEARCH_LIST_ORDERS: readonly FilterOption<ListOrder>[] = [
 
 const BROAD_GENRES: ReadonlySet<string> = new Set(["31", "32"]);
 
-export function gameGenreFilter(genres: readonly string[] | null | undefined): string {
+export function gameGenreFilters(genres: readonly string[] | null | undefined): string[] {
   const names = (genres ?? []).map((genre) => genre.toLocaleLowerCase("en-US"));
-  const matches = names.flatMap((name) =>
+  return names.flatMap((name) =>
     SEARCH_GENRES.filter(({ value }) => genreFilters[Number(value)].some((pattern) => name.includes(pattern))).map(({ value }) => value),
   );
+}
+
+export function gameGenreFilter(genres: readonly string[] | null | undefined): string {
+  const matches = gameGenreFilters(genres);
   return matches.find((value) => !BROAD_GENRES.has(value)) ?? matches[0] ?? "";
 }
 

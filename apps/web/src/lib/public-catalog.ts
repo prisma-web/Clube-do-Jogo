@@ -15,7 +15,7 @@ export function sharedCatalogGame(game: Game): Game {
 
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
-  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/(?:mugshots|reviews|lists))?|catalog/games/${UUID})$`,
+  `^/api/(?:discover|explore(?:/(?:lists|people))?|search(?:/all)?|platforms/search|games/${UUID}(?:/(?:mugshots|reviews|lists))?|catalog/games/${UUID})$`,
   "i",
 );
 
