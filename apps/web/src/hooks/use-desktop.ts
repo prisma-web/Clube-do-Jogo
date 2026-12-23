@@ -1,8 +1,7 @@
 "use client";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
-
-export const DESKTOP_QUERY = "(min-width: 900px)";
+import { DESKTOP_QUERY } from "@/lib/desktop-query";
 
 export function useDesktop() {
   return useMediaQuery(DESKTOP_QUERY);
