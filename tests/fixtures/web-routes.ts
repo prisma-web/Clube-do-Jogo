@@ -100,6 +100,8 @@ const RPCS: Record<string, unknown> = {
   search_lists: { items: [], has_more: false },
   search_people: { items: [], has_more: false },
   public_profile: { id: OTHER, name: 'Bia', can_view: true },
+  follow_counts: { followers: 0, following: 0 },
+  profile_follows: { people: [], total: 0, hidden: 0 },
   public_game_reviews: { items: [], has_more: false },
   public_game_lists: { items: [], has_more: false },
   trending_signals: [],
@@ -217,6 +219,15 @@ export const ROUTE_CASES: RouteCase[] = [
     calls: uses(as, 'GET game_lists', 'POST rpc/public_profile'),
     ...(as === 'visitor' && { onCloudflare: uses('service', 'GET game_lists', 'POST rpc/public_profile') }),
   })),
+  ...(['visitor', 'member'] as const).flatMap((as): RouteCase[] => {
+    const caller = as === 'visitor' ? 'service' : as;
+    const answer = (...reads: string[]) => ({ calls: uses(as, 'POST rpc/public_profile', ...reads), onCloudflare: uses(caller, 'POST rpc/public_profile', ...reads) });
+    return [
+      { route: 'api/profiles/[id]', as, params: { id: OTHER }, status: 200, ...answer('GET favorite_games', 'GET game_logs', 'HEAD game_logs', 'GET game_lists', 'POST rpc/follow_counts') },
+      { route: 'api/profiles/[id]/diary', as, params: { id: OTHER }, status: 200, ...answer('GET game_logs') },
+      { route: 'api/profiles/[id]/people', as, query: 'direction=followers', params: { id: OTHER }, status: 200, ...answer('POST rpc/profile_follows') },
+    ];
+  }),
   { route: 'api/local-catalog/[[...path]]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/og/[...path]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/local-catalog/[[...path]]', method: 'POST', as: 'visitor', params: {}, body: {}, status: 404 },
@@ -377,7 +388,7 @@ export async function openWebRoutes(backend: Backend) {
       if (state.rpcs[name]) return Response.json(state.rpcs[name]((body ?? {}) as Record<string, unknown>));
       return name in RPCS ? Response.json(RPCS[name]) : Response.json({ code: 'PGRST202', message: `no ${name}` }, { status: 404 });
     }
-    if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': '0-1/2' } });
+    if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': `0-1/${state.tables[target]?.(new URL(request.url).searchParams).length ?? 2}` } });
     const rows = state.rows[target] ?? state.tables[target]?.(new URL(request.url).searchParams) ?? TABLES[target] ?? [];
     const found = request.method === 'POST' && !rows.length ? [{ id: ROW }] : rows.filter((row, n) => n === 0 || !new URL(request.url).searchParams.has('user_id'));
     if (!request.headers.get('accept')?.includes('vnd.pgrst.object')) return Response.json(found);
