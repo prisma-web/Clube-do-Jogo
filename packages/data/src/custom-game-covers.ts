@@ -5,12 +5,13 @@ export interface InlineCustomCover {
   image_url: string;
 }
 
-export async function readInlineCustomCovers(supabase: DatabasePort, limit: number): Promise<InlineCustomCover[]> {
+export async function readInlineCustomCovers(supabase: DatabasePort, afterId: string, limit: number): Promise<InlineCustomCover[]> {
   const { data, error } = await supabase
     .from('games')
     .select('id, image_url')
     .not('custom_club_id', 'is', null)
     .like('image_url', 'data:%')
+    .gt('id', afterId)
     .order('id')
     .limit(limit);
   if (error) throw error;

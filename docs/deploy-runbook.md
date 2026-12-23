@@ -353,7 +353,7 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
       fica como está. Rodado antes da migração, ele falha sem mudar nada.
 - [ ] Confira: `select count(*) from games where custom_club_id is not null and image_url like 'data:%'` volta 0.
 - [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
-      continua só para membros.
+      continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
 
 ## 3. Painel do Supabase
 

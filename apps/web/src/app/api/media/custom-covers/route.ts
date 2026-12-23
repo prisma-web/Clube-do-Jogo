@@ -1,4 +1,4 @@
-import { linkCustomGameCover, noteImageBytes, readInlineCustomCovers } from "@clube-do-jogo/data";
+import { linkCustomGameCover, noteImageBytes, readInlineCustomCovers, type InlineCustomCover } from "@clube-do-jogo/data";
 import { CUSTOM_GAME_COVER_IMAGE } from "@clube-do-jogo/domain";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -9,7 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const COVERS_PER_RUN = 50;
+const PAGE = 20;
+const MOVES_PER_RUN = 50;
+const BUDGET_MS = 40_000;
+const FIRST_ID = "00000000-0000-0000-0000-000000000000";
 
 export async function POST(request: Request) {
   if (!(await cronAuthorized(request)))
@@ -17,10 +20,19 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   if (!admin || !serverMedia())
     return NextResponse.json({ error: "Envio de imagens indisponível." }, { status: 503 });
+  const deadline = Date.now() + BUDGET_MS;
   let moved = 0;
   let skipped = 0;
+  let covers: InlineCustomCover[] = [];
+  let last = FIRST_ID;
+  const next = async () => {
+    if (!covers.length && moved < MOVES_PER_RUN && Date.now() < deadline) covers = await readInlineCustomCovers(admin, last, PAGE);
+    return covers.shift();
+  };
   try {
-    for (const { id, image_url } of await readInlineCustomCovers(admin, COVERS_PER_RUN)) {
+    for (let cover = await next(); cover; cover = await next()) {
+      const { id, image_url } = cover;
+      last = id;
       const image = noteImageBytes(image_url);
       const stored = image && (await storePicture("games", id, image.bytes, CUSTOM_GAME_COVER_IMAGE));
       const linked =

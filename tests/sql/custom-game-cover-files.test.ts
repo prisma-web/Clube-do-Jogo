@@ -80,12 +80,12 @@ step('only the service links covers, and only to this game\'s content-addressed 
   assert.equal(await cover(game.id), PNG);
 });
 
-step('catalog games are never linked', async () => {
+step('catalog games are never linked, even with an inline cover', async () => {
   await asRoot();
-  const [{ image_url: before }] = await rows<Game>('SELECT image_url FROM games WHERE id = $1', [w.GAMES[0]]);
+  await db.query('UPDATE games SET image_url = $2 WHERE id = $1', [w.GAMES[0], PNG]);
   await asService();
-  assert.equal(await move(w.GAMES[0], before ?? '', link(w.GAMES[0])), false);
-  assert.equal(await cover(w.GAMES[0]), before);
+  assert.equal(await move(w.GAMES[0], PNG, link(w.GAMES[0])), false);
+  assert.equal(await cover(w.GAMES[0]), PNG);
 });
 
 step('a member can neither create nor edit a game with a link of their own', async () => {

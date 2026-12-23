@@ -32,4 +32,7 @@ jobs:
             --output body.json --write-out '%{http_code}' \
             "$COVERS_URL")
           echo "HTTP $status $(head -c 300 body.json)"
+          if grep -Eq '"skipped":[1-9]' body.json; then
+            echo "::warning::Some covers could not be moved and stay inline in the database."
+          fi
           case "$status" in 2??) ;; *) exit 1 ;; esac

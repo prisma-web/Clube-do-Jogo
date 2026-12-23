@@ -13,13 +13,15 @@ let inline: { id: string; image_url: string }[] = [];
 let links: unknown[] = [];
 let linkAnswer: { data: unknown; error: unknown } = { data: true, error: null };
 let filters: unknown[][] = [];
+let cursor = '';
 
 const query = {
   select: (...args: unknown[]) => (filters.push(['select', ...args]), query),
   not: (...args: unknown[]) => (filters.push(['not', ...args]), query),
   like: (...args: unknown[]) => (filters.push(['like', ...args]), query),
+  gt: (_: string, id: string) => ((cursor = id), query),
   order: (...args: unknown[]) => (filters.push(['order', ...args]), query),
-  limit: async (count: number) => ({ data: inline.slice(0, count), error: null }),
+  limit: async (count: number) => ({ data: inline.filter(({ id }) => id > cursor).slice(0, count), error: null }),
 };
 mock.module('server-only', { exports: {} });
 mock.module('../../apps/web/src/lib/server-secret', { exports: { serverSecret: async () => SECRET } });
@@ -91,13 +93,25 @@ test('moves an inline cover to its file, byte for byte, and links it', async () 
   assert.deepEqual(stored.map((object) => [object.key, object.type]), [[key, 'image/webp']]);
   assert.deepEqual(stored[0].body, bytes);
   assert.deepEqual(links, [['link_custom_game_cover', { target_game: GAME, inline_md5: md5(inline[0].image_url), cover_url: `${PUBLIC}/${key}` }]]);
-  assert.ok(filters.some((filter) => filter[0] === 'like' && filter[2] === 'data:%'), 'only inline covers are read');
+  assert.deepEqual(filters.slice(0, 5), [
+    ['from', 'games'],
+    ['select', 'id, image_url'],
+    ['not', 'custom_club_id', 'is', null],
+    ['like', 'image_url', 'data:%'],
+    ['order', 'id'],
+  ], 'only inline covers of custom games are read');
 });
 
 test('a broken cover stays where it is and does not stop the next one', async () => {
   inline = [{ id: OTHER, image_url: 'data:image/webp;base64,AAAA' }, { id: GAME, image_url: dataUrl(await image()) }];
   assert.deepEqual(await run(), [200, { moved: 1, skipped: 1 }]);
   assert.equal(links.length, 1);
+});
+
+test('any number of broken covers does not keep a good one waiting', async () => {
+  const broken = Array.from({ length: 60 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, image_url: 'data:image/webp;base64,AAAA' }));
+  inline = [...broken, { id: GAME, image_url: dataUrl(await image()) }];
+  assert.deepEqual(await run(), [200, { moved: 1, skipped: 60 }]);
 });
 
 test('a cover changed meanwhile counts as skipped', async () => {
