@@ -28,14 +28,17 @@ async function world() {
   let created = 0;
 
   const open = (platform: 'web' | 'mobile', device: Device) => {
-    const net: { state: Network; unreadable?: boolean; frozen?: Promise<void> } = { state: 'up' };
+    const net: { state: Network; unreadable?: boolean; readOnly?: boolean; frozen?: Promise<void> } = { state: 'up' };
     const port = createCfAuthPort({
       baseUrl: 'https://api.test',
       platform,
       now: h.now,
       refreshTokenStore: {
         get: async () => device.token,
-        set: async token => void (device.token = token),
+        set: async token => {
+          if (net.readOnly) throw new Error('Keychain locked');
+          device.token = token;
+        },
         clear: async () => void (device.token = null),
       },
       renewalCodes: {
@@ -143,6 +146,58 @@ for (const platform of ['web', 'mobile'] as const) {
     });
   });
 }
+
+describe('an app whose device refuses to save the new token', () => {
+  const failing = async (renewals: number) => {
+    const { h, open, active, device } = await world();
+    const app = open('mobile', device);
+    app.net.readOnly = true;
+    for (let turn = 0; turn < renewals; turn += 1) {
+      assert.ok(await app.port.getAccessToken());
+      h.advance(RENEWAL_MS);
+    }
+    return { h, open, active, device, app };
+  };
+
+  for (const renewals of [1, 2, 5]) {
+    it(`stays signed in when it reopens after ${renewals} failed saves in a row`, async () => {
+      const { h, open, active, device, app } = await failing(renewals);
+      app.port.close();
+      h.advance(24 * 60 * 60_000);
+      const reopened = open('mobile', device);
+      assert.ok(await reopened.port.session());
+      h.advance(RENEWAL_MS);
+      assert.ok(await reopened.port.getAccessToken());
+      assert.equal(active(), 1);
+    });
+  }
+
+  it('goes on with the newest token once the device saves again', async () => {
+    const { h, active, device, app } = await failing(3);
+    const kept = device.token;
+    app.net.readOnly = false;
+    for (let turn = 0; turn < 3; turn += 1) {
+      assert.ok(await app.port.getAccessToken());
+      h.advance(RENEWAL_MS);
+    }
+    assert.notEqual(device.token, kept);
+    assert.equal(active(), 1);
+  });
+
+  for (const first of ['member', 'copy'] as const) {
+    it(`still ends the session when a stolen copy is used and the ${first} renews first`, async () => {
+      const { h, open, active, device, app } = await failing(2);
+      const copy = open('mobile', { token: device.token, codes: null });
+      for (const client of first === 'member' ? [app, copy] : [copy, app]) {
+        await client.port.getAccessToken();
+        h.advance(RENEWAL_MS);
+      }
+      assert.equal(active(), 0);
+      assert.equal(await app.port.getAccessToken(), null);
+      assert.equal(await copy.port.getAccessToken(), null);
+    });
+  }
+});
 
 describe('two tabs of the same browser', () => {
   it('stay signed in when one freezes with the new cookie and wakes up while the other waits for a lost reply', async () => {

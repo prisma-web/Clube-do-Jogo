@@ -4,6 +4,8 @@ import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../po
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
 export const CF_AUTH_RETRY_MS = 10_000;
 export const CF_AUTH_TIMEOUT_MS = 8_000;
+export const CF_AUTH_SIGN_IN_MS = 15_000;
+export const CF_AUTH_SIGN_OUT_MS = 5_000;
 export const CF_AUTH_DEVICE_MS = 3_000;
 export const CF_AUTH_ABANDON_MS = 30_000;
 export const CF_AUTH_SAME_WAKE_MS = 250;

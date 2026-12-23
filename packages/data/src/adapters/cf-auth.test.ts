@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { AuthChangeEvent, AuthSession } from '../port';
-import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_ABANDON_MS, CF_AUTH_DEVICE_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_ABANDON_MS, CF_AUTH_DEVICE_MS, CF_AUTH_SIGN_IN_MS, CF_AUTH_SIGN_OUT_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const START = Date.parse('2026-12-13T12:00:00Z');
@@ -1081,6 +1081,106 @@ describe('a refresh the server does not answer in time', () => {
     mock.timers.tick(CF_AUTH_TIMEOUT_MS * 2);
     await flush();
     assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
+    assert.equal(await port.getAccessToken(), 'access-1');
+  });
+});
+
+describe('a server that never answers', () => {
+  const CODE = '04251783';
+  const hung = (path: string, options: Partial<CfAuthOptions> = {}) => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const late = deferred<Response>();
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const world = setup({
+      ...options,
+      fetch: async (input, init) => {
+        const { pathname } = new URL(String(input));
+        if (pathname === '/v1/auth/refresh') return tokens(1, options.platform === 'mobile' ? 'T2' : undefined);
+        assert.equal(pathname, path);
+        signals.push(init?.signal);
+        return untilAborted(late.promise, init?.signal);
+      },
+    });
+    return { ...world, late, signals };
+  };
+  const after = async (ms: number) => {
+    await flush();
+    mock.timers.tick(ms);
+    await flush();
+  };
+  const app = (store: RefreshTokenStore) => ({ platform: 'mobile' as const, refreshTokenStore: store });
+  const outcome = (answer: Promise<unknown>) => {
+    const seen: { value: unknown } = { value: 'still waiting' };
+    answer.then(
+      () => (seen.value = 'answered'),
+      (error: unknown) => (seen.value = error instanceof CfAuthError ? error.code : error),
+    );
+    return seen;
+  };
+
+  it('stops the identity check at the limit and keeps the session', async () => {
+    const { port, signals } = hung('/v1/auth/me');
+    await port.session();
+    const checked = outcome(port.verifiedUserId());
+    await after(CF_AUTH_TIMEOUT_MS);
+    assert.equal(checked.value, 'timeout');
+    assert.equal(signals[0]?.aborted, true);
+    assert.equal(await port.getAccessToken(), 'access-1');
+  });
+
+  for (const [name, path, start] of [
+    ['the Google sign-in', '/v1/auth/exchange', (port: CfAuthPort) => port.exchangeCode('code', 'verifier')],
+    ['the email code', '/v1/auth/email/verify', (port: CfAuthPort) => port.verifyEmailCode('ana@example.com', CODE)],
+  ] as const) {
+    it(`gives up on ${name} at the limit, and its late answer opens nothing`, async () => {
+      const store = new MemoryStore();
+      const { port, late, signals, events, record } = hung(path, app(store));
+      record();
+      const signedIn = outcome(start(port));
+      await after(CF_AUTH_SIGN_IN_MS);
+      assert.equal(signedIn.value, 'timeout');
+      assert.equal(signals[0]?.aborted, true);
+      late.resolve(tokens(9, 'late-refresh'));
+      await flush();
+      assert.equal(store.token, null);
+      assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
+    });
+  }
+
+  it('stops asking for the email code and for the ways to sign in at the limit', async () => {
+    const start = hung('/v1/auth/email/start');
+    const asked = outcome(start.port.startEmailCode('ana@example.com'));
+    await after(CF_AUTH_SIGN_IN_MS);
+    assert.equal(asked.value, 'timeout');
+    mock.timers.reset();
+    const methods = hung('/v1/auth/methods');
+    const offered = outcome(methods.port.emailCodeAvailable());
+    await after(CF_AUTH_TIMEOUT_MS);
+    assert.equal(offered.value, 'timeout');
+  });
+
+  for (const platform of ['web', 'mobile'] as const) {
+    it(`signs the ${platform} out on the device at the limit and says the server did not confirm`, async () => {
+      const store = new MemoryStore('T1');
+      const { port, events, record } = hung('/v1/auth/logout', platform === 'mobile' ? app(store) : {});
+      await port.session();
+      record();
+      await flush();
+      const left = outcome(port.signOut());
+      await after(CF_AUTH_SIGN_OUT_MS);
+      assert.equal(left.value, 'sign_out_unconfirmed');
+      assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+      assert.equal(await port.getAccessToken(), null);
+      if (platform === 'mobile') assert.equal(store.token, null);
+    });
+  }
+
+  it('stops ending the other sessions at the limit and keeps this one', async () => {
+    const { port } = hung('/v1/auth/logout');
+    await port.session();
+    const ended = outcome(port.signOut('others'));
+    await after(CF_AUTH_TIMEOUT_MS);
+    assert.equal(ended.value, 'timeout');
     assert.equal(await port.getAccessToken(), 'access-1');
   });
 });
