@@ -196,8 +196,12 @@ counts report only rows it settled.
 ## Visitor limit
 
 `POST /v1/limits/visitor`, with `VISITOR_LIMIT_SECRET` as the bearer, takes `{ key }` and answers
-`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode before every signed-out catalog read, so the limit
-does not wake Neon (`apps/web/src/lib/rate-limit.ts`). `key` is 32 hexadecimal characters of an HMAC of the visitor's
+`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode for every signed-out catalog read, so the limit
+does not wake Neon (`apps/web/src/lib/rate-limit.ts`). The proxy does not wait for the answer: the read goes out once this
+instance's own count allows it (60 a minute per visitor, 600 together), and the Worker's verdict refuses the visitor's next
+reads on that instance. The shared limit is therefore looser than an exact 60: a visitor whose burst reaches several
+instances gets at most 60 reads from each one before the Worker's refusal arrives. Link previews
+(`lib/share-preview`) still wait for the verdict. `key` is 32 hexadecimal characters of an HMAC of the visitor's
 address (IPv4, or the /64 of an IPv6), made by the site: the Worker never sees the address, and its own
 `cf-connecting-ip` would be Vercel's.
 

@@ -381,6 +381,11 @@ membro insere a linha. Nenhuma linha existente muda, e o app e o site não preci
 - [x] Nada a mudar no painel. O Root Directory continua `./` e o `vercel.json` da raiz define o build e a
       pasta de saída (`apps/web/.next`). Conferido em 03/12/2026: o preview do PR passou e a saída de
       `vercel build` é igual à de um projeto com Root Directory em `apps/web`.
+- [ ] **Região das funções.** O `vercel.json` fixa `gru1` (São Paulo), ao lado dos dois bancos Neon em `aws-sa-east-1`, e
+      vale mais que a região escolhida no painel. O plano Hobby aceita uma região só. Depois do deploy,
+      `curl -sI https://clubedojogo.prismasoft.net/api/health | grep -i x-vercel-id` mostra `gru1::gru1::`; com `gru1::iad1::`
+      a função ainda responde dos EUA. Para voltar, tire `regions` do `vercel.json` e publique. Se um banco mudar de
+      região, mude esta junto.
 - [ ] **O merge do PR na `master` é o deploy.** A integração da Vercel com o GitHub publica em
       produção cada commit da `master` (visto em 25/11/2026: o #28 foi ao ar um minuto depois do merge)
       e cria um Preview para cada PR. No mesmo merge o workflow **Database migrations** aplica as
