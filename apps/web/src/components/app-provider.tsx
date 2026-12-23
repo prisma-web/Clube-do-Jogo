@@ -10,7 +10,6 @@ import {
   previewCycleUndo,
   readAccountProfile,
   readClubVoteLimit,
-  readScopedCycles,
   redoCycleChange,
   setScopedClubGame,
   undoCycleChange,
@@ -36,6 +35,7 @@ import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSe
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import { createDataPort } from "@/lib/supabase/client";
+import { clearAccountCache, readAccountCache, writeAccountCache } from "@/lib/account-cache";
 import { cfBackend } from "@/lib/cf-backend";
 import { signOutOfWeb, watchWebSession } from "@/lib/web-session";
 import { apiFetch } from "@/lib/api-client";
@@ -275,43 +275,28 @@ function cyclesSignature(cycles: readonly ClubCycle[]) {
     .join("|");
 }
 
-type ClubStateSnapshot = { accountId: string; cycles: ClubCycle[]; voteLimit: number | null };
+type ClubState = { cycles: ClubCycle[]; voteLimit: number | null };
 const CLUB_STATE_CACHE_PREFIX = "clube-do-jogo:club-state:";
-const clubStateCache = new Map<string, ClubStateSnapshot | null>();
+const clubStateCache = new Map<string, { accountId: string; value: ClubState } | null>();
 
-function readClubState(clubId: string, accountId: string): ClubStateSnapshot | null {
-  let snapshot = clubStateCache.get(clubId);
-  if (snapshot === undefined) {
-    try {
-      const value = JSON.parse(
-        sessionStorage.getItem(CLUB_STATE_CACHE_PREFIX + clubId) || "null",
-      ) as ClubStateSnapshot | null;
-      snapshot = value && typeof value.accountId === "string" && Array.isArray(value.cycles) ? value : null;
-    } catch {
-      snapshot = null;
-    }
-    clubStateCache.set(clubId, snapshot);
+function readClubState(clubId: string, accountId: string): ClubState | null {
+  let saved = clubStateCache.get(clubId);
+  if (saved === undefined) {
+    saved = readAccountCache<ClubState>(CLUB_STATE_CACHE_PREFIX + clubId);
+    if (!Array.isArray(saved?.value.cycles)) saved = null;
+    clubStateCache.set(clubId, saved);
   }
-  return snapshot?.accountId === accountId ? snapshot : null;
+  return saved?.accountId === accountId ? saved.value : null;
 }
 
-function writeClubState(clubId: string, snapshot: ClubStateSnapshot) {
-  clubStateCache.set(clubId, snapshot);
-  try {
-    sessionStorage.setItem(CLUB_STATE_CACHE_PREFIX + clubId, JSON.stringify(snapshot));
-  } catch {
-  }
+function writeClubState(clubId: string, accountId: string, value: ClubState) {
+  clubStateCache.set(clubId, { accountId, value });
+  writeAccountCache(CLUB_STATE_CACHE_PREFIX + clubId, accountId, value);
 }
 
 function clearClubStateCache() {
   clubStateCache.clear();
-  try {
-    for (let index = sessionStorage.length - 1; index >= 0; index--) {
-      const key = sessionStorage.key(index);
-      if (key?.startsWith(CLUB_STATE_CACHE_PREFIX)) sessionStorage.removeItem(key);
-    }
-  } catch {
-  }
+  clearAccountCache(CLUB_STATE_CACHE_PREFIX);
 }
 
 function pickMonth(
@@ -821,6 +806,14 @@ function ClubStateProvider({
     [clubId],
   );
 
+  const currentSession = useRef<typeof session | null>(null);
+  useEffect(() => {
+    currentSession.current = session;
+    return () => {
+      currentSession.current = null;
+    };
+  }, [session]);
+
   const fetchClubState = useCallback(async () => {
     if (!clubId) return;
     if (isDemo) {
@@ -828,14 +821,17 @@ function ClubStateProvider({
       setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [nextCycles, nextLimit] = await Promise.all([
-      readScopedCycles(port.database),
+    const [cycleState, nextLimit] = await Promise.all([
+      dataClient.readCycles(false),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
+    if (currentSession.current !== session) return;
+    const nextCycles = cycleState.cycles;
+    queryClient.setQueryData(keys.cycles(session), cycleState);
     applyCycles(nextCycles);
     setVoteLimit(nextLimit);
-    if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
-  }, [applyCycles, clubId, isDemo, port, userId]);
+    if (userId) writeClubState(clubId, userId, { cycles: nextCycles, voteLimit: nextLimit });
+  }, [applyCycles, clubId, dataClient, isDemo, port, queryClient, session, userId]);
 
   useEffect(() => {
     if (!clubId || !userId) return;
