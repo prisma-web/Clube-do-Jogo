@@ -39,8 +39,6 @@ function makeItem(options: {
     myChoice: null,
     votesCount: 0,
     completedCount: 0,
-    voters: [],
-    completedBy: [],
     playtimePoints: 0,
     ratingMultiplier: 1,
     totalPoints: options.totalPoints,

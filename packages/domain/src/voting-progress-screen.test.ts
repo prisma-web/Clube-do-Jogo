@@ -13,8 +13,6 @@ function item(id: string, votedByMe: boolean, totalPoints: number): RankingItem 
     myChoice: null,
     votesCount: 0,
     completedCount: 0,
-    voters: [],
-    completedBy: [],
     playtimePoints: 0,
     ratingMultiplier: 0,
     totalPoints,
