@@ -73,6 +73,7 @@ beforeEach(async () => {
   log.mock.resetCalls();
   passTime(HOUR - (now % HOUR) + HOUR);
   await web.renewSession();
+  web.state.dataCache.clear();
   community = { people: many(3, (n) => person(n)), lists: many(3, (n) => list(n)) };
   Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false, refuseTokenless: true });
   closed = [];
@@ -208,6 +209,7 @@ test('a visitor gets announced games with their announcement, linked games inclu
   const home = await read<{ announced: Announced[] }>('api/explore', { query: 'anonymous=1' });
   assert.ok(!web.state.data.includes('service POST rpc/project_catalog_games'));
   assert.deepEqual(home.announced, visitor.items);
+  web.state.dataCache.clear();
   const memberHome = (await (await signedIn('api/explore')).json()) as { announced: Announced[] };
   assert.ok(web.state.data.includes('service POST rpc/project_catalog_games'));
   assert.deepEqual(memberHome.announced, member.items);

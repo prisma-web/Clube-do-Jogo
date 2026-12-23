@@ -44,6 +44,7 @@ function visitorTable(table: string) {
   return query;
 }
 
+mock.module('next/cache', { exports: { unstable_cache: (read: () => Promise<unknown>) => read } });
 mock.module('@supabase/ssr', {
   exports: {
     createServerClient: (_url: string, _key: string, options?: { cookies?: { setAll?: (values: Array<{ name: string; value: string; options?: Record<string, unknown> }>) => void } }) => ({
@@ -77,7 +78,7 @@ mock.module('../../apps/web/src/lib/catalog', {
   exports: { catalog: { search: async (query: string) => games.filter((game) => game.title.toLowerCase().includes(query.toLowerCase())) } },
 });
 mock.module('../../apps/web/src/lib/catalog-projection', {
-  exports: { projectCatalogGames: async (found: typeof games) => found.filter((game) => game.custom_club_id === null) },
+  exports: { projectCatalogEntries: async (found: typeof games) => found.filter((game) => game.custom_club_id === null).map((game) => ({ source: game, game })) },
 });
 
 const { NextRequest } = await import('next/server');
@@ -159,7 +160,7 @@ describe('catalog edge cache in front of the production site', () => {
     const member = { cookie: 'sb-abcd-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJtZW1iZXIifQ', authorization: 'Bearer member-token' };
     const direct = await site(new Request(`${ORIGIN}/api/search?q=hades`, { headers: member }));
     assert.equal(direct.headers.get('cache-control'), 'private, no-store');
-    assert.equal(((await direct.json()) as Array<{ created_by?: string }>)[0].created_by, 'member-secret');
+    assert.doesNotMatch(await direct.text(), /member-secret|winner_month|merged_into/);
     origin.length = 0;
 
     for (const path of ['/v1/catalog/discover?source=recent&q=celeste', '/v1/catalog/search?q=celeste', `/v1/catalog/games/${MEMBER_GAME}`]) {
