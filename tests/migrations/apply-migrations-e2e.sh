@@ -23,7 +23,7 @@ run_apply() {
   local name="$1"
   shift
   set +e
-  NEON_DB_URL="${URL:-$OWNER_URL}" CDJ_MIGRATIONS_DIR="$WORK/migrations" "$ROOT/scripts/apply-migrations.sh" "$@" --out "$WORK/out-$name" > "$WORK/$name.log" 2>&1
+  NEON_DB_URL="${URL:-$OWNER_URL}" CDJ_MIGRATIONS_DIR="$WORK/migrations" "${APPLY:-$ROOT/scripts/apply-migrations.sh}" "$@" --out "$WORK/out-$name" > "$WORK/$name.log" 2>&1
   STATUS=$?
   set -e
   sed "s/^/    [$name] /" "$WORK/$name.log"
@@ -89,6 +89,11 @@ expect "pooler sai com erro" "$STATUS" 1
 grep -q 'sem -pooler' "$WORK/pooler.log" || fail "pooler sem mensagem"
 URL="host=ep-teste.example.invalid password=segredo" run_apply not-a-url plan
 expect "endereço que não é URL sai com erro" "$STATUS" 1
+for password in 'segr/edo' 'abc@segredo' 'seg%redo'; do
+  URL="postgresql://neondb_owner:$password@127.0.0.1:1/neondb" run_apply raw-password plan
+  expect "senha sem codificação sai com erro" "$STATUS" 1
+  ! grep -qE 'segr|segredo|redo' "$WORK/raw-password.log" || fail "parte da senha apareceu na saída"
+done
 ! grep -q 'segredo' "$WORK/pooler.log" "$WORK/not-a-url.log" || fail "a senha apareceu na saída"
 echo "ok - a recusa não mostra a senha"
 
@@ -224,11 +229,21 @@ expect "função recusada não ficou" "$(q "SELECT to_regproc('public.e2e_reads_
 expect "leitura de auth.users não registrada" "$(version_recorded 20991231000009)" 0
 rm "$WORK/migrations/20991231000009_reads_auth_users.sql"
 
+echo "> Camada do Neon que não pode ser montada: nada é aplicado"
+mkdir -p "$WORK/broken-layer"
+cp -R "$ROOT/scripts" "$ROOT/infra" "$WORK/broken-layer/"
+{ echo 'BEGIN; SELECT 1;'; cat "$ROOT/infra/neon-app/002_detach_auth_users_fks.sql"; echo 'SELECT 1; COMMIT;'; } > "$WORK/broken-layer/infra/neon-app/002_detach_auth_users_fks.sql"
+add_migration 20991231000010_broken_layer.sql 'CREATE FUNCTION public.e2e_broken_layer() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;'
+APPLY="$WORK/broken-layer/scripts/apply-migrations.sh" run_apply broken-layer apply
+expect "camada quebrada sai com erro" "$STATUS" 1
+expect "camada quebrada não registra" "$(version_recorded 20991231000010)" 0
+rm "$WORK/migrations/20991231000010_broken_layer.sql"
+
 echo "> Função que o 002 redefine: recusada antes de aplicar"
-add_migration 20991231000010_session_rule.sql "CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE AS \$\$ SELECT false \$\$;"
+add_migration 20991231000011_session_rule.sql "CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE AS \$\$ SELECT false \$\$;"
 run_apply neon-layer apply
 expect "função da camada do Neon sai com erro" "$STATUS" 1
 grep -q 'neon-layer-updated' "$WORK/neon-layer.log" || fail "recusa sem dizer como seguir"
-expect "função da camada não registrada" "$(version_recorded 20991231000010)" 0
+expect "função da camada não registrada" "$(version_recorded 20991231000011)" 0
 
 echo "Todos os cenários passaram."

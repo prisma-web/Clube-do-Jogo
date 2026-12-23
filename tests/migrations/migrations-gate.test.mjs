@@ -448,6 +448,11 @@ test('a migration that changes an object the Neon layer owns is refused unless i
     'REVOKE EXECUTE ON FUNCTION "public"."delete_user_account_data"(uuid) FROM service_role;',
     '-- ci: destructive-approved unused column\nALTER TABLE public.games DROP COLUMN IF EXISTS rawg_id;',
     'CREATE POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_games FOR DELETE USING (true);',
+    'REVOKE EXECUTE ON FUNCTION public.other(), public.delete_user_account_data(uuid) FROM service_role;',
+    'ALTER ROUTINE public.session_assured() SET search_path = public;',
+    '-- ci: destructive-approved unused index\nDROP INDEX IF EXISTS public.games_rawg_id_key;',
+    '-- ci: destructive-approved open the table\nDROP POLICY hide_deleted_accounts ON public.votes;',
+    '-- ci: destructive-approved open the table\nDROP TRIGGER neon_live_actor ON public.votes;',
   ]) {
     const refused = check(sql);
     assert.equal(refused.ok, false, sql);
@@ -458,5 +463,7 @@ test('a migration that changes an object the Neon layer owns is refused unless i
     'CREATE POLICY own_rows ON public.votes FOR SELECT USING (session_assured());',
     '-- ALTER FUNCTION session_assured() changes later\nCREATE TABLE public.t (id int);',
     'CREATE FUNCTION public.ensure_profile_picture() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+    'ALTER TABLE public.club_comments ADD COLUMN deleted_at timestamptz;',
+    'CREATE TRIGGER own_guard BEFORE INSERT ON public.votes FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor();',
   ]) assert.equal(check(sql).ok, true, sql);
 });

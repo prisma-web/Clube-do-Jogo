@@ -550,12 +550,18 @@ function neonLayerPatterns() {
   const layer = NEON_LAYER.map(file => readFileSync(new URL(`../infra/neon-app/${file}`, import.meta.url), 'utf8')).join('\n');
   const names = pattern => [...new Set([...layer.matchAll(pattern)].map(m => m[1]))].join('|');
   const functions = names(/^CREATE OR REPLACE FUNCTION \w+\.(\w+)/gm);
-  const columns = names(/\bADD COLUMN IF NOT EXISTS (\w+)/g);
-  const policies = names(/^DROP POLICY IF EXISTS "([^"]+)"/gm);
+  const objects = [
+    ['INDEX', names(/\bINDEX IF NOT EXISTS (\w+)/g)],
+    ['TRIGGER', names(/\bCREATE OR REPLACE TRIGGER (\w+)/g)],
+    ['POLICY', names(/\bDROP POLICY IF EXISTS "?([^"\n]+?)"? ON\b/g)],
+  ];
+  const columns = [...layer.matchAll(/\bALTER TABLE \w+\.(\w+) ADD COLUMN IF NOT EXISTS (\w+)/g)];
   return [
-    new RegExp(String.raw`\bFUNCTION\s+(?:IF\s+EXISTS\s+)?(?:"?\w+"?\s*\.\s*)?"?(${functions})"?(?!\w)`, 'gi'),
-    new RegExp(String.raw`\b(?:DROP|ALTER|RENAME|ADD)\s+(?:COLUMN\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?"?(${columns})"?(?!\w)`, 'gi'),
-    new RegExp(String.raw`\bPOLICY\s+(?:IF\s+EXISTS\s+)?"(${policies})"`, 'gi'),
+    new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:"?\w+"?\s*\.\s*)?"?(${functions})"?(?!\w)`, 'gi'),
+    new RegExp(String.raw`\b(?:ALTER|DROP|ON)\s+(?:FUNCTION|ROUTINE)\b[^;]*?\b(${functions})\b`, 'gi'),
+    ...objects.map(([kind, owned]) => new RegExp(String.raw`\b${kind}\s[^;]*?(?<!\w)"?(${owned})"?(?!\w)`, 'gi')),
+    ...columns.map(([, table, column]) => new RegExp(
+      String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:"?\w+"?\s*\.\s*)?"?${table}"?\s[^;]*?\b(?:DROP|ALTER|RENAME|ADD)\s+(?:COLUMN\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?"?(${column})"?(?!\w)`, 'gi')),
   ];
 }
 

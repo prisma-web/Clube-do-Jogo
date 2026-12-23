@@ -24,8 +24,9 @@ if [[ "$MODE" == baseline ]]; then [[ "$THROUGH" =~ ^[0-9]{14}$ ]] || usage; els
 
 DB_URL="${NEON_DB_URL:-}"
 [[ -n "$DB_URL" ]] || { echo "NEON_DB_URL não está definido." >&2; exit 1; }
-[[ "$DB_URL" =~ ^postgres(ql)?://[^@]*@([^:/?@]+) ]] || { echo "NEON_DB_URL precisa ser uma URL postgresql://usuário:senha@host/banco." >&2; exit 1; }
-ENDPOINT="${BASH_REMATCH[2]%%.*}"
+URL_FORMAT='^postgres(ql)?://([A-Za-z0-9._~!$&()*+,;=:-]|%[0-9A-Fa-f]{2})+@([A-Za-z0-9.-]+)([:/?]|$)'
+[[ "$DB_URL" =~ $URL_FORMAT ]] || { echo "NEON_DB_URL precisa ser uma URL postgresql://usuário:senha@host/banco, com a senha codificada." >&2; exit 1; }
+ENDPOINT="${BASH_REMATCH[3]%%.*}"
 [[ "$ENDPOINT" != *-pooler ]] || { echo "NEON_DB_URL aponta para o pooler; use o host direto, sem -pooler." >&2; exit 1; }
 while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|DATABASE_URL|SUPABASE_|NEON_)' || true)
 
@@ -78,9 +79,9 @@ neon_migration() {
 }
 
 neon_layer() {
-  body "$NEON/002_detach_auth_users_fks.sql"
-  body "$NEON/003_neon_profile_lifecycle.sql"
-  body "$NEON/004_live_schema.sql"
+  body "$NEON/002_detach_auth_users_fks.sql" &&
+    body "$NEON/003_neon_profile_lifecycle.sql" &&
+    body "$NEON/004_live_schema.sql"
 }
 
 echo "> Conferindo se o banco é o clube-app preparado (somente leitura)"
