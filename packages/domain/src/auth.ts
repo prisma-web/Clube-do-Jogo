@@ -15,6 +15,8 @@ export const AUTH_MESSAGES = {
   oauthUnavailable: 'Este login está indisponível. Use e-mail e senha.',
   recoverySent: 'Se a conta existir, enviaremos um link de recuperação.',
   recoveryFailed: 'Não foi possível enviar agora. Tente novamente em alguns minutos.',
+  signOutFailed: 'Não foi possível sair da conta.',
+  signOutUnconfirmed: 'Você saiu neste aparelho, mas o servidor não confirmou o fim da sessão.',
 } as const;
 
 export const SESSION_RETRY = {
@@ -22,7 +24,10 @@ export const SESSION_RETRY = {
   message: 'Isso não encerra sua sessão. Confira sua internet e tente de novo.',
   action: 'Tentar de novo',
   signIn: 'Entrar de novo',
+  waiting: 'Sua conta não respondeu. Confira sua internet e tente de novo.',
 } as const;
+
+export const SESSION_NOTICE_DELAY_MS = 3_000;
 
 export function confirmationSentMessage(email: string): string {
   return `Enviamos um link de confirmação para ${email}. Abra-o neste ou em outro aparelho para ativar sua conta.`;
@@ -37,6 +42,7 @@ const BY_CODE = new Map<string, string>([
   ['captcha_failed', AUTH_MESSAGES.captcha],
   ['over_request_rate_limit', AUTH_MESSAGES.rateLimited],
   ['over_email_send_rate_limit', AUTH_MESSAGES.rateLimited],
+  ['sign_out_unconfirmed', AUTH_MESSAGES.signOutUnconfirmed],
 ]);
 
 const BY_PROSE: ReadonlyArray<readonly [RegExp, string]> = [

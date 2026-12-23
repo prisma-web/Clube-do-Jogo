@@ -311,7 +311,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     }
   };
 
-  const posting = (body: Record<string, string>, credentials = false): RequestInit => ({
+  const posting = (body: Record<string, string | undefined>, credentials = false): RequestInit => ({
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),

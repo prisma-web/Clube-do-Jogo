@@ -70,7 +70,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (demo) return;
+    let lost = false;
     const apply = (nextId: string | null) => {
+      if (lost) setRevision((r) => r + 1);
+      lost = false;
       setUnavailable(false);
       setSession((current) =>
         current && current.accountId === nextId ? current : { accountId: nextId },
@@ -82,8 +85,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       }
     };
     return watchWebSession((change) => {
-      if (change.status === "unavailable") setUnavailable(true);
-      else apply(change.event === "SIGNED_OUT" ? null : change.session?.userId || null);
+      if (change.status === "unavailable") {
+        lost = true;
+        setUnavailable(true);
+      } else apply(change.event === "SIGNED_OUT" ? null : change.session?.userId || null);
     });
   }, [demo]);
 

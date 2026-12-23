@@ -61,12 +61,12 @@ type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 
 export const staleTimeOf = ({ staleTime }: { staleTime?: number }) => (staleTime === undefined ? {} : { staleTime });
 
-export function createQueryClient(): QueryClient {
+export function createQueryClient(waitingForSession: () => boolean = () => false): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: shouldRetryQuery,
-        retryDelay: queryRetryDelay,
+        retry: (failureCount, error) => waitingForSession() || shouldRetryQuery(failureCount, error),
+        retryDelay: () => (waitingForSession() ? 0 : queryRetryDelay()),
         staleTime: QUERY_TIMES.staleTime,
         gcTime: QUERY_TIMES.gcTime,
         refetchOnWindowFocus: refetchWhenOld,

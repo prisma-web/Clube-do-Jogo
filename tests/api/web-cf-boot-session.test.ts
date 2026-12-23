@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test, type TestContext } from 'node:test';
-import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_SIGN_OUT_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { AUTH_MESSAGES } from '@clube-do-jogo/domain';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,6 +13,7 @@ process.env.NEXT_PUBLIC_NEON_DATA_API_URL = 'https://neon.test/rest/v1';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const CLUBS_KEY = 'clube-do-jogo:clubs';
+const PENDING_SIGN_OUT = 'clube-do-jogo:cf-sign-out-pending';
 const QUERIES_KEY = `clube-do-jogo:queries:${USER}`;
 const CLUB_STATE_KEY = 'clube-do-jogo:club-state:club-1';
 
@@ -88,7 +90,8 @@ const RESTORE_MESSAGE = 'Não foi possível restaurar sua sessão.';
 const toasts: string[] = [];
 const sessionToasts = () => toasts.filter((message) => message === OFFLINE_MESSAGE || message === RESTORE_MESSAGE);
 const harness: { ports: WebCfPorts | null; path: string } = { ports: null, path: '/inicio' };
-const net: { refresh: Reply; refreshes: number; memberships: Reply } = { refresh: offline, refreshes: 0, memberships: async () => Response.json([]) };
+const confirmed: Reply = async () => new Response(null, { status: 204 });
+const net: { refresh: Reply; refreshes: number; memberships: Reply; logout: Reply } = { refresh: offline, refreshes: 0, memberships: async () => Response.json([]), logout: confirmed };
 
 const { createWebCfPorts } = await import('../../apps/web/src/lib/cf-ports');
 mock.module('../../apps/web/src/lib/cf-ports.ts', {
@@ -124,8 +127,9 @@ const [{ ClubProvider, useClub }, { AppProvider, useAppPick }] = await Promise.a
 ]);
 
 const { retryWebSession } = await import('../../apps/web/src/lib/web-session');
+const { webQueryClient } = await import('../../apps/web/src/lib/query-client');
 const shared = createRequire(import.meta.url);
-const { QueryClient, QueryClientProvider } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
+const { onlineManager, QueryClient, QueryClientProvider, useQuery } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
 const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -148,8 +152,9 @@ afterEach(async () => {
   for (const close of [...open]) await close();
 });
 
-async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }], cookie = '') {
+async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }], cookie = '', queryClient = new QueryClient(), Screen: () => null = () => null, stored: Record<string, string> = {}) {
   seedCaches(clubs);
+  for (const [key, value] of Object.entries(stored)) local.setItem(key, value);
   doc.cookie = cookie;
   toasts.length = 0;
   net.refresh = boot;
@@ -159,6 +164,7 @@ async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'C
     {
       fetch: (async (input: RequestInfo | URL) => {
         const path = new URL(String(input)).pathname;
+        if (path === '/v1/auth/logout') return net.logout();
         if (path === '/v1/auth/refresh') {
           net.refreshes += 1;
           return net.refresh();
@@ -169,14 +175,13 @@ async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'C
   );
   harness.ports = ports;
   let club: ReturnType<typeof useClub> | null = null;
-  let app: { user: { id: string } | null; sessionKnown: boolean; sessionUnavailable: boolean } | null = null;
+  let app: Pick<ReturnType<typeof useAppPick<'user' | 'sessionKnown' | 'sessionUnavailable' | 'signOut'>>, 'user' | 'sessionKnown' | 'sessionUnavailable' | 'signOut'> | null = null;
   const Probe = () => {
     club = useClub();
-    app = useAppPick('user', 'sessionKnown', 'sessionUnavailable');
-    return null;
+    app = useAppPick('user', 'sessionKnown', 'sessionUnavailable', 'signOut');
+    return React.createElement(Screen);
   };
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
-  const queryClient = new QueryClient();
   await act(async () =>
     root.render(
       React.createElement(
@@ -323,7 +328,7 @@ test('the Cloudflare web closed while offline stops asking the API', async () =>
 
 function shortenLimit(t: TestContext) {
   const real = globalThis.setTimeout;
-  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS || ms === CF_AUTH_SIGN_OUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
 }
 
 const pastTheLimit = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
@@ -378,4 +383,75 @@ test('a browser that knows its member leaves the message to the retry screen', a
   assert.equal(web.app().sessionUnavailable, true);
   assert.deepEqual(sessionToasts(), []);
   await web.close();
+});
+
+test('an open account whose renewal hangs says so once, holds the screens and fills them when the session is back', async (t) => {
+  shortenLimit(t);
+  const realNow = Date.now;
+  let later = 0;
+  t.mock.method(Date, 'now', () => realNow() + later);
+  const screens = [0, 1].map(() => ({ status: '', waiting: '' }));
+  let openScreens = () => {};
+  const Screen = () => {
+    const [open, setOpen] = React.useState(false);
+    openScreens = () => setOpen(true);
+    const [first, second] = ['first', 'second'].map((name) =>
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      useQuery({ queryKey: ['screen', name], enabled: open, queryFn: () => harness.ports!.auth.getAccessToken() }),
+    );
+    Object.assign(screens[0], { status: first.status, waiting: first.fetchStatus });
+    Object.assign(screens[1], { status: second.status, waiting: second.fetchStatus });
+    return null;
+  };
+  const web = await openWeb(signedIn, undefined, 'clube-membro=1', webQueryClient(), Screen);
+  assert.equal(web.app().user?.id, USER);
+
+  later = 901_000;
+  net.refresh = () => new Promise(() => {});
+  net.memberships = offline;
+  await act(async () => {
+    openScreens();
+    web.club().refresh();
+  });
+  assert.deepEqual(screens, [{ status: 'pending', waiting: 'fetching' }, { status: 'pending', waiting: 'fetching' }]);
+  await pastTheLimit();
+  await web.settle();
+  assert.equal(web.app().sessionUnavailable, true);
+  assert.equal(web.app().user?.id, USER);
+  assert.deepEqual(toasts, []);
+  assert.deepEqual(screens, [{ status: 'pending', waiting: 'paused' }, { status: 'pending', waiting: 'paused' }]);
+
+  net.refresh = signedIn;
+  net.memberships = async () => Response.json([{ role: 'member', joined_at: '2026-01-01', clubs: { id: 'club-2', name: 'Outro clube', slug: 'outro', archived_at: null, club_settings: null } }]);
+  t.after(() => Object.assign(net, { memberships: async () => Response.json([]) }));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10)));
+  await act(async () => retryWebSession());
+  await web.settle();
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.deepEqual(screens, [{ status: 'success', waiting: 'idle' }, { status: 'success', waiting: 'idle' }]);
+  assert.equal(onlineManager.isOnline(), true);
+  assert.deepEqual(web.club().clubs.map(({ id }) => id), ['club-2']);
+  await web.close();
+});
+
+test('signing out while the server hangs leaves the account here, says it was not confirmed and stays out after a reload', async (t) => {
+  shortenLimit(t);
+  t.after(() => Object.assign(net, { logout: confirmed }));
+  const web = await openWeb(signedIn);
+  net.logout = () => new Promise(() => {});
+  await act(async () => {
+    await assert.rejects(web.app().signOut(), { message: AUTH_MESSAGES.signOutUnconfirmed });
+  });
+  await web.settle();
+  assert.equal(web.app().user, null);
+  assert.deepEqual(toasts, [AUTH_MESSAGES.signOutUnconfirmed]);
+  await web.close();
+
+  const pending = local.getItem(PENDING_SIGN_OUT);
+  net.logout = confirmed;
+  const reloaded = await openWeb(signedIn, undefined, '', undefined, undefined, { [PENDING_SIGN_OUT]: pending ?? '' });
+  assert.equal(reloaded.app().user, null);
+  assert.equal(net.refreshes, 0);
+  assert.equal(local.getItem(PENDING_SIGN_OUT), null);
+  await reloaded.close();
 });

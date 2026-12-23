@@ -42,6 +42,7 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
   const hydrated = useHydrated();
   const search = useSyncExternalStore(noSubscription, readSearch, readServerSearch);
   const [leaving, setLeaving] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const emailCode = useEmailCodeSignIn(cf.auth, () => window.location.assign(loginReturnPath(window.location)));
   const { user, isDemo } = useAppPick("user", "isDemo");
   const restored = usePathname() === "/entrar" && Boolean(user) && !isDemo && emailCode.step === "closed" && !leaving;
@@ -51,10 +52,27 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
   const params = new URLSearchParams(search);
   const reason = params.get("error") || params.get("reason");
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+  const openGoogle = async () => {
+    setLeaving(true);
+    setUnreachable(false);
+    try {
+      await cf.auth.finishSignOut();
+    } catch {
+      setLeaving(false);
+      setUnreachable(true);
+      return;
+    }
+    window.location.assign(cfGoogleStartUrl({ apiUrl: cf.backend.apiUrl, platform: "web", next: loginReturnPath(window.location) }));
+  };
   if (emailCode.step !== "closed") return <EmailCodeSteps flow={emailCode} />;
   return (
     <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
-      {problem && (
+      {unreachable && (
+        <Notice tone="error" className="mb-5">
+          {GOOGLE_SIGN_IN.unavailable}
+        </Notice>
+      )}
+      {problem && !unreachable && (
         <Notice tone="error" title={problem.title} className="mb-5">
           {problem.detail}
         </Notice>
@@ -64,10 +82,7 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
         size="lg"
         loading={leaving}
         disabled={!hydrated}
-        onClick={() => {
-          setLeaving(true);
-          window.location.assign(cfGoogleStartUrl({ apiUrl: cf.backend.apiUrl, platform: "web", next: loginReturnPath(window.location) }));
-        }}
+        onClick={() => void openGoogle()}
       >
         {GOOGLE_SIGN_IN.button}
       </Button>
