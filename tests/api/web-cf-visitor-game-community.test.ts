@@ -43,9 +43,9 @@ web.state.tables = {
   game_lists: (filters) => {
     assert.deepEqual(
       [filters.get('select'), filters.get('visibility'), filters.get('game_list_items.games.custom_club_id')],
-      ['id,game_list_items(game_id,games!inner(custom_club_id))', 'eq.public', 'is.null'],
+      ['id,game_list_items(game_id,games!inner(custom_club_id,genres,release_year))', 'eq.public', 'is.null'],
     );
-    return lists.map((row) => ({ id: row.id, game_list_items: row.games.map((game_id) => ({ game_id, games: { custom_club_id: null } })) }));
+    return lists.map((row) => ({ id: row.id, game_list_items: row.games.map((game_id) => ({ game_id, games: { custom_club_id: null, genres: [], release_year: null } })) }));
   },
   profiles: (filters) => (filters.get('deleted_at') === 'is.null' ? live.filter((person) => filters.get('id')?.includes(person)).map((person) => ({ id: person })) : []),
 };

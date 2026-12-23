@@ -117,13 +117,15 @@ export interface ListFilters {
 export async function readListsPage(dataClient: DataClient, session: Reader, filters: Partial<ListFilters>, offset = 0, limit?: number): Promise<ExplorePage<CommunityList>> {
   if (session.isDemo) return nothing();
   const year = numberOrUndefined(filters.year ?? '');
-  const query = { search: filters.search, genre: numberOrUndefined(filters.genre ?? ''), sort: filters.sort, offset, limit };
-  return dataClient.explore.searchLists({ ...query, yearFrom: year, yearTo: year });
+  const query = { genre: numberOrUndefined(filters.genre ?? ''), sort: filters.sort, offset, limit };
+  if (!session.userId) return dataClient.explore.searchPublicLists({ ...query, q: filters.search || undefined, year });
+  return dataClient.explore.searchLists({ ...query, search: filters.search, yearFrom: year, yearTo: year });
 }
 
 export async function readPeoplePage(dataClient: DataClient, session: Reader, search: string, offset = 0, limit?: number): Promise<ExplorePage<CommunityPerson>> {
   if (session.isDemo) return nothing();
-  return dataClient.explore.searchPeople({ search: search || undefined, sort: search ? undefined : session.userId ? 'suggested' : 'active', offset, limit });
+  if (!session.userId) return dataClient.explore.searchPublicPeople({ q: search || undefined, offset, limit });
+  return dataClient.explore.searchPeople({ search: search || undefined, sort: search ? undefined : 'suggested', offset, limit });
 }
 
 export async function readSearchAll(dataClient: DataClient, session: Pick<ClientSession, 'userId' | 'isDemo'>, search: string): Promise<ExploreSearch> {

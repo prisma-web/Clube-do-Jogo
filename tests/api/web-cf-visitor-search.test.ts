@@ -80,3 +80,74 @@ test('a visitor opens the public lists and the active people although the Data A
   assert.equal((await readSearchAll(dataClient, VISITOR, '')).lists.items.length, 3);
 });
 
+
+test('nothing private, from a closed club, a locked profile or a deleted account reaches a visitor', async () => {
+  const club = 'c0000000-0000-4000-8000-000000000001';
+  lists = [
+    list(0),
+    list(1, { title: 'Privada ou de perfil trancado', answered: false }),
+    list(2, { title: 'Só do clube', games: [game(2, ['Role-playing (RPG)'], 1999, club)] }),
+    list(3, { title: 'De conta apagada' }),
+    list(4, { title: 'Pública com jogo do clube', games: [game(4), game(5, ['Puzzle'], 1998, club)] }),
+  ];
+  deleted = [id(2, 3)];
+  assert.deepEqual(ids(await readListsPage(dataClient, VISITOR, {})), [id(3, 0), id(3, 4)]);
+  for (const search of ['Privada', 'Só do clube', 'apagada', 'Pessoa 1', 'Pessoa 3']) assert.deepEqual(ids(await readListsPage(dataClient, VISITOR, { search })), [], search);
+  assert.deepEqual(ids(await readListsPage(dataClient, VISITOR, { year: '1998' })), [], 'the game of a club does not answer a filter');
+  assert.deepEqual(ids(await readListsPage(dataClient, VISITOR, { genre: '9' })), []);
+});
+
+test('genre and year must match in the same game, and the order can be by size', async () => {
+  const [rpg, puzzle] = [['Role-playing (RPG)'], ['Puzzle']];
+  lists = [
+    list(0, { games: [game(1, rpg, 2020), game(2, puzzle, 1999)] }),
+    list(1, { games: [game(1, rpg, 2020), game(3, rpg, 1999), game(4, [], null)] }),
+    list(2, { games: [game(4, [], null)] }),
+  ];
+  const found = async (filters: Parameters<typeof readListsPage>[2]) => ids(await readListsPage(dataClient, VISITOR, filters));
+  assert.deepEqual(await found({ genre: '12' }), [id(3, 0), id(3, 1)]);
+  assert.deepEqual(await found({ year: '1999' }), [id(3, 0), id(3, 1)]);
+  assert.deepEqual(await found({ genre: '12', year: '1999' }), [id(3, 1)]);
+  assert.deepEqual(await found({ genre: '15' }), []);
+  assert.deepEqual(await found({ sort: 'size' }), [id(3, 1), id(3, 0), id(3, 2)]);
+  assert.deepEqual(await found({ search: 'lista 2', sort: 'recent' }), [id(3, 2)]);
+});
+
+test('pages follow each other without repeating', async () => {
+  lists = many(50, (n) => list(n));
+  people = many(50, (n) => person(n));
+  for (const [read, rows] of [
+    [(offset: number) => readListsPage(dataClient, VISITOR, {}, offset), lists],
+    [(offset: number) => readPeoplePage(dataClient, VISITOR, 'pessoa', offset), people],
+  ] as const) {
+    const pages = [await read(0), await read(24), await read(48)];
+    assert.deepEqual(pages.flatMap(ids), rows.map((row) => row.id));
+    assert.deepEqual(pages.map(({ hasMore }) => hasMore), [true, true, false]);
+  }
+});
+
+test('with the club database down the visitor is told so, and nobody caches the answer', async () => {
+  web.state.databaseDown = true;
+  await assert.rejects(readListsPage(dataClient, VISITOR, {}), /Não foi possível carregar as listas\./);
+  await assert.rejects(readPeoplePage(dataClient, VISITOR, ''), /Não foi possível carregar as pessoas\./);
+  const response = await web.call({ route: 'api/explore/lists', as: 'visitor', status: 503 });
+  assert.deepEqual([response.status, response.headers.get('cache-control')], [503, 'private, no-store']);
+});
+
+test('odd requests are refused before any read', async () => {
+  for (const query of ['offset=-1', 'offset=1.5', 'limit=0', 'limit=41', 'genre=rpg', 'year=99999', 'sort=owner', `q=${'a'.repeat(121)}`]) {
+    const response = await web.call({ route: 'api/explore/lists', query, as: 'visitor', status: 400 });
+    assert.equal(response.status, 400, query);
+    assert.deepEqual(web.state.data, [], query);
+  }
+});
+
+test('someone signed in still reads with their own token, straight from the Data API', async () => {
+  const calls: string[] = [];
+  const answer = (name: string) => async () => (calls.push(name), { items: [], hasMore: false });
+  const explore = { searchLists: answer('lists'), searchPeople: answer('people'), searchPublicLists: answer('public lists'), searchPublicPeople: answer('public people') };
+  const member = { userId: id(2, 0), isDemo: false };
+  await readListsPage({ explore } as unknown as typeof dataClient, member, {});
+  await readPeoplePage({ explore } as unknown as typeof dataClient, member, '');
+  assert.deepEqual(calls, ['lists', 'people']);
+});
