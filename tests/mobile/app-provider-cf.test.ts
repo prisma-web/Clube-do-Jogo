@@ -5,7 +5,8 @@ import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClientSession } from '@clube-do-jogo/client';
-import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_SIGN_OUT_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { AUTH_MESSAGES } from '@clube-do-jogo/domain';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -23,7 +24,8 @@ const storage = {
   setItem: async (key: string, value: string) => void saved.set(key, value),
   removeItem: async (key: string) => void saved.delete(key),
 };
-const harness: { backend: MobileCfBackend | null } = { backend: null };
+const confirmed: Reply = async () => new Response(null, { status: 204 });
+const harness: { backend: MobileCfBackend | null; logout: Reply } = { backend: null, logout: confirmed };
 const currentAuth = new Proxy({}, {
   get: (_target, key) => {
     const value = Reflect.get(harness.backend?.auth ?? {}, key);
@@ -80,6 +82,7 @@ mock.module('../../apps/mobile/src/platform/index.ts', {
 const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
 
+const { useQuery } = createRequire(createRequire(import.meta.url).resolve('@clube-do-jogo/client'))('@tanstack/react-query') as typeof import('@tanstack/react-query');
 const { ClientProvider, useCycles } = createRequire(import.meta.url)('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 const cfBackend = import('../../apps/mobile/src/platform/cf-backend');
 const appProvider = import('../../apps/mobile/src/boot/app-provider');
@@ -114,7 +117,7 @@ async function openApp(boot: Reply, stored = true, { rest, Child, keep }: { rest
         const path = url.pathname;
         if (path === '/v1/auth/refresh') return refresh();
         if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
-        if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
+        if (path === '/v1/auth/logout') return harness.logout();
         const rows = rest?.(url, init) ?? [];
         return rows instanceof Promise ? rows : Response.json(rows);
       },
@@ -173,9 +176,11 @@ async function openApp(boot: Reply, stored = true, { rest, Child, keep }: { rest
   };
 }
 
+type OpenApp = Awaited<ReturnType<typeof openApp>>;
+
 function shortenLimit(t: TestContext) {
   const real = globalThis.setTimeout;
-  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS || ms === CF_AUTH_SIGN_OUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
 }
 
 const aMomentLater = () => new Promise(resolve => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10));
@@ -336,6 +341,132 @@ test('a revoked session answered after the Cloudflare app entered the demo leave
   assert.equal(app.current().isDemo, true);
   assert.equal(app.view().token, null);
   await app.close();
+});
+
+for (const [label, recheck] of [
+  ['a renewal', (app: OpenApp, reply: Reply) => app.returnToForeground(reply)],
+  ['another try from the retry screen', (app: OpenApp, reply: Reply) => {
+    app.answer(reply);
+    void app.current().recheckSession();
+  }],
+] as const) {
+  test(`${label} answered after the Cloudflare app entered the demo keeps the demo, and leaving it opens the account`, async () => {
+    const app = await openApp(offline);
+    const answer = Promise.withResolvers<Response>();
+    await act(async () => recheck(app, () => answer.promise));
+    await act(async () => app.current().enterDemo());
+    await act(async () => {
+      answer.resolve(await online());
+      await app.auth.getAccessToken();
+      await tick();
+    });
+    await act(tick);
+    assert.deepEqual([app.current().isDemo, app.current().userId], [true, 'demo-user']);
+    await act(async () => app.current().signOut());
+    await app.until('the account', () => app.current().userId === USER);
+    assert.equal(app.current().isDemo, false);
+    await app.close();
+  });
+}
+
+test('leaving the demo without an account on the device goes to the login', async () => {
+  const app = await openApp(offline, false);
+  await act(async () => app.current().enterDemo());
+  await act(async () => app.current().signOut());
+  await act(tick);
+  assert.deepEqual(app.view(), signedOut);
+  await app.close();
+});
+
+for (const [label, recover] of [
+  ['the slow renewal answers', async (_app: OpenApp, slow: PromiseWithResolvers<Response>) => slow.resolve(await online())],
+  ['the member tries again', async (app: OpenApp) => {
+    app.answer(online);
+    await app.current().recheckSession();
+  }],
+  ['the app returns to the foreground', async (app: OpenApp) => app.returnToForeground(online)],
+  ['the network returns', async (app: OpenApp) => app.reconnect(online)],
+] as const) {
+  test(`an open account whose renewal hangs says so once, holds the screens and fills them when ${label}`, async (t) => {
+    shortenLimit(t);
+    const realNow = Date.now;
+    let later = 0;
+    t.mock.method(Date, 'now', () => realNow() + later);
+    let screens: string[] = [];
+    let openScreens = () => {};
+    const Screens = () => {
+      const [open, setOpen] = React.useState(false);
+      openScreens = () => setOpen(true);
+      const read = { enabled: open, queryFn: () => harness.backend!.auth.getAccessToken() };
+      const first = useQuery({ queryKey: ['first'], ...read });
+      const second = useQuery({ queryKey: ['second'], ...read });
+      screens = [first, second].map(({ status, fetchStatus }) => `${status} ${fetchStatus}`);
+      return null;
+    };
+    const app = await openApp(online, true, { Child: Screens });
+    t.after(app.close);
+    await app.until('the sign-in', () => app.current().userId === USER);
+    const epoch = app.current().sessionEpoch;
+
+    later = 901_000;
+    const slow = Promise.withResolvers<Response>();
+    app.answer(() => slow.promise);
+    await act(async () => openScreens());
+    assert.deepEqual(screens, ['pending fetching', 'pending fetching']);
+    await app.until('the notice', () => app.current().sessionUnavailable);
+    await act(aMomentLater);
+    assert.equal(app.current().userId, USER);
+    assert.equal(app.current().error, null);
+    assert.deepEqual(screens, ['pending paused', 'pending paused']);
+
+    await act(async () => recover(app, slow));
+    await app.until('the screens', () => screens.every((screen) => screen === 'success idle'));
+    assert.deepEqual([app.current().sessionUnavailable, app.current().userId, app.current().sessionEpoch], [false, USER, epoch]);
+  });
+}
+
+test('an open account whose renewal is refused after hanging goes to the login', async (t) => {
+  shortenLimit(t);
+  const realNow = Date.now;
+  let later = 0;
+  t.mock.method(Date, 'now', () => realNow() + later);
+  const app = await openApp(online);
+  t.after(app.close);
+  await app.until('the sign-in', () => app.current().userId === USER);
+  later = 901_000;
+  const slow = Promise.withResolvers<Response>();
+  app.answer(() => slow.promise);
+  await act(async () => void app.auth.getAccessToken().catch(() => null));
+  await app.until('the notice', () => app.current().sessionUnavailable);
+  await act(async () => slow.resolve(await revoked()));
+  await app.until('the sign-out', () => !app.current().sessionUnavailable);
+  assert.deepEqual(app.view(), signedOut);
+});
+
+test('signing out while the server hangs leaves the account at once, says it was not confirmed and keeps a new sign-in', async (t) => {
+  const answer = Promise.withResolvers<Response>();
+  harness.logout = () => answer.promise;
+  t.after(() => Object.assign(harness, { logout: confirmed }));
+  const app = await openApp(online);
+  t.after(app.close);
+  await app.until('the sign-in', () => app.current().userId === USER);
+  let leaving: Promise<void> | undefined;
+  await act(async () => {
+    leaving = app.current().signOut();
+    await tick();
+  });
+  await app.until('the login', () => app.current().userId === null);
+  assert.deepEqual(app.view(), signedOut);
+
+  await act(async () => void (await app.auth.exchangeCode('code', 'v'.repeat(43))));
+  await app.until('the new sign-in', () => app.current().userId === USER);
+  await act(async () => {
+    answer.resolve(await unavailable());
+    await assert.rejects(leaving!, { message: AUTH_MESSAGES.signOutUnconfirmed });
+  });
+  await act(tick);
+  assert.equal(app.current().userId, USER);
+  assert.equal(app.view().token, 'signed-in-refresh');
 });
 
 test('a sign-in that lands while the Cloudflare app rechecks a failed restore keeps the new session', async () => {

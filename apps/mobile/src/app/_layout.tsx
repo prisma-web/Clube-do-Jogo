@@ -14,7 +14,7 @@ import { GameMenuScope } from '@/components/game-menu';
 import { GatesHost } from '@/areas/gates/GatesHost';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { NavBridge } from '@/lib/nav';
-import { AuthGate } from '@/shell/AuthGate';
+import { AuthGate, BehindSessionRetry } from '@/shell/AuthGate';
 import { BrandSplash } from '@/shell/BrandSplash';
 import { installGlobalHandler } from '@/shell/crash';
 import { NavFloor } from '@/shell/NavFloor';
@@ -49,16 +49,18 @@ export default function RootLayout() {
                   <StatusBar style={dark ? 'light' : 'dark'} />
                   <MotionConfig />
                   <NavBridge />
-                  <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
-                    <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-                    <Stack.Screen name="c/[slug]/votacao-rapida" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
-                  </Stack>
-                  <Boundary fallback={null}>
-                    <SectionScope>
-                      <TabBar />
-                    </SectionScope>
-                  </Boundary>
-                  <NavFloor />
+                  <BehindSessionRetry>
+                    <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
+                      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+                      <Stack.Screen name="c/[slug]/votacao-rapida" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+                    </Stack>
+                    <Boundary fallback={null}>
+                      <SectionScope>
+                        <TabBar />
+                      </SectionScope>
+                    </Boundary>
+                    <NavFloor />
+                  </BehindSessionRetry>
                   <Boundary fallback={null}>
                     <RegistroSheet />
                   </Boundary>

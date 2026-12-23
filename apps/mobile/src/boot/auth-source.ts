@@ -10,7 +10,8 @@ export interface SourceSession {
 
 export interface AuthSource {
   readonly kind: 'supabase' | 'cloudflare';
-  onChange(listener: (session: SourceSession | null) => void): () => void;
+  onChange(listener: (session: SourceSession | null, renewal: boolean) => void): () => void;
+  onUnavailable(listener: () => void): () => void;
   read(options?: { again?: boolean }): Promise<{ session: SourceSession | null; error: unknown }>;
   bindAppState(): () => void;
   storedUser(): Promise<StoredAuthUser | null>;
@@ -27,14 +28,15 @@ function cloudflareSession(session: AuthSession | null): SourceSession | null {
   return session ? { userId: session.userId, email: session.email ?? null, mfaPending: assured } : null;
 }
 
-export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'session' | 'retry' | 'getAccessToken' | 'signOut'>, appState: AppStateLike): AuthSource {
+export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'onUnavailable' | 'session' | 'retry' | 'getAccessToken' | 'signOut'>, appState: AppStateLike): AuthSource {
   return {
     kind: 'cloudflare',
     onChange: listener =>
       auth.onChange((event, session) => {
         if (event === 'INITIAL_SESSION' && !session) return;
-        listener(cloudflareSession(session));
+        listener(cloudflareSession(session), event === 'TOKEN_REFRESHED');
       }),
+    onUnavailable: listener => auth.onUnavailable(listener),
     async read(options) {
       try {
         return { session: cloudflareSession(await (options?.again ? auth.retry() : auth.session())), error: null };
@@ -72,9 +74,10 @@ export function supabaseAuthSource(client: DataSupabaseClient, deps: SupabaseSou
   return {
     kind: 'supabase',
     onChange(listener) {
-      const { data } = client.auth.onAuthStateChange((_event, session) => listener(supabaseSession(client, session)));
+      const { data } = client.auth.onAuthStateChange((event, session) => listener(supabaseSession(client, session), event === 'TOKEN_REFRESHED'));
       return () => data.subscription.unsubscribe();
     },
+    onUnavailable: () => () => undefined,
     async read() {
       const { data, error } = await client.auth.getSession();
       return { session: error ? null : supabaseSession(client, data.session), error };
