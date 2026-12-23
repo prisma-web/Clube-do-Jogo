@@ -191,6 +191,13 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
     if (pinned.current && unseen) setUnseen(0);
   };
 
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      if (pinned.current) list.current?.scrollToEnd({ animated: true });
+    });
+    return () => shown.remove();
+  }, []);
+
   const shownRows = useRef(rows);
   useEffect(() => {
     shownRows.current = rows;

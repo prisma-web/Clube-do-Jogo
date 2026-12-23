@@ -8,7 +8,8 @@ type Props = Record<string, unknown> & { children?: React.ReactNode };
 type Message = { id: string; user_id: string; body: string; created_at: string; reactions: { emoji: string; count: number; mine: boolean }[] };
 
 const calls: string[] = [];
-const seen = { bubble: null as Props | null, composer: null as Props | null, sheet: null as Props | null, buttons: new Map<string, () => void>() };
+const seen = { bubble: null as Props | null, composer: null as Props | null, sheet: null as Props | null, list: null as Props | null, buttons: new Map<string, () => void>() };
+const keyboardShown = new Set<() => void>();
 const message: Message = { id: 'm1', user_id: 'me', body: 'oi', created_at: '2026-12-23T12:00:00Z', reactions: [] };
 
 const pass = ({ children }: Props) => React.createElement(React.Fragment, null, children);
@@ -19,11 +20,25 @@ const pressable = ({ label, title, onPress, children }: Props) => {
 };
 const src = (path: string) => `../../apps/mobile/src/${path}`;
 
-mock.module('react-native', { namedExports: { View: pass, Keyboard: { dismiss: () => void calls.push('keyboard dismissed') } } });
+mock.module('react-native', {
+  namedExports: {
+    View: pass,
+    Keyboard: {
+      dismiss: () => void calls.push('keyboard dismissed'),
+      addListener: (event: string, listener: () => void) => {
+        if (event === 'keyboardDidShow') keyboardShown.add(listener);
+        return { remove: () => void keyboardShown.delete(listener) };
+      },
+    },
+  },
+});
 mock.module('@shopify/flash-list', {
   namedExports: {
-    FlashList: ({ data, renderItem }: { data: { key: string }[]; renderItem: (row: { item: unknown }) => React.ReactNode }) =>
-      data.map((item) => React.createElement(React.Fragment, { key: item.key }, renderItem({ item }))),
+    FlashList: ({ data, renderItem, ...props }: Props & { data: { key: string }[]; renderItem: (row: { item: unknown }) => React.ReactNode }) => {
+      seen.list = props;
+      React.useImperativeHandle(props.ref as React.Ref<unknown>, () => ({ scrollToEnd: () => void calls.push('list at its end') }));
+      return data.map((item) => React.createElement(React.Fragment, { key: item.key }, renderItem({ item })));
+    },
   },
 });
 mock.module('expo-clipboard', { namedExports: { setStringAsync: async () => true } });
@@ -62,6 +77,7 @@ const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, acti
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
 
 async function openConversation() {
+  calls.length = 0;
   const { Conversation } = await import('../../apps/mobile/src/areas/club/conversation/Conversation');
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
   await act(async () => root.render(React.createElement(Conversation, { kind: 'cycle', threadId: 't1', header: () => null })));
@@ -73,6 +89,8 @@ async function openConversation() {
   return {
     press,
     hold: () => act(async () => (seen.bubble?.actions as { onOpen(message: Message): void }).onOpen(message)),
+    scrolledFromEnd: (distance: number) => act(async () => (seen.list?.onScroll as (event: unknown) => void)({ nativeEvent: { contentOffset: { y: 0 }, contentSize: { height: 800 + distance }, layoutMeasurement: { height: 800 } } })),
+    showKeyboard: () => act(async () => keyboardShown.forEach((listener) => listener())),
     composerFocus: () => seen.composer?.focusSignal,
     close: () => act(async () => root.unmount()),
   };
@@ -97,4 +115,15 @@ test('replying from the sheet still brings the keyboard back to the composer', a
   await conversation.press('Responder');
   assert.equal(conversation.composerFocus(), focus + 1);
   assert.equal((seen.composer?.replyTo as Message).id, 'm1');
+});
+
+test('the keyboard keeps the newest message in view for whoever is at the end, and leaves an older position alone', async (t) => {
+  const conversation = await openConversation();
+  t.after(conversation.close);
+  await conversation.scrolledFromEnd(52);
+  await conversation.showKeyboard();
+  assert.deepEqual(calls, ['list at its end']);
+  await conversation.scrolledFromEnd(900);
+  await conversation.showKeyboard();
+  assert.deepEqual(calls, ['list at its end']);
 });
