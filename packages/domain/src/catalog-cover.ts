@@ -44,10 +44,12 @@ export function withCoverAspect(url: string, aspect: string | null): string {
   return `${base}${base.includes('?') ? '&' : '?'}ar=${aspect}${rest}`;
 }
 
+export const containAbove = (frame = 3 / 4): number => Math.max(CONTAIN_MIN, frame * 1.1);
+
 export function coverFit(aspect: number | null | undefined, frame = 3 / 4): CoverFit | null {
   const value = Number(aspect);
   if (!(value > 0)) return null;
-  return value > Math.max(CONTAIN_MIN, frame * 1.1) ? 'contain' : 'cover';
+  return value > containAbove(frame) ? 'contain' : 'cover';
 }
 
 export function coverTier(width: number | null | undefined, hero = false): CoverTier {

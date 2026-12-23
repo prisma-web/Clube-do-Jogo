@@ -1,7 +1,7 @@
 "use client";
 
 import { LibraryAddButton } from "@/components/library/library-add-button";
-import { lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -28,6 +28,7 @@ import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
+import { isSeededPath } from "@/lib/seeded-page";
 import { tabPrefetch } from "@/lib/link-prefetch";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
@@ -146,6 +147,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const litSection = tabPress.lit ?? section;
   useModalCloseFallback();
 
+  useLayoutEffect(() => {
+    const boot = document.documentElement.dataset;
+    if (sessionKnown) delete boot.bootMember;
+    if (!boot.bootMember) delete boot.bootWait;
+  }, [sessionKnown]);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.phoneTabbar = String(phoneTabBar);
@@ -215,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/legal/")
   )
     return <>{children}</>;
-  if (sessionKnown && !user && isPublicBrowsePath(pathname)) return <PublicChrome>{children}</PublicChrome>;
+  if (sessionKnown ? !user && isPublicBrowsePath(pathname) : isSeededPath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
   if (backgroundOnly && theme === "cosmic-campfire") {

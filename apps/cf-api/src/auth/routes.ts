@@ -1,4 +1,4 @@
-import { safeNext } from "@clube-do-jogo/domain/auth";
+import { safeNext, SESSION_TTL_MS } from "@clube-do-jogo/domain/auth";
 import { emailCodeMessage, isEmailAddress } from "@clube-do-jogo/domain/email-code";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -27,7 +27,6 @@ import {
   rotateRefreshToken,
   saveExchangeCode,
   saveOAuthState,
-  SESSION_TTL_MS,
   takeOAuthState,
   type LogoutScope,
   type OAuthState,

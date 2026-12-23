@@ -50,6 +50,13 @@ export const NAVIGATION = { timeout: 60000 };
 export const BOOT_SPLASH = '[aria-label="Abrindo o Clube do Jogo"]';
 export async function settle(page: Page) {
   await expect(page.locator(BOOT_SPLASH)).toHaveCount(0, { timeout: 60000 });
+  await page.waitForFunction(
+    () =>
+      !("bootMember" in document.documentElement.dataset) &&
+      Object.keys(document.body).some((key) => key.startsWith("__reactProps$")),
+    undefined,
+    { timeout: 60000 },
+  );
 }
 
 export async function openGame(

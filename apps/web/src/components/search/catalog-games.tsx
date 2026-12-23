@@ -22,6 +22,8 @@ function gameEntry(game: Game, scale: RatingScale): GameEntry {
   };
 }
 
+const COVERS_IN_VIEW = 4;
+
 export function CatalogGames({ games }: { games: readonly Game[] }) {
   const [scale] = useRatingScale();
   const covers = useCoverGrid();
@@ -40,5 +42,5 @@ export function CatalogGames({ games }: { games: readonly Game[] }) {
       })),
     [entries, games],
   );
-  return covers ? <CoverGrid tiles={tiles} /> : <GameCollection entries={entries} />;
+  return covers ? <CoverGrid tiles={tiles} /> : <GameCollection entries={entries} eagerCovers={COVERS_IN_VIEW} />;
 }
