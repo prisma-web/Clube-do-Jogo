@@ -46,6 +46,20 @@ error and ask again. A browser that refuses the read counts as having no code, s
 member out. If the device refuses to save the code, it lives in the memory of each tab, so a lost reply still ends the
 session when the page closes or another tab renews first.
 
+While the app cannot save a new token, it renews with the token and the code that are on the device. The Worker answers
+that pair as a lost reply, so the session is still there when the app reopens.
+
+Signing out leaves the device first, then waits up to 5 s for the Worker. Without a confirmation the member reads that
+the server did not end the session. On the web the cookie would open the account again, so the browser remembers in
+`localStorage` the id of the session opened last in any tab (`clube-do-jogo:cf-session`) and the id of the one to end
+(`clube-do-jogo:cf-sign-out-pending`). Either is empty when it is not known, as when the replies of two sessions crossed
+and the cookie may belong to either; a sign-out then ends whichever comes back. The next renewal in any tab finishes the
+logout when it gets that session back, and keeps the account open when the cookie already belongs to a newer sign-in.
+The next sign-in tries to finish it first. The saved renewal code stays until then, because the logout may need it. A
+browser lock keeps logouts and sign-ins of different tabs apart: a late logout reply cannot clear a new cookie, and a
+logout that waited while another tab signed in leaves the new session alone and reports the old one as not ended. A
+browser that refuses to save the id tells the member that the sign-out failed.
+
 Rotating `JWT_SIGNING_KEY` ends that recovery for replies lost just before it, and nothing else.
 
 A callback whose `state` is missing, unknown, expired or already used, or whose web state cookie does not match, signs

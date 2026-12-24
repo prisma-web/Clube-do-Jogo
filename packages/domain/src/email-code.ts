@@ -57,6 +57,7 @@ const PROBLEMS: ReadonlyMap<string, string> = new Map([
   ['profile_unavailable', 'O código está certo, mas não conseguimos abrir sua conta agora. Peça outro código em alguns minutos.'],
   ['not_configured', 'O código por e-mail está indisponível agora. Entre com o Google.'],
   ['rate_limited', AUTH_MESSAGES.rateLimited],
+  ['timeout', AUTH_MESSAGES.network],
 ]);
 
 export function emailCodeProblem(error: unknown): string {

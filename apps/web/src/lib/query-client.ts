@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { createQueryCacheKeeper, createQueryClient, type CacheStorage, type ClientSession, type QueryCacheKeeper } from "@clube-do-jogo/client";
 
 const LEGACY_PREFIX = "clube-do-jogo:swr:";
@@ -9,7 +9,20 @@ let keeper: QueryCacheKeeper | undefined;
 
 export function webQueryClient(): QueryClient {
   if (typeof window === "undefined") return createQueryClient();
-  return (browserClient ??= createQueryClient());
+  return (browserClient ??= createQueryClient(() => waitingForSession));
+}
+
+let waitingForSession = false;
+let stopWatchingNetwork: (() => void) | undefined;
+
+const followNetwork = () => onlineManager.setOnline(navigator.onLine !== false && !waitingForSession);
+
+export function holdQueries(held: boolean) {
+  if (waitingForSession === held) return;
+  waitingForSession = held;
+  stopWatchingNetwork?.();
+  stopWatchingNetwork = held ? onlineManager.subscribe(() => onlineManager.isOnline() && followNetwork()) : undefined;
+  followNetwork();
 }
 
 export const sessionCache: CacheStorage = {

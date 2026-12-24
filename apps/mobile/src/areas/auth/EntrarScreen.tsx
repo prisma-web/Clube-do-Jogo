@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useEmailCodeSignIn } from '@clube-do-jogo/client';
@@ -64,7 +64,7 @@ export function EntrarScreen() {
 }
 
 function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
-  const { userId, isDemo, enterDemo, error: sessionError } = useApp();
+  const { enterDemo, error: sessionError } = useApp();
   const params = useLocalSearchParams<{ next?: string; error?: string; reason?: string }>();
   const next = returnPath(params.next);
   const [busy, setBusy] = useState<'google' | 'demo' | null>(null);
@@ -73,10 +73,6 @@ function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
   const emailCode = useEmailCodeSignIn(cf.auth, () => setEntered(true));
   const reason = params.error || params.reason;
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;
-
-  useEffect(() => {
-    if (entered && userId && !isDemo) go(next, { replace: true });
-  }, [entered, userId, isDemo, next]);
 
   async function google() {
     setBusy('google');
@@ -138,7 +134,7 @@ function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
 }
 
 function PasswordEntrar() {
-  const { userId, isDemo, mfaChallenge, enterDemo, error: sessionError } = useApp();
+  const { enterDemo, error: sessionError } = useApp();
   const params = useLocalSearchParams<{ next?: string }>();
   const next = returnPath(params.next);
   const providers = useOAuthProviders();
@@ -151,13 +147,8 @@ function PasswordEntrar() {
   const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
-  const [entered, setEntered] = useState(false);
   const signup = mode === 'signup';
   const captchaPending = captchaRequired && !captchaToken;
-
-  useEffect(() => {
-    if (entered && userId && !mfaChallenge && !isDemo) go(next, { replace: true });
-  }, [entered, userId, mfaChallenge, isDemo, next]);
 
   function resetCaptcha() {
     setCaptchaToken('');
@@ -188,7 +179,6 @@ function PasswordEntrar() {
       if (!signup) {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: address, password, options: { captchaToken } });
         if (authError) throw authError;
-        setEntered(true);
         return;
       }
       const { data, error: authError } = await supabase.auth.signUp({
@@ -197,10 +187,7 @@ function PasswordEntrar() {
         options: { captchaToken, data: { name: signupName(address) }, emailRedirectTo: emailRedirectUrl(next) },
       });
       if (authError) throw authError;
-      if (data.session) {
-        setEntered(true);
-        return;
-      }
+      if (data.session) return;
       if (data.user && data.user.identities?.length === 0) {
         setMode('login');
         setMessage(AUTH_MESSAGES.existingAccount);

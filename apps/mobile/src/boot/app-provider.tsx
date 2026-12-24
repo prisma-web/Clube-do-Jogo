@@ -16,7 +16,7 @@ import {
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
 import { createQueryCacheKeeper, createQueryClient, keys, readSharedCycles, resetDemoSession } from '@clube-do-jogo/client';
-import { monthKey } from '@clube-do-jogo/domain';
+import { AUTH_MESSAGES, monthKey } from '@clube-do-jogo/domain';
 import {
   getMobileApiTransport,
   getMobileDataPort,
@@ -129,7 +129,8 @@ function initialState(): SessionState {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  const [queryClient] = useState(createQueryClient);
+  const queryHold = useRef<{ held: boolean; network: boolean; apply: (online: boolean) => void }>({ held: false, network: true, apply: () => undefined });
+  const [queryClient] = useState(() => createQueryClient(() => queryHold.current.held));
   const [cacheKeeper] = useState(() => createQueryCacheKeeper({ queryClient, storage: queryCacheStorage, buster: queryCacheBuster, idle: queryCacheIdle }));
   const dropQueries = cacheKeeper.drop;
   const forgetStoredQueries = useCallback(() => {
@@ -161,7 +162,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const authSource = getMobileAuthSource();
   const supabase = authSource?.kind === 'cloudflare' ? null : getMobileSupabaseClient();
   stateRef.current = state;
-  const queryHold = useRef<{ held: boolean; network: boolean; apply: (online: boolean) => void }>({ held: false, network: true, apply: () => undefined });
   const holdQueries = useCallback((held: boolean) => {
     const hold = queryHold.current;
     if (hold.held === held) return;
@@ -242,8 +242,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       const hold = queryHold.current;
       hold.apply = setOnline;
       const reachable = (online: boolean) => {
+        const returned = online && !hold.network;
         hold.network = online;
         setOnline(online && !hold.held);
+        if (returned && hold.held) void recheckRef.current();
       };
       const update = (isConnected: boolean | null | undefined, isInternetReachable: boolean | null | undefined) => {
         reachable(Boolean(isConnected) && isInternetReachable !== false);
@@ -270,10 +272,17 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const stopRefresh = authSource.bindAppState();
     let mounted = true;
     let hydrateRequest = 0;
+    let pendingHydration: ReturnType<typeof setTimeout> | null = null;
+    const cancelHydration = () => {
+      hydrateRequest += 1;
+      if (pendingHydration !== null) clearTimeout(pendingHydration);
+      pendingHydration = null;
+    };
     let started = false;
     let restored: { userId: string; generation: number; seeded: ClubSessionLoad } | null = null;
     let restoreFailed = false;
     cancelRestoreRef.current = () => {
+      cancelHydration();
       restored = null;
       restoreFailed = false;
       holdQueries(false);
@@ -362,13 +371,14 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível carregar sua conta.') }));
       }
     };
-    const hydrate = async (session: SourceSession | null) => {
-      if (!session && stateRef.current.isDemo) return;
+    const hydrate = async (session: SourceSession | null, signedIn: boolean) => {
+      const keepsDemo = () => stateRef.current.isDemo && !(session && signedIn);
+      if (keepsDemo()) return;
       const request = ++hydrateRequest;
       const mfaPending = session ? await session.mfaPending() : false;
       if (!mounted || request !== hydrateRequest) return;
       if (!session && isTransientSignOut(stateRef.current.userId ?? restored?.userId ?? null, stateRef.current.isDemo, await storedAuthUser())) return;
-      if (!mounted || request !== hydrateRequest) return;
+      if (!mounted || request !== hydrateRequest || keepsDemo()) return;
       const confirmed = restored;
       if (session && !mfaPending && confirmed?.userId === session.userId) {
         restored = null;
@@ -377,7 +387,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         return;
       }
       const settled = { ...authSnapshot(stateRef.current), ready: stateRef.current.ready && !restoreFailed };
-      if (!shouldHydrateAuthSession(session?.userId || null, settled, mfaPending)) return;
+      if (!shouldHydrateAuthSession(session?.userId || null, settled, mfaPending)) {
+        holdQueries(false);
+        setState(current => (current.sessionUnavailable ? { ...current, sessionUnavailable: false } : current));
+        return;
+      }
       restoreFailed = false;
       const generation = beginSession();
       if (!session || mfaPending) forgetStoredQueries();
@@ -412,34 +426,33 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       holdQueries(true);
       showSession(stored.userId, seeded);
     });
-    let pendingHydration: ReturnType<typeof setTimeout> | null = null;
     const initialSessionGate = createInitialSessionGate();
-    const scheduleHydrate = (session: SourceSession | null) => {
+    const scheduleHydrate = (session: SourceSession | null, signedIn = false) => {
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       pendingHydration = setTimeout(() => {
         pendingHydration = null;
-        void hydrate(session);
+        void hydrate(session, signedIn);
       }, 0);
     };
     recheckRef.current = () =>
       authSource.read({ again: true })
         .then(({ session, error }) => { if (mounted && !error) scheduleHydrate(session); })
         .catch(() => undefined);
-    const stopListening = authSource.onChange(session => {
+    const stopListening = authSource.onChange((session, renewal) => {
       initialSessionGate.observeAuthEvent();
-      scheduleHydrate(session);
+      scheduleHydrate(session, !renewal);
+    });
+    const stopWaiting = authSource.onUnavailable(() => {
+      if (stateRef.current.isDemo || !stateRef.current.userId) return;
+      holdQueries(true);
+      setState(current => ({ ...current, sessionUnavailable: true }));
     });
     const failRestore = (error: unknown) => {
       restoreFailed = authSource.kind === 'cloudflare';
       if (mounted) setState(current => ({ ...current, ready: true, sessionUnavailable: restoreFailed, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
     };
     const stopRetryRestore = onReconnectOrForeground(() => {
-      if (!restoreFailed) return;
-      void authSource.read({ again: true })
-        .then(({ session, error }) => {
-          if (mounted && restoreFailed && !error) scheduleHydrate(session);
-        })
-        .catch(() => undefined);
+      if (stateRef.current.sessionUnavailable) void recheckRef.current();
     });
     void authSource.read().then(({ session, error }) => {
       if (!initialSessionGate.shouldApplyInitialRead()) return;
@@ -456,9 +469,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     return () => {
       mounted = false;
       clearSeededRetry();
-      if (pendingHydration !== null) clearTimeout(pendingHydration);
+      cancelHydration();
       generationRef.current += 1;
       stopListening();
+      stopWaiting();
       stopRetryRestore();
       recheckRef.current = async () => undefined;
       cancelRestoreRef.current = () => undefined;
@@ -538,7 +552,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
-    setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth }));
+    stateRef.current = { ...initialState(), ready: true, selectedMonth: stateRef.current.selectedMonth };
+    setState(stateRef.current);
   }, [dataClientFor, dropQueries, forgetStoredQueries]);
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -568,6 +583,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const signOut = useCallback(async () => {
     if (stateRef.current.isDemo) {
       resetSessionBoundary();
+      void recheckRef.current();
       return;
     }
     if (!authSource) {
@@ -580,14 +596,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
     }
+    const leaving = authSource.signOut();
+    resetSessionBoundary();
+    clearPushSession();
     try {
-      await authSource.signOut();
-      resetSessionBoundary();
+      await leaving;
     } catch (error) {
-      resetSessionBoundary();
-      throw new Error(authMessage(error, 'Não foi possível sair da conta.'));
-    } finally {
-      clearPushSession();
+      throw new Error(authMessage(error, AUTH_MESSAGES.signOutFailed));
     }
   }, [authSource, forgetStoredQueries, resetSessionBoundary]);
 
@@ -603,7 +618,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
     const selectedMonth = cycleState.activeMonth || cycleState.months[0] || monthKey();
-    setState({
+    stateRef.current = {
       ready: true,
       sessionUnavailable: false,
       switchingClubId: null,
@@ -618,7 +633,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       months: cycleState.months.length ? cycleState.months : [selectedMonth],
       ...demo,
       clubRole: 'admin',
-    });
+    };
+    setState(stateRef.current);
   }, [dataClientFor, dropQueries]);
 
   const refresh = useCallback(async (options?: { selectedMonth?: string }) => {

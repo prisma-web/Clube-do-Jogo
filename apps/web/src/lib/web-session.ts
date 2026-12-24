@@ -1,7 +1,9 @@
+import { AUTH_MESSAGES, authMessage } from "@clube-do-jogo/domain";
 import { createDataPort } from "@/lib/supabase/client";
 import { signOutOfSupabase } from "@/lib/supabase/legacy-port";
 import { webCf } from "./cf-ports";
 import { watchCfSession, type CfSessionChange } from "./cf-session";
+import { UserFacingError } from "./user-errors";
 
 export function watchWebSession(listener: (change: CfSessionChange) => void): () => void {
   const cf = webCf();
@@ -15,6 +17,10 @@ export async function retryWebSession(): Promise<void> {
 
 export async function signOutOfWeb(): Promise<{ error: unknown } | void> {
   const cf = webCf();
-  if (cf) return cf.auth.signOut();
-  return signOutOfSupabase();
+  if (!cf) return signOutOfSupabase();
+  try {
+    await cf.auth.signOut();
+  } catch (error) {
+    throw new UserFacingError(authMessage(error, AUTH_MESSAGES.signOutFailed));
+  }
 }

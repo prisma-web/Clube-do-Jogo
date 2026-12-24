@@ -20,8 +20,11 @@ export function getMobileAuthSource(): AuthSource | null {
     source = {
       ...cloudflare,
       signOut: async () => {
-        await cloudflare.signOut();
-        if (storageKey) await secureSessionStorage.removeItem(storageKey);
+        try {
+          await cloudflare.signOut();
+        } finally {
+          if (storageKey) await secureSessionStorage.removeItem(storageKey);
+        }
       },
     };
     return source;

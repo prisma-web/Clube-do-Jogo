@@ -21,10 +21,12 @@ test('public screens stay open whatever happened to the session', () => {
 
 test('nothing moves before the session is settled', () => {
   assert.equal(at({ ready: false, sessionUnavailable: true }), 'open');
+  assert.equal(at({ ready: false, path: '/clubes', signedIn: true }), 'open');
 });
 
 test('a signed-in member leaves the login and a pending second step goes to it', () => {
   assert.equal(at({ path: '/entrar', signedIn: true }), 'home');
+  assert.equal(at({ path: '/entrar', signedIn: true, ready: false }), 'home');
   assert.equal(at({ path: '/clubes', signedIn: true }), 'open');
   assert.equal(at({ path: '/clubes', mfaPending: true }), 'verify');
   assert.equal(at({ path: '/verificar', mfaPending: true }), 'open');

@@ -51,6 +51,11 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
   const params = new URLSearchParams(search);
   const reason = params.get("error") || params.get("reason");
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+  const openGoogle = async () => {
+    setLeaving(true);
+    await cf.auth.finishSignOut();
+    window.location.assign(cfGoogleStartUrl({ apiUrl: cf.backend.apiUrl, platform: "web", next: loginReturnPath(window.location) }));
+  };
   if (emailCode.step !== "closed") return <EmailCodeSteps flow={emailCode} />;
   return (
     <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
@@ -64,10 +69,7 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
         size="lg"
         loading={leaving}
         disabled={!hydrated}
-        onClick={() => {
-          setLeaving(true);
-          window.location.assign(cfGoogleStartUrl({ apiUrl: cf.backend.apiUrl, platform: "web", next: loginReturnPath(window.location) }));
-        }}
+        onClick={() => void openGoogle()}
       >
         {GOOGLE_SIGN_IN.button}
       </Button>
