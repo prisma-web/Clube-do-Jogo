@@ -46,6 +46,7 @@
     "media:migrate-notes": "tsx scripts/media/migrate-note-images.mjs",
     "db:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/pg-backup-r2.mjs",
     "db:restore-backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/restore-r2-backup.mjs",
+    "db:restore-drill": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/restore-drill.mjs",
     "catalog:refine-benchmark": "node --max-old-space-size=128 scripts/catalog-mvp/benchmark-refinement.mjs",
     "test:catalog-fullstack": "node --max-old-space-size=256 scripts/catalog-mvp/verify-fullstack.mjs",
     "test:catalog-mvp:browser": "node --max-old-space-size=256 scripts/catalog-mvp/verify.mjs",

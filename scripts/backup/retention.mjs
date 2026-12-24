@@ -28,3 +28,9 @@ export function expiredBackups(keys, now, days) {
 export function latestBackup(keys) {
   return keys.filter((key) => BACKUP_KEY.test(key)).sort((a, b) => BACKUP_KEY.exec(a)[2].localeCompare(BACKUP_KEY.exec(b)[2])).at(-1) ?? null;
 }
+
+export function backupInstant(key) {
+  const stamp = BACKUP_KEY.exec(key)?.[2];
+  if (!stamp) throw new Error("Essa chave não é de um backup.");
+  return stamp.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
+}

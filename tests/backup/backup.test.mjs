@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { decryptFile, encryptFile, HEADER_BYTES, MAGIC } from "../../scripts/backup/backup-crypto.mjs";
 import { createBackupStore } from "../../scripts/backup/r2.mjs";
-import { backupKey, expiredBackups, latestBackup, retentionDays } from "../../scripts/backup/retention.mjs";
+import { backupInstant, backupKey, expiredBackups, latestBackup, retentionDays } from "../../scripts/backup/retention.mjs";
 import { startFakeS3 } from "./fake-s3.mjs";
 
 const SECRET = "correct horse battery staple, but longer than 32";
@@ -98,6 +98,11 @@ test("a verified restore over an existing 0644 file replaces it with a 0600 file
 
 test("backups are named by UTC day and time", () => {
   assert.equal(backupKey(new Date("2026-12-14T04:03:07.123Z")), "backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc");
+});
+
+test("the instant of a backup comes from its key", () => {
+  assert.equal(backupInstant("backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc"), "2026-12-14T04:03:07Z");
+  assert.throws(() => backupInstant("notes/x/y.webp"), /não é de um backup/);
 });
 
 test("retention keeps the window and always the newest backup", () => {

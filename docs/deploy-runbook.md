@@ -9,11 +9,10 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 
 ## Conferir: o repositório não mostra se foi feito
 
-- [ ] `BACKUP_DB_URL` aponta para o `clube-app`, host direto, sem `-pooler`. Há forte indício de que sim: o secret mudou no
-      corte, em 15/12/2026, e em 23/12 o dump encolheu logo depois de o CI e o workflow de capas escreverem no Neon. O log não
-      mostra o host.
-- [ ] A restauração foi testada (em "Backup e restauração"). O dump traz a extensão `pg_session_jwt`, que um Postgres comum não
-      tem.
+- [x] `BACKUP_DB_URL` aponta para o `clube-app`, host direto. Provado em 24/12/2026: o log trouxe as 110 migrações do repositório e
+      `pooled: false`, e o conteúdo do dump é igual ao do `clube-app` no mesmo instante.
+- [x] A restauração foi testada em 24/12/2026 com `npm run db:restore-drill`: 107 de 107 tabelas iguais em linhas e conteúdo, num banco
+      vazio do Neon, com a extensão `pg_session_jwt`. Não provado: o site funcionando sobre um banco restaurado.
 - [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
       --remote --output ops.sql`, com permissão 600.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
@@ -56,13 +55,35 @@ nenhum backup abre: confira que há uma cópia no 1Password.
       backup → Run workflow. O log mostra a chave `backups/postgres/<dia>/clube-<hora>.dump.enc` e os tamanhos,
       nunca URL, chave ou senha. Depois ele roda todo dia às 04:00 UTC e apaga os backups com mais de
       `BACKUP_RETENTION_DAYS` dias (sempre fica o mais novo).
-- [ ] Teste a restauração num branch **vazio** do Neon (nunca o de produção): com `BACKUP_ENCRYPTION_KEY` e as
-      `MEDIA_*` no shell, `RESTORE_DB_URL=<banco vazio> npm run db:restore-backup -- --latest`. Para só baixar e
-      decifrar, `npm run db:restore-backup -- --latest --out clube.dump` (permissão 600) e depois
-      `pg_restore --no-owner --no-acl -d <banco> clube.dump`. `--list` mostra os backups; `--key <chave>` escolhe
-      um. Um arquivo alterado ou a chave errada param antes do `pg_restore`, e um `--out` que já existe fica como
-      estava. A senha do banco vai ao `pg_dump`/`pg_restore` por um `PGPASSFILE` temporário, nunca na linha de
-      comando.
+- O workflow confere o banco antes do dump. Fica vermelho, sem copiar nada, se faltar secret, ou se o banco for o Supabase
+      congelado, não for o `clube-app` ou não tiver `app_migrations.history`. No log, `database` traz a migração mais nova do banco e a do
+      repositório (`newestInDatabase`, `newestInRepo`), `inStep` e `pooled` (tem que ser `false`). Com `inStep: false` o dump é salvo, nada
+      antigo é apagado e o workflow fica vermelho: veja se o **Database migrations** falhou ou se o secret aponta para uma cópia parada.
+      Esse dump vira o mais novo: enquanto a causa não estiver clara, restaure com `--key`, não com `--latest`.
+- `inStep: true` descarta o Supabase e qualquer cópia anterior à última migração. Um branch do Neon criado depois dela ainda passaria,
+      até a migração seguinte.
+- Outras formas de restaurar: `npm run db:restore-backup -- --list` mostra os backups, `--key <chave>` escolhe um e
+      `--latest --out clube.dump` só baixa e decifra (permissão 600). Um arquivo alterado ou a chave errada param antes do
+      `pg_restore`, e um `--out` que já existe fica como estava. A senha do banco vai ao `pg_dump`/`pg_restore` por um
+      `PGPASSFILE` temporário, nunca na linha de comando.
+- O dump não leva permissões (`--no-acl`), papéis nem configurações do banco. Um banco novo restaurado dele tem os dados, mas o
+      site só funciona depois de refazer os `GRANT`s. Para um erro recente, prefira a restauração por instante do próprio Neon.
+
+### Ensaio de restauração
+
+Nunca restaure sobre o banco vivo. Com `NEON_API_KEY`, `NEON_PROJECT_ID`, `BACKUP_ENCRYPTION_KEY`, `MEDIA_S3_ENDPOINT`,
+`MEDIA_PRIVATE_BUCKET`, `MEDIA_PRIVATE_ACCESS_KEY_ID` e `MEDIA_PRIVATE_SECRET_ACCESS_KEY` no ambiente, e o `neonctl`, o `psql` e o
+`pg_restore` (17 ou mais novos) no `PATH`:
+
+```sh
+npm run db:restore-drill
+```
+
+O script cria um branch do Neon no instante do backup mais novo (`--key <chave>` escolhe outro), restaura num banco novo e vazio dentro
+dele, compara cada tabela com a cópia do `neondb` que o branch traz e apaga o branch, também quando algo falha. Se o processo for morto, o
+branch expira em 24 h. A saída só tem nomes de tabela e contagens. A janela de histórico do projeto é de 6 horas: rode logo depois
+de um backup, ou use `--from-now` e aceite diferenças só nas tabelas que mudaram depois dele. A chave do Neon, restrita ao `clube-app`, e as
+outras estão no vault "Clube do Jogo" do 1Password.
 
 ## Imagens de anotação no R2 (pendente)
 
