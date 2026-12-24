@@ -26,7 +26,7 @@ const scenarios: Scenario[] = [
 ];
 
 const legacy: Array<{ table: string; policy: string; kind: 'qual' | 'with_check'; expr: string }> = [
-  { table: 'votes', policy: 'club_read', kind: 'qual', expr: 'club_role(club_id) IS NOT NULL' },
+  { table: 'votes', policy: 'club_read', kind: 'qual', expr: "club_role(club_id) IS NOT NULL AND (user_id = auth.uid() OR private.club_vote_state(club_id, vote_month) <> 'hidden')" },
   { table: 'votes', policy: 'vote_insert', kind: 'with_check', expr: 'user_id = auth.uid() AND club_role(club_id) IS NOT NULL' },
   { table: 'votes', policy: 'vote_update', kind: 'qual', expr: 'user_id = auth.uid() AND club_role(club_id) IS NOT NULL' },
   { table: 'votes', policy: 'vote_update', kind: 'with_check', expr: 'user_id = auth.uid() AND club_role(club_id) IS NOT NULL' },
@@ -106,6 +106,7 @@ before(async () => {
   }
   await db.query("INSERT INTO auth.mfa_factors(id, user_id, friendly_name, factor_type, status, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'policy', 'totp', 'verified', now(), now())", [U.E]);
   await db.query("INSERT INTO public.user_roles(user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'", [U.G]);
+  await db.query("INSERT INTO public.user_roles(user_id, role) VALUES ($1, 'member'), ($2, 'member')", [U.A, U.B]);
   await db.query(`INSERT INTO public.clubs(id, name, slug, archived_at) VALUES
     ($1, 'Policy A', 'policy-reg-a', NULL), ($2, 'Policy B', 'policy-reg-b', NULL), ($3, 'Policy X', 'policy-reg-x', now())`, [CLUB.A, CLUB.B, CLUB.X]);
   await db.query('INSERT INTO public.club_settings(club_id) VALUES ($1), ($2), ($3)', [CLUB.A, CLUB.B, CLUB.X]);
@@ -150,15 +151,17 @@ after(async () => {
 
 step('rewritten policies match the previous club_role/can_read_library predicates for every scenario', async () => {
   await asPostgres();
+  await db.query('UPDATE club_settings SET secret_voting = true WHERE club_id = $1', [CLUB.B]);
   const live = await rows<{ tablename: string; policyname: string; qual: string | null; with_check: string | null }>(
     "SELECT tablename, policyname, qual, with_check FROM pg_policies WHERE schemaname = 'public'");
   const clubs = [CLUB.A, CLUB.B, CLUB.X, id(199), null];
   const users = [...Object.values(U), id(99), null];
   const comments = [COMMENT.A, COMMENT.B, id(499)];
-  const values = clubs.flatMap(c => users.flatMap(u => comments.map(m => [c, u, m])));
+  const voteMonths = ['2026-10', '2026-12'];
+  const values = clubs.flatMap(c => users.flatMap(u => comments.flatMap(m => voteMonths.map(vm => ({ c, u, m, vm })))));
   const candidates = `(SELECT v.c::uuid AS club_id, v.c::uuid AS id, v.u::uuid AS user_id, v.u::uuid AS buyer_id,
-      v.u::uuid AS reporter_id, v.m::uuid AS comment_id FROM jsonb_to_recordset($1::jsonb) AS v(c text, u text, m text))`;
-  const payload = JSON.stringify(values.map(([c, u, m]) => ({ c, u, m })));
+      v.u::uuid AS reporter_id, v.m::uuid AS comment_id, v.vm AS vote_month FROM jsonb_to_recordset($1::jsonb) AS v(c text, u text, m text, vm text))`;
+  const payload = JSON.stringify(values);
   let checked = 0;
   for (const scenario of scenarios) {
     for (const item of legacy) {

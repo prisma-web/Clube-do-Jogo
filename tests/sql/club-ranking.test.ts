@@ -1,142 +1,104 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import pg from 'pg';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { rankingVoters } from '@clube-do-jogo/domain';
-import { scopedFetch } from '@clube-do-jogo/data/club-scope';
-import { localEnvironment } from '../../infra/local-supabase/environment.mjs';
-import { fetchRankingFromRpc, fetchRankingFromTables } from '../../apps/web/src/lib/data';
-import type { RankingItem } from '../../apps/web/src/lib/types';
+import { after, before } from 'node:test';
+import { rankingVoters, type RankingItem } from '@clube-do-jogo/domain';
+import { createDataClient } from '@clube-do-jogo/data';
+import type { DataSupabaseClient } from '../../packages/data/src/supabase';
+import { connect, helpers, setup, tallyVotesInReplicaMode, teardown, world, type UserKey } from './phase2-helpers';
 
-const db = new pg.Client({ connectionString: process.env.LOCAL_DB_URL || 'postgresql://postgres:postgres@127.0.0.1:54382/postgres' });
-const VIEWERS = [
-  ['catalogo@local.test', 'Catalogo-local-2026!'],
-  ['ana@local.test', 'Clube-local-2026!'],
-  ['bruno@local.test', 'Clube-local-2026!'],
-  ['fabio@local.test', 'Clube-local-2026!'],
-  ['gabi@local.test', 'Clube-local-2026!'],
-] as const;
-const CLUBS = ['catalogo-local', 'retro-local', 'indie-local'];
+const w = world(9641);
+const db = connect();
+const { as, call, rows, step } = helpers(db, w);
+const VIEWERS = Object.keys(w.U) as UserKey[];
+const ACTIVE = '2026-11';
+const MONTHS = ['2026-10', ACTIVE, '2026-05'];
 const CARD_COLUMNS = ['id', 'igdb_id', 'title', 'duration_hours', 'average_rating', 'release_year', 'image_url', 'genres', 'platforms', 'platform_ids'] as const;
 
-let env: ReturnType<typeof localEnvironment>;
-let seeded = false;
-const clubs: Array<{ slug: string; id: string; active: string | null; months: string[] }> = [];
-
 before(async () => {
-  await db.connect();
-  env = localEnvironment();
-  for (const slug of CLUBS) {
-    const club = (await db.query('SELECT id FROM clubs WHERE slug = $1', [slug])).rows[0];
-    if (!club) return;
-    const cycles = (await db.query('SELECT month, status FROM club_cycles WHERE club_id = $1 ORDER BY month', [club.id])).rows;
-    clubs.push({
-      slug,
-      id: club.id,
-      active: cycles.find(c => c.status === 'active')?.month || null,
-      months: [...cycles.map(c => c.month), '2026-05'],
-    });
-  }
-  seeded = clubs.length === CLUBS.length && clubs.every(c => c.months.length > 2)
-    && (await db.query("SELECT 1 FROM auth.users WHERE email = 'bruno@local.test'")).rowCount === 1;
+  await setup(db, w);
+  await tallyVotesInReplicaMode(db);
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id = ANY($1)", [[w.U.A, w.U.C, w.U.D, w.U.E]]);
+  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2)', [w.U.D, w.U.C]);
+  await db.query(`UPDATE profiles SET avatar_url = 'https://x/a.webp', avatar_crop = '{"x":10,"y":20,"zoom":1.5}' WHERE id = $1`, [w.U.A]);
+  await db.query("UPDATE games SET duration_hours = 12, average_rating = 83, release_year = 2001, genres = '{RPG}', platforms = '{PC}' WHERE id = $1", [w.GAMES[0]]);
+  const cast: Array<[string, UserKey, number, string, string | null, string | null]> = [
+    [w.CLUB, 'A', 0, 'would_play', null, null], [w.CLUB, 'B', 0, 'would_play', null, null], [w.CLUB, 'C', 0, 'would_not_play', 'other', 'Não curto'],
+    [w.CLUB, 'D', 0, 'neutral', null, null], [w.CLUB, 'A', 1, 'would_play', null, null], [w.CLUB, 'B', 1, 'would_not_play', 'too_long', null],
+    [w.CLUB, 'G', 1, 'would_play', null, null], [w.CLUB, 'C', 2, 'neutral', null, null], [w.CLUB, 'D', 3, 'would_play', null, null],
+    [w.OTHER_CLUB, 'H', 2, 'would_play', null, null],
+  ];
+  for (const [n, [club, who, game, choice, reason, text]] of cast.entries())
+    await db.query(`INSERT INTO votes(club_id, user_id, game_id, vote_month, choice, reason, reason_text, created_at)
+      VALUES ($1, $2, $3, '2026-12', $4, $5, $6, now() - make_interval(mins => $7))`, [club, w.U[who], w.GAMES[game], choice, reason, text, n]);
+  for (const [who, game] of [['A', 0], ['B', 0], ['C', 0], ['D', 1], ['E', 1]] as const)
+    await db.query("INSERT INTO game_progress(user_id, game_id, status, finished_at) VALUES ($1, $2, 'finished', now())", [w.U[who], w.GAMES[game]]);
+  for (const [who, game] of [['B', 2], ['A', 1]] as const)
+    await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2)', [w.U[who], w.GAMES[game]]);
+  await db.query(`INSERT INTO ranking_snapshots(club_id, voting_month, target_month, game_id, position, would_play_user_ids, neutral_user_ids, would_not_play_user_ids,
+      voter_ids, completed_user_ids, would_play_count, neutral_count, would_not_play_count, vote_count, completed_count, playtime_points, rating_multiplier, total_points, legacy_total_points)
+    VALUES ($1, '2026-10', '2026-11', $2, 1, $4, $5, $6, $7, $8, 2, 1, 1, 4, 1, 3, 0.8, 9.6, 7.2), ($1, '2026-10', '2026-11', $3, 2, $5, '{}', '{}', $5, '{}', 1, 0, 0, 1, 0, 1, 0.5, 1, NULL)`,
+  [w.CLUB, w.GAMES[1], w.GAMES[0], [w.U.B, w.U.A], [w.U.G], [w.U.C], [w.U.C, w.U.G, w.U.A, w.U.B], [w.U.A]]);
+  await db.query('SET LOCAL session_replication_role = origin');
 });
-after(() => db.end());
+after(() => teardown(db));
 
-function counting() {
-  const calls: string[] = [];
-  const counted: typeof fetch = (input, init) => {
-    calls.push(new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname);
-    return fetch(input, init);
+const ABSENT = { data: null, error: { code: 'PGRST202', message: 'Function not found' } };
+
+function tableQuery(table: string) {
+  const filters: string[] = [];
+  const params: unknown[] = [];
+  let value = 'to_jsonb(t)';
+  let order = '';
+  const query = {
+    select(columns: string) {
+      if (columns === '*, games (*)') value = "to_jsonb(t) || jsonb_build_object('games', (SELECT to_jsonb(g) FROM games g WHERE g.id = t.game_id))";
+      else if (columns !== '*') value = `jsonb_build_object(${columns.split(',').map(column => `'${column.trim()}', t.${column.trim()}`).join(', ')})`;
+      return query;
+    },
+    eq(column: string, wanted: unknown) { params.push(wanted); filters.push(`t.${column} = $${params.length}`); return query; },
+    in(column: string, wanted: unknown[]) { params.push(wanted); filters.push(`t.${column} = ANY ($${params.length})`); return query; },
+    order(column: string) { order = ` ORDER BY t.${column}`; return query; },
+    then(resolve: (result: { data: unknown[]; error: null }) => unknown, reject: (error: unknown) => unknown) {
+      return rows<{ value: unknown }>(`SELECT ${value} AS value FROM ${table} t WHERE ${filters.join(' AND ')}${order}`, params)
+        .then(result => ({ data: result.map(row => row.value), error: null })).then(resolve, reject);
+    },
   };
-  return { calls, counted };
+  return query;
 }
 
-async function signIn(email: string, password: string, clubId: string, baseFetch: typeof fetch): Promise<SupabaseClient> {
-  const account = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const { data, error } = await account.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
-    auth: { persistSession: false },
-    accessToken: async () => data.session!.access_token,
-    global: { fetch: scopedFetch(clubId, baseFetch) },
-  });
-}
+const fromTables = { rpc: async () => ABSENT, from: tableQuery } as unknown as DataSupabaseClient;
+const fromFunction = {
+  rpc: async (name: string, args: { target_club: string; vote_month: string }) => name === 'club_ranking'
+    ? { data: await call('club_ranking($1, $2)', [args.target_club, args.vote_month]), error: null } : ABSENT,
+} as unknown as DataSupabaseClient;
 
 const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => a.id.localeCompare(b.id));
 function normalize(items: RankingItem[]) {
-  return items.map(item => ({
+  return JSON.parse(JSON.stringify(items.map(item => ({
     ...item,
-    game: Object.fromEntries([['description', ''], ...CARD_COLUMNS.map(key => [key, (item.game as unknown as Record<string, unknown>)[key] ?? null])]),
-    choiceProfiles: { would_play: byId(item.choiceProfiles.would_play), would_not_play: byId(item.choiceProfiles.would_not_play) },
+    game: Object.fromEntries(CARD_COLUMNS.map(key => [key, item.game[key] ?? null])),
+    choiceProfiles: Object.fromEntries(Object.entries(item.choiceProfiles).map(([choice, people]) => [choice, byId(people)])),
     voters: byId(rankingVoters(item)),
-  }));
+  }))));
 }
-const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
-test('club_ranking returns what the multi-query path returned, for every viewer, club and month', async t => {
-  if (!seeded) {
-    t.skip('review data missing: run `node infra/app-db/seed-review-data.mjs` first');
-    return;
-  }
-  const stats = { comparisons: 0, items: 0, live: 0, snapshot: 0, withReasons: 0, withCompletions: 0, mine: 0, empty: 0 };
-  const requests = { rpc: [] as number[], tables: [] as number[] };
-  for (const [email, password] of VIEWERS) {
-    const viewer = (await db.query('SELECT id FROM auth.users WHERE email = $1', [email])).rows[0].id as string;
-    for (const club of clubs) {
-      const { calls, counted } = counting();
-      const client = await signIn(email, password, club.id, counted);
-      for (const month of club.months) {
-        const historical = month !== club.active;
-        calls.length = 0;
-        const fromTables = await fetchRankingFromTables(client, month, viewer, historical, club.id);
-        requests.tables.push(calls.length);
-        calls.length = 0;
-        const fromRpc = await fetchRankingFromRpc(client, month, viewer, club.id);
-        requests.rpc.push(calls.length);
-        assert.ok(fromRpc, 'club_ranking is deployed (npm run db:local)');
-        assert.deepEqual(normalize(fromRpc), normalize(fromTables), `${email} · ${club.slug} · ${month}`);
-        stats.comparisons += 1;
-        stats.items += fromRpc.length;
-        if (!fromRpc.length) stats.empty += 1;
-        else if (historical) stats.snapshot += 1;
-        else stats.live += 1;
-        stats.withReasons += fromRpc.filter(i => i.choiceProfiles.would_not_play.some(p => p.reason)).length;
-        stats.withCompletions += fromRpc.filter(i => i.completedCount > 0).length;
-        stats.mine += fromRpc.filter(i => i.myChoice).length;
+step('club_ranking returns what the tables say under RLS, for every viewer, club and month', async () => {
+  const stats = { live: 0, snapshot: 0, empty: 0, withReasons: 0, withCompletions: 0, mine: 0 };
+  for (const viewer of VIEWERS) {
+    await as(viewer);
+    for (const clubId of [w.CLUB, w.OTHER_CLUB]) {
+      for (const month of MONTHS) {
+        const read = (supabase: DataSupabaseClient) => createDataClient({ supabase, clubId })
+          .readRanking({ userId: w.U[viewer], isDemo: false, month, historical: month !== ACTIVE });
+        const items = await read(fromFunction);
+        assert.deepEqual(normalize(items), normalize(await read(fromTables)), `${viewer} · ${clubId === w.CLUB ? 'club' : 'other club'} · ${month}`);
+        stats[!items.length ? 'empty' : month === ACTIVE ? 'live' : 'snapshot'] += 1;
+        stats.withReasons += items.filter(item => item.choiceProfiles.would_not_play.some(person => person.reason)).length;
+        stats.withCompletions += items.filter(item => item.completedCount > 0).length;
+        stats.mine += items.filter(item => item.myChoice).length;
       }
     }
   }
-  t.diagnostic(JSON.stringify(stats));
-  t.diagnostic(`requests per ranking read: rpc ${Math.max(...requests.rpc)}, tables ${Math.min(...requests.tables)}-${Math.max(...requests.tables)}`);
-  assert.ok(stats.live >= 6 && stats.snapshot >= 8 && stats.empty >= 5, JSON.stringify(stats));
-  assert.ok(stats.withReasons > 5 && stats.withCompletions > 10 && stats.mine > 10, JSON.stringify(stats));
-  assert.ok(requests.rpc.every(n => n === 1));
-});
-
-test('latency of one ranking read, both paths (median of 15, open and closed month)', async t => {
-  if (!seeded) {
-    t.skip('review data missing');
-    return;
-  }
-  const club = clubs.find(c => c.slug === 'catalogo-local')!;
-  const viewer = (await db.query("SELECT id FROM auth.users WHERE email = 'catalogo@local.test'")).rows[0].id as string;
-  const delayed: typeof fetch = async (input, init) => {
-    await new Promise(done => setTimeout(done, 40));
-    return fetch(input, init);
-  };
-  for (const [network, baseFetch] of [['localhost', fetch], ['+40 ms RTT', delayed]] as const) {
-  const client = await signIn('catalogo@local.test', 'Catalogo-local-2026!', club.id, baseFetch);
-  for (const [label, month] of [['open', club.active!], ['closed', club.months[club.months.length - 3]]] as const) {
-    const samples = { rpc: [] as number[], tables: [] as number[] };
-    for (let i = 0; i < 17; i++) {
-      for (const side of i % 2 ? ['rpc', 'tables'] as const : ['tables', 'rpc'] as const) {
-        const start = performance.now();
-        if (side === 'rpc') await fetchRankingFromRpc(client, month, viewer, club.id);
-        else await fetchRankingFromTables(client, month, viewer, month !== club.active, club.id);
-        if (i >= 2) samples[side].push(performance.now() - start);
-      }
-    }
-    t.diagnostic(`${network} · ${label} ${month}: tables ${median(samples.tables).toFixed(1)} ms, rpc ${median(samples.rpc).toFixed(1)} ms`);
-  }
-  }
+  assert.deepEqual({ live: stats.live, snapshot: stats.snapshot, empty: stats.empty }, { live: 5, snapshot: 4, empty: 39 }, 'only active members read a ranking');
+  assert.ok(stats.withReasons > 5 && stats.withCompletions > 5 && stats.mine > 5, JSON.stringify(stats));
 });
