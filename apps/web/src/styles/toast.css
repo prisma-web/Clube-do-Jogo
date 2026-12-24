@@ -16,6 +16,14 @@ html[data-kb-overlay] [data-sonner-toaster].app-toaster.toast-dock {
   top: calc(var(--app-h) - var(--kb-bottom, 0px));
   bottom: auto;
 }
+.session-notice {
+  bottom: calc(var(--kb-bottom, 0px) + 3.75rem);
+}
+@media (min-width: 900px) {
+  .shell-main ~ .session-notice {
+    left: var(--sidebar-w);
+  }
+}
 @media (min-width: 900px) {
   [data-sonner-toaster].app-toaster.toast-dock[data-x-position][data-y-position] {
     left: var(--sidebar-w);

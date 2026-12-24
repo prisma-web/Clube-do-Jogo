@@ -14,9 +14,10 @@ export interface GateInput {
 }
 
 export function sessionGate({ path, ready, signedIn, mfaPending, sessionUnavailable, dev }: GateInput): SessionGate {
+  if (signedIn && !mfaPending && path === '/entrar') return 'home';
   if (!ready) return 'open';
   if (mfaPending) return path === '/verificar' ? 'open' : 'verify';
-  if (signedIn) return path === '/entrar' ? 'home' : 'open';
+  if (signedIn) return 'open';
   if (ALWAYS_OPEN.some(pattern => pattern.test(path)) || (dev && DEV_ONLY.test(path))) return 'open';
   if (sessionUnavailable) return 'retry';
   return VISITOR.some(pattern => pattern.test(path)) ? 'open' : 'login';

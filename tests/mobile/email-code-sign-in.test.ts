@@ -17,7 +17,7 @@ const texts = new Set<string>();
 const visited: string[] = [];
 const backPresses = new Set<() => boolean>();
 const saved = new Map<string, string>();
-const app = { userId: null as string | null, isDemo: false, error: null as string | null, enterDemo: async () => undefined };
+const app = { ready: true, userId: null as string | null, isDemo: false, mfaChallenge: null, sessionUnavailable: false, error: null as string | null, enterDemo: async () => undefined };
 let cf: MobileCfBackend;
 let requests: Request[] = [];
 let replies: Record<string, () => Response | Promise<Response>> = {};
@@ -44,6 +44,7 @@ const passthrough = ({ children }: { children?: ReactNode }) => children;
 mock.module('react-native', {
   namedExports: {
     View: passthrough,
+    StyleSheet: { create: (styles: object) => styles },
     BackHandler: {
       addEventListener: (_name: string, listener: () => boolean) => {
         backPresses.add(listener);
@@ -52,7 +53,17 @@ mock.module('react-native', {
     },
   },
 });
-mock.module('expo-router', { namedExports: { useIsFocused: () => focused, useLocalSearchParams: () => ({ next: '/c/clube' }) } });
+mock.module('expo-router', {
+  namedExports: {
+    router: { replace: (path: string) => void visited.push(path) },
+    useIsFocused: () => focused,
+    useLocalSearchParams: () => ({ next: '/c/clube' }),
+    useGlobalSearchParams: () => ({ next: '/c/clube' }),
+    usePathname: () => '/entrar',
+  },
+});
+mock.module('expo-splash-screen', { namedExports: { preventAutoHideAsync: async () => true, hideAsync: async () => undefined } });
+mock.module('../../apps/mobile/src/shell/SessionRetry.tsx', { namedExports: { SessionNotice: () => null, SessionRetry: () => null } });
 mock.module('expo-linking', { namedExports: { createURL: () => 'clubedojogo://auth/callback' } });
 mock.module('../../apps/mobile/src/boot/app-provider.tsx', { namedExports: { useApp: () => app } });
 mock.module('../../apps/mobile/src/lib/nav.ts', { namedExports: { go: (path: string) => void visited.push(path) } });
@@ -72,7 +83,9 @@ function node(): object {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
 
+Object.assign(globalThis, { __DEV__: false });
 const screen = import('../../apps/mobile/src/areas/auth/EntrarScreen');
+const gate = import('../../apps/mobile/src/shell/AuthGate');
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const limited = (seconds: number) => () => Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': String(seconds) } });
 let close = async () => {};
@@ -84,7 +97,7 @@ beforeEach(() => {
   visited.length = 0;
   focused = true;
   saved.clear();
-  Object.assign(app, { userId: null, isDemo: false, error: null });
+  Object.assign(app, { ready: true, userId: null, isDemo: false, error: null });
   replies = {
     '/v1/auth/methods': () => Response.json({ methods: ['google', 'email_code'] }),
     '/v1/auth/email/start': () => Response.json({ ok: true }, { status: 202 }),
@@ -110,10 +123,10 @@ afterEach(async () => {
 });
 
 async function openScreen() {
-  const { EntrarScreen } = await screen;
+  const [{ EntrarScreen }, { AuthGate }] = await Promise.all([screen, gate]);
   const root = createRoot(node() as unknown as Element);
   const render = () => act(async () => {
-    root.render(createElement(EntrarScreen));
+    root.render(createElement('div', null, createElement(EntrarScreen), createElement(AuthGate)));
     await settle();
   });
   close = () => act(async () => root.unmount());
@@ -181,7 +194,10 @@ test('the member types the email and the code and lands on the page they came fo
   assert.deepEqual(sent('/v1/auth/email/verify'), [{ email: EMAIL, code: '04251783', platform: 'mobile' }]);
   assert.equal([...saved.values()].includes('refresh'), true);
   assert.deepEqual(visited, []);
-  app.userId = MEMBER;
+  Object.assign(app, { ready: false, userId: MEMBER });
+  await render();
+  assert.deepEqual(visited, ['/c/clube']);
+  app.ready = true;
   await render();
   assert.deepEqual(visited, ['/c/clube']);
 });

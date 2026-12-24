@@ -5,12 +5,13 @@ export type CfSessionChange =
   | { status: "unavailable"; error: unknown };
 
 export function watchCfSession(
-  auth: Pick<CfAuthPort, "onChange" | "session" | "retry">,
+  auth: Pick<CfAuthPort, "onChange" | "onUnavailable" | "session" | "retry" | "signOutPending">,
   listener: (change: CfSessionChange) => void,
 ): () => void {
   let stopped = false;
   let restoring = false;
   let waiting = false;
+  let unavailable = false;
   let changes = 0;
   let shown: string | null | undefined;
 
@@ -33,11 +34,20 @@ export function watchCfSession(
 
   const known = (event: AuthChangeEvent, session: AuthSession | null) => {
     changes += 1;
-    wait(false);
+    const recovered = unavailable;
+    unavailable = false;
+    wait(!session && auth.signOutPending());
     const userId = session?.userId ?? null;
-    if (event === "INITIAL_SESSION" && userId === shown) return;
+    if (event === "INITIAL_SESSION" && userId === shown && !recovered) return;
     shown = userId;
     listener({ status: "known", event, session });
+  };
+
+  const lost = (error: unknown) => {
+    if (stopped || unavailable) return;
+    unavailable = true;
+    wait(true);
+    listener({ status: "unavailable", error });
   };
 
   function restore() {
@@ -55,9 +65,7 @@ export function watchCfSession(
       },
       (error: unknown) => {
         restoring = false;
-        if (stopped || since !== changes || waiting) return;
-        wait(true);
-        listener({ status: "unavailable", error });
+        if (since === changes) lost(error);
       },
     );
   }
@@ -66,10 +74,12 @@ export function watchCfSession(
     if (event === "INITIAL_SESSION" && !session) return;
     known(event, session);
   });
+  const stopListening = auth.onUnavailable(lost);
   ask(auth.session);
   return () => {
     stopped = true;
     wait(false);
     unsubscribe();
+    stopListening();
   };
 }

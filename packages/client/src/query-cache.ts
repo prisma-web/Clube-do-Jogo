@@ -1,4 +1,4 @@
-import { hashKey, QueryClient, type Query, type QueryKey } from '@tanstack/react-query';
+import { hashKey, onlineManager, QueryClient, type Query, type QueryKey } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClientRestore, persistQueryClientSave, removeOldestQuery, type PersistedClient } from '@tanstack/query-persist-client-core';
 import type { ClientSession } from './session';
@@ -10,6 +10,7 @@ export const QUERY_TIMES = {
   retryDelay: 4_000,
 } as const;
 
+const SESSION_TIMEOUT = /cf-api auth 0: timeout/;
 const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|(?:\b|_)(429|5\d\d)\b/i;
 const ACCESS_REFUSED = /(?:\b|_)(42501|P0001|P0002|403|404)\b/;
 
@@ -27,9 +28,13 @@ function errorText(error: unknown): string {
   return parts.filter(part => part !== undefined && part !== null).join(' ');
 }
 
+const sessionTimedOut = (error: unknown) => SESSION_TIMEOUT.test(errorText(error));
+
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
-  return failureCount < 1 && !OVERLOAD_ERROR.test(errorText(error));
+  return failureCount < 1 && (sessionTimedOut(error) || !OVERLOAD_ERROR.test(errorText(error)));
 }
+
+export const retryOnlyWhenPaused = () => !onlineManager.isOnline();
 
 export function queryRetryDelay(): number {
   return QUERY_TIMES.retryDelay + Math.round(Math.random() * QUERY_TIMES.retryDelay);
@@ -70,12 +75,12 @@ type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 
 export const staleTimeOf = ({ staleTime }: { staleTime?: number }) => (staleTime === undefined ? {} : { staleTime });
 
-export function createQueryClient(): QueryClient {
+export function createQueryClient(waitingForSession: () => boolean = () => false): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: shouldRetryQuery,
-        retryDelay: queryRetryDelay,
+        retry: (failureCount, error) => waitingForSession() || shouldRetryQuery(failureCount, error),
+        retryDelay: (_failureCount, error) => (waitingForSession() || sessionTimedOut(error) ? 0 : queryRetryDelay()),
         staleTime: QUERY_TIMES.staleTime,
         gcTime: QUERY_TIMES.gcTime,
         refetchOnWindowFocus: refetchWhenOld,

@@ -33,7 +33,7 @@ import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSession, type ClientSession } from "@clube-do-jogo/client";
-import { dropQueries, startQueryPersistence } from "@/lib/query-client";
+import { dropQueries, holdQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import { createDataPort } from "@/lib/supabase/client";
 import { clearAccountCache, readAccountCache, writeAccountCache } from "@/lib/account-cache";
@@ -454,6 +454,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reportUnavailable = useEffectEvent((error: unknown) => {
     setSessionKnown(true);
     setSessionUnavailable(true);
+    if (user) {
+      holdQueries(true);
+      return;
+    }
     if (showsSessionRetry(pathname, isRememberedMember())) return;
     toast.show({
       message: authMessage(error, "Não foi possível restaurar sua sessão."),
@@ -473,6 +477,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSessionEpoch((epoch) => epoch + 1);
       }
       knownIdentity.current = nextId;
+      holdQueries(false);
       setSessionKnown(true);
       setSessionUnavailable(false);
       setUser((current) => {
@@ -487,7 +492,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setRewardGrants([]);
       }
     };
-    return watchWebSession((change) => {
+    const stopWatching = watchWebSession((change) => {
       if (change.status === "known") {
         const { event, session } = change;
         rememberMember(Boolean(session));
@@ -496,6 +501,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       reportUnavailable(change.error);
     });
+    return () => {
+      stopWatching();
+      holdQueries(false);
+    };
   }, [isDemo, queryClient]);
 
   useEffect(() => {
@@ -780,7 +789,7 @@ function ClubStateProvider({
   setRewardGrants: React.Dispatch<React.SetStateAction<RewardGrant[]>>;
 }) {
   const account = useContext(AccountContext)!;
-  const { user, isDemo, runOptimistic, showError, sessionKnown } = account;
+  const { user, isDemo, runOptimistic, showError, sessionKnown, sessionUnavailable } = account;
   const { clubId, club, loading: clubsLoading } = useClub();
   const pathname = usePathname();
   const session = useClientSession();
@@ -867,7 +876,7 @@ function ClubStateProvider({
   }, [applyCycles, clubId, dataClient, isDemo, port, queryClient, session, userId]);
 
   useEffect(() => {
-    if (!clubId || !userId) return;
+    if (!clubId || !userId || sessionUnavailable) return;
     let alive = true;
     void Promise.resolve()
       .then(fetchClubState)
@@ -880,7 +889,7 @@ function ClubStateProvider({
     return () => {
       alive = false;
     };
-  }, [clubId, fetchClubState, showError, userId]);
+  }, [clubId, fetchClubState, sessionUnavailable, showError, userId]);
 
   useEffect(() => {
     if (isDemo || !clubId || !userId) return;

@@ -378,6 +378,40 @@ test.describe('a session renewal the server does not answer', () => {
     await expect(page).toHaveURL(/\/clubes$/);
   });
 
+  for (const [screen, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]] as const) {
+    test(`hanging with the account open on the ${screen} shows one notice, and the screens come back with the session`, async ({ page, net }, info) => {
+      await page.setViewportSize(viewport);
+      net.signIn.expiresIn = 3;
+      await page.goto('/clubes');
+      await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
+      net.signIn.refresh = 'hang';
+      await page.getByRole('link', { name: /Clube da Ana/ }).first().click();
+      const notice = page.getByRole('status').filter({ hasText: 'Sua conta não respondeu' });
+      await expect(notice).toBeVisible({ timeout: 40_000 });
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(1);
+      await expect(problem(page)).toHaveCount(0);
+      await expect(login(page)).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath('notice.png') });
+      Object.assign(net.signIn, { refresh: 'answer', expiresIn: 900 });
+      await press(page, 'Tentar de novo');
+      await expect(notice).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`${CLUB_PAGE}$`));
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+    });
+  }
+
+  test('signing out without an answer from the server leaves the account here, also after a reload', async ({ page, net }) => {
+    net.signIn.logout = 'hang';
+    await page.goto('/conta');
+    await press(page, 'Sair da conta');
+    await expect(login(page)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Avisos' }).getByText('Você saiu neste aparelho, mas o servidor não confirmou o fim da sessão.')).toBeVisible();
+    net.signIn.logout = 'answer';
+    await page.reload();
+    await expect(login(page)).toBeVisible();
+    await expect.poll(() => net.sent('POST', '/v1/auth/logout').length).toBe(2);
+  });
+
   test('a visitor keeps the public page', async ({ page, net }) => {
     net.signIn.refresh = 'down';
     await page.goto('/inicio');

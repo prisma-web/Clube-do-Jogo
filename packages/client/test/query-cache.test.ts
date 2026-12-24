@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import { onlineManager, QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
-import { clubRpcError, createDataClient, DataError } from '@clube-do-jogo/data';
+import { CfAuthError, clubRpcError, createDataClient, DataError } from '@clube-do-jogo/data';
 import { keys } from '../src/keys';
 import {
   belongsTo,
@@ -538,6 +538,8 @@ test('the reason a read failed decides the retry even when the message shown to 
   assert.equal(shouldRetryQuery(0, shown({ code: '57014', message: 'canceling statement due to statement timeout' })), false);
   assert.equal(shouldRetryQuery(0, shown({ code: 'http_503', message: 'Unavailable' })), false);
   assert.equal(shouldRetryQuery(0, clubRpcError({ code: '', message: 'Error: timeout' }, 'Não foi possível carregar os encontros.')), false);
+  assert.equal(shouldRetryQuery(0, shown(new CfAuthError(0, 'timeout'))), true);
+  assert.equal(shouldRetryQuery(1, shown(new CfAuthError(0, 'timeout'))), false);
   assert.equal(shouldRetryQuery(0, shown({ code: 'XX000', message: 'internal error' })), true);
   assert.equal(shouldRetryQuery(1, shown({ code: 'XX000', message: 'internal error' })), false);
   const loop = new Error('unknown') as Error & { cause?: unknown };

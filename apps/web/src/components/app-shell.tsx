@@ -18,7 +18,7 @@ import {
 import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
 import { PublicChrome } from "./public-chrome";
-import { SessionRetry } from "./session-retry";
+import { SessionNotice, SessionRetry } from "./session-retry";
 import { AccountLink } from "./account-link";
 import { Rail } from "./shell/rail";
 import { cn } from "@/lib/utils";
@@ -217,8 +217,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ]);
 
 
-  if (sessionUnavailable && showsSessionRetry(pathname, isRememberedMember())) return <SessionRetry />;
-  if (isBarePath(pathname)) return <>{children}</>;
+  if (sessionUnavailable && !user && showsSessionRetry(pathname, isRememberedMember())) return <SessionRetry />;
+  const sessionNotice = sessionUnavailable && user ? <SessionNotice /> : null;
+  if (isBarePath(pathname))
+    return (
+      <>
+        {children}
+        {sessionNotice}
+      </>
+    );
   if (sessionKnown ? !user && isPublicBrowsePath(pathname) : isSeededPath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
@@ -292,6 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {authLoading ? <div aria-busy="true" className="min-h-[70svh]" /> : children}
       </main>
+      {sessionNotice}
 
       {SHOW_COSMIC_BACKGROUND_VIEW && theme === "cosmic-campfire" && (
         <button
