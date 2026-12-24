@@ -6,7 +6,7 @@ import { supabaseKeys } from "../lib/accounts.mjs";
 import { currentLab, webUrl } from "../lib/lab.mjs";
 import { prebuildInputs } from "../lib/native.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
-import { builtApp } from "./device.mjs";
+import { builtApp, xcodeVersion } from "./device.mjs";
 import { quote, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence } = process.env;
@@ -83,7 +83,7 @@ xcodebuild -workspace "$workspace" -scheme "\${workspace%.xcworkspace}" -configu
   { timeout: 120 * 60 * 1000 },
 );
 
-const identity = { ...builtApp(lab, mac), xcode: mac.read("xcodebuild -version | head -1") };
+const identity = { ...builtApp(lab, mac), xcode: xcodeVersion(mac) };
 const refused = entitlementProblem(identity.entitlements, lab.ios.appId);
 if (refused) throw Error(`${identity.app} ${refused}`);
 const record = {
