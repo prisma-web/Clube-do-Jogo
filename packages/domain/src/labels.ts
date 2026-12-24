@@ -33,6 +33,7 @@ export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
   cannot_run: 'Não consigo rodar',
   too_expensive: 'Muito caro',
   too_long: 'Longo demais para o ciclo',
+  not_interested: 'Não tenho interesse',
   played_similar: 'Jogamos um parecido há pouco tempo',
   other: 'Outro',
 };
@@ -614,7 +615,7 @@ export function quickVotingLimitMessage(limit: number): string {
   return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
 }
 
-export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other'];
+export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'not_interested', 'cannot_run', 'too_expensive', 'other'];
 
 export const votingTabLabels = {
   wouldPlaySpendsVotes: 'Só “Jogaria” gasta voto.',

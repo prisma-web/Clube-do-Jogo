@@ -287,7 +287,7 @@ test('falls back when a negative vote has no known reason', () => {
 });
 
 test('pins the order of the vote reasons and the voting tab copy', () => {
-  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other']);
+  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'not_interested', 'cannot_run', 'too_expensive', 'other']);
   assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
   assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
   assert.equal(votingTabLabels.searchNotFoundMessage, 'O catálogo ainda não tem este jogo. Adicione-o só para o clube.');

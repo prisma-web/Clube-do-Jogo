@@ -12,6 +12,7 @@ const REASON_ICONS: Record<VoteReason, IconName> = {
   played_before: 'rotate-ccw',
   played_similar: 'copy',
   too_long: 'hourglass',
+  not_interested: 'circle-slash',
   cannot_run: 'monitor-x',
   too_expensive: 'tag',
   other: 'text-cursor-input',
