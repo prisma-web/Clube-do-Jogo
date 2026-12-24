@@ -40,6 +40,7 @@ import {
   sectionsAudience,
   shouldHideReview,
   zoomPhotoLabel,
+  type LinkTarget,
   type ProfileAudience,
   type ProfileStats,
 } from '@clube-do-jogo/domain';
@@ -230,7 +231,7 @@ function Centered({ children }: { children: ReactNode }) {
   return <View className="flex-1 justify-center px-4">{children}</View>;
 }
 
-export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void }) {
+export function ProfileScreen({ profileId, own, preview, onPreviewChange, target }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void; target?: LinkTarget }) {
   const { userId, isDemo } = useApp();
   const session = useClientSession();
   const signedIn = !!userId || isDemo;
@@ -294,7 +295,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const locked = person.profile_locked === true;
   const closed = profileClosed(person, audience);
   const banner = audience && onPreviewChange ? <PreviewBanner audience={audience} onChange={onPreviewChange} onLeave={() => onPreviewChange(null)} /> : undefined;
-  const share = () => void shareProfile(profileId, name);
+  const share = () => void shareProfile({ id: profileId, slug: card.data?.slug ?? target?.slug }, name);
   const identity = <Identity person={person} name={name} />;
 
   if (closed)

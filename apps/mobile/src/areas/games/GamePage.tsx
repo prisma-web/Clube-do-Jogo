@@ -3,10 +3,11 @@ import { Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
 import { gamePreview, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms } from '@clube-do-jogo/client';
-import { GAME_STATUS_LABELS, type GameStatus, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage } from '@clube-do-jogo/domain';
+import { GAME_STATUS_LABELS, type GameStatus, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage, gamePageLabels, type LinkTarget } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
-import { getMobileSiteUrl, imageUrl } from '@/platform';
+import { imageUrl } from '@/platform';
+import { siteLink } from '@/components/route-link';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
@@ -116,7 +117,7 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function GamePage({ id }: { id: string }) {
+export function GamePage({ id, target }: { id: string; target?: LinkTarget }) {
   const { userId, isDemo, clubs } = useApp();
   const signedIn = Boolean(userId) || isDemo;
   const gameQuery = useGame(id);
@@ -130,14 +131,13 @@ export function GamePage({ id }: { id: string }) {
   useGameMediaEnrichment(game);
 
   useEffect(() => {
-    if (game?.merged_into) go(gameHref(game.merged_into), { replace: true });
+    if (game?.merged_into) go(gameHref({ id: game.merged_into }), { replace: true });
   }, [game?.merged_into]);
 
   const ownedIds = useMemo(() => new Set((platformsQuery.data ?? []).map((p) => p.igdb_platform_id)), [platformsQuery.data]);
 
   const share = async () => {
-    const site = getMobileSiteUrl() ?? 'https://clubedojogo.prismasoft.net';
-    const url = `${site}/jogos/${encodeURIComponent(game?.id ?? id)}`;
+    const url = siteLink('jogo', { id: game?.id ?? id, slug: game?.slug ?? target?.slug });
     await Share.share({ title: game?.title, message: game ? `Veja ${game.title} no Clube do Jogo ${url}` : url, url }).catch(() => toast({ message: 'Não foi possível compartilhar.' }));
   };
   const back = <OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />;
@@ -183,7 +183,7 @@ export function GamePage({ id }: { id: string }) {
   if (!game)
     return (
       <Centered>
-        <EmptyState icon="gamepad-2" title="Jogo não encontrado" />
+        <EmptyState icon="gamepad-2" title={gamePageLabels.notFound} />
       </Centered>
     );
   const registroGame: RegistroGame = { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null };

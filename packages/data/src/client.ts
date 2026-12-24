@@ -10,6 +10,7 @@ import {
   legacyPlaytimePoints,
   normalizeAvatarCrop,
   OPEN_VOTE_PRIVACY,
+  parseLinkSegment,
   parsePendingVotes,
   parseVoteParticipation,
   parseVoteOutcome,
@@ -20,6 +21,7 @@ import {
   sortUserPlatforms,
   transitionProgress,
   voteChoices,
+  type LinkKind,
   type MessageSpoiler,
   type ThreadKind,
   type ThreadMessage,
@@ -76,6 +78,7 @@ import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, isAbsentFunction, requireValue, withDataErrors } from './errors';
 import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
+import { linkResolution, type LinkResolution } from './links';
 import {
   PLATFORM_ABBREVIATION_MAX_LENGTH,
   PLATFORM_NAME_MAX_LENGTH,
@@ -111,6 +114,12 @@ export interface GameQuery extends DataScope {
   gameId: string;
 }
 
+
+export interface LinkQuery {
+  kind: LinkKind;
+  segment: string;
+  isDemo: boolean;
+}
 
 export interface GameOfMonthQuery extends DataScope {
   month: string;
@@ -1108,6 +1117,18 @@ export class DataClient {
     if (response.status === 404) return null;
     if (!response.ok) throw new DataError('ler jogo', 'Jogo temporariamente indisponível.');
     return (await response.json()) as Game;
+  }
+
+  async resolveLink(input: LinkQuery): Promise<LinkResolution | null> {
+    const parsed = parseLinkSegment(input.segment);
+    if (input.isDemo) return parsed ? { id: 'id' in parsed ? parsed.id : parsed.slug, slug: null } : null;
+    if (!parsed) return null;
+    return withDataErrors('abrir link', 'Não foi possível abrir este link.', async () => {
+      const response = await this.transport('abrir link').request(apiRoutes.link.path(input.kind, 'id' in parsed ? parsed.id : parsed.slug), { method: apiRoutes.link.method });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new DataError('abrir link', 'Não foi possível abrir este link.');
+      return linkResolution(await response.json());
+    });
   }
 
   async readGameMedia(input: GameMediaQuery): Promise<Game | null> {

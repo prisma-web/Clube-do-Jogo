@@ -9,6 +9,7 @@ import { cfBackend } from "@/lib/cf-backend";
 import { maintenanceResponse } from "@/lib/maintenance";
 import { requestDatabase } from "@/lib/neon-server";
 import { isShareImageApi } from "@/lib/share-preview/path";
+import { markLinkPath } from "@/lib/link-path";
 import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
@@ -77,6 +78,7 @@ export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "
       return NextResponse.next();
     return NextResponse.redirect(new URL("/jogos", request.url));
   }
+  markLinkPath(request.nextUrl, request.headers);
   let response = NextResponse.next({ request });
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";

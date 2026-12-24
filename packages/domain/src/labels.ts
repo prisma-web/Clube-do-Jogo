@@ -1129,6 +1129,7 @@ export const sortLabels = {
   cancelled: (name: string) => `Movimento cancelado. ${name} voltou ao lugar.`,
 } as const;
 export const gamePageLabels = {
+  notFound: 'Jogo não encontrado',
   want: 'Quero jogar',
   trailer: 'Ver trailer',
   copyLink: 'Copiar link',

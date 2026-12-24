@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Share, View } from 'react-native';
 import { useListActions, useListDetail } from '@clube-do-jogo/client';
 import type { ListDetail, ListEntry } from '@clube-do-jogo/data';
-import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel, listPath } from '@clube-do-jogo/domain';
+import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { GameCollectionList, GameDisplayMenu, GameRowBody, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
-import { getMobileSiteUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
@@ -22,6 +21,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { GamePicker } from './GamePicker';
 import { RankedTag, VisibilityTag } from '@/components/ListCard';
 import { ListEditorSheet } from './list-parts';
+import { siteLink } from '@/components/route-link';
 
 const LISTS_HREF = '/biblioteca/listas';
 const COMMUNITY_LISTS_HREF = '/jogos?em=listas';
@@ -119,8 +119,7 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
   );
 
   const share = async () => {
-    const site = getMobileSiteUrl() ?? 'https://clubedojogo.prismasoft.net';
-    const url = `${site}${listPath(list.id)}`;
+    const url = siteLink('lista', list);
     await Share.share({ title: list.title, message: url, url }).catch(() => toast({ message: listLabels.shareFailed, tone: 'error' }));
   };
 

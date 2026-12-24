@@ -328,6 +328,7 @@ export async function fetchDiaryVisibility(supabase: DatabasePort, userId: strin
 
 export interface PublicProfile {
   id: string;
+  slug?: string | null;
   name: string | null;
   avatar_url: string | null;
   avatar_crop: PersonCard["avatar_crop"];

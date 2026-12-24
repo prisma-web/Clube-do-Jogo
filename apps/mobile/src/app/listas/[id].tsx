@@ -1,7 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
 import { ListPage } from '@/areas/library/ListPage';
+import { WithRouteLink } from '@/components/route-link';
 
 export default function ListasIdRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <ListPage key={id} listId={id} />;
+  return <WithRouteLink kind="lista">{(id) => <ListPage key={id} listId={id} />}</WithRouteLink>;
 }
