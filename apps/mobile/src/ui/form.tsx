@@ -20,7 +20,7 @@ function mixColor(front: string, back: string, share: number, opaque = true): st
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
 
-export function Notice({ tone = 'info', title, children, action, icon, className = '' }: { tone?: keyof typeof tones; title?: string; children?: ReactNode; action?: ReactNode; icon?: IconName; className?: string }) {
+export function Notice({ tone = 'info', title, children, action, icon, className = '', compact }: { tone?: keyof typeof tones; title?: string; children?: ReactNode; action?: ReactNode; icon?: IconName; className?: string; compact?: boolean }) {
   const style = tones[tone];
   const notice = useColor(style.color);
   const base = useColor('bg-2');
@@ -28,10 +28,10 @@ export function Notice({ tone = 'info', title, children, action, icon, className
   return (
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
-      className={`flex-row items-start gap-3 rounded-card border-hairline px-4 py-3 ${className}`}
+      className={`flex-row gap-3 rounded-card border-hairline px-4 ${compact ? 'items-center py-2' : 'items-start py-3'} ${className}`}
       style={{ backgroundColor: mixColor(notice, base, 0.12), borderColor: mixColor(notice, base, 0.32, false) }}
     >
-      <View className="mt-0.5">
+      <View className={compact ? undefined : 'mt-0.5'}>
         <Icon name={icon ?? style.icon} size={20} color={mixColor(notice, label, 0.7) ?? style.color} />
       </View>
       <View className="min-w-0 flex-1">

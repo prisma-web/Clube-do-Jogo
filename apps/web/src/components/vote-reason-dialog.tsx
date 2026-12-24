@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Hourglass, MonitorX, RotateCcw, Tag, TextCursorInput } from "lucide-react";
+import { Check, CircleSlash, Copy, Hourglass, MonitorX, RotateCcw, Tag, TextCursorInput } from "lucide-react";
 import {
   VOTE_REASON_TEXT_MAX,
   voteReasonAnswer,
@@ -20,6 +20,7 @@ const voteReasonIcons: Record<VoteReason, typeof RotateCcw> = {
   played_before: RotateCcw,
   played_similar: Copy,
   too_long: Hourglass,
+  not_interested: CircleSlash,
   cannot_run: MonitorX,
   too_expensive: Tag,
   other: TextCursorInput,

@@ -54,7 +54,7 @@ const MemberRow = memo(function MemberRow({ member, self, row, onManage }: { mem
             {row.rating ? (
               <>
                 {'  '}
-                <Stars rating={row.rating} size="sm" />
+                <Stars rating={row.rating} size="sm" form="short" />
               </>
             ) : null}
           </>

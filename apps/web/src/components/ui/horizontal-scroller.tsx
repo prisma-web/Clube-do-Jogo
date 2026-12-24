@@ -35,7 +35,7 @@ export function HorizontalScroller({
   className,
   scrollerClassName,
   arrowSize = "md",
-  fade = 32,
+  fade = 12,
   step = 0.85,
   previousLabel = "Anterior",
   nextLabel = "Próximo",
