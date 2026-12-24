@@ -711,6 +711,12 @@ export const visitorLabels = {
   tooMany: 'Muitas solicitações. Tente novamente em um minuto.',
 } as const;
 
+export const linkLabels = {
+  failedTitle: 'Não foi possível abrir o link',
+  offline: 'Sem conexão. Tente de novo quando voltar.',
+  retry: 'Tentar de novo',
+} as const;
+
 export const listLabels = {
   create: 'Criar lista',
   newTitle: 'Nova lista',

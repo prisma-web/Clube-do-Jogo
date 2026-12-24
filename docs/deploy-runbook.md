@@ -309,10 +309,11 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
 - [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
       continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
 
-## Links legíveis (`20261224120000_readable_links.sql`, `20261224120100_cgdb_game_slugs.sql`)
+## Links legíveis (`20261224160000_readable_links.sql`, `20261224160100_cgdb_game_slugs.sql`)
 
 - O CI aplica as duas migrações no `clube-app`: `slug` em `profiles`, `game_lists` e `games` (só jogos do clube recebem
   slug lá), a tabela `link_slug_history` e o RPC `resolve_link`. Perfis e listas existentes ganham slug na própria migração.
+  O slug antigo de um perfil redireciona por 30 dias e depois fica livre; listas e jogos guardam o antigo para sempre.
 - O `clube-cgdb` não recebe migração do CI. Depois do merge, aplique à mão, como dono e pelo host direto:
   `psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/004_game_slugs.sql`. O arquivo é
   idempotente e dá slug a todos os jogos publicados (o mais antigo no catálogo fica com o nome limpo e, entre os que

@@ -56,7 +56,7 @@ import { copyText } from "@/lib/invites";
 import { userErrorMessage } from "@/lib/user-errors";
 import { gameGridClass, GameHeading, gamePosterClass } from "@/components/game/game-heading";
 import { GameSkeleton } from "./game-skeleton";
-import { linkUrl, useRouteLink } from "@/components/link-target";
+import { linkUrl, RouteLinkFailed, useRouteLink } from "@/components/link-target";
 
 function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
   const dialog = useUrlDialog(clubGameDialogId(club), { item: gameId });
@@ -130,6 +130,7 @@ function GamePage() {
   }
 
   if (link.missing) return <EmptyState icon={<Gamepad2 />} title={gamePageLabels.notFound} />;
+  if (link.error || link.offline) return <RouteLinkFailed link={link} />;
   if (game === undefined && gameQuery.error)
     return (
       <EmptyState

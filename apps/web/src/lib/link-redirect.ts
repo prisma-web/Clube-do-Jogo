@@ -22,7 +22,7 @@ export async function canonicalLinkRedirect(url: URL, headers: Headers, club: Da
   if (!match || headers.has("rsc") || (destination !== null && destination !== "document")) return null;
   const kind = KINDS[match[1]];
   const segment = parseLinkSegment(match[2]);
-  if (!segment) return null;
+  if (!segment || ("slug" in segment && segment.slug === match[2])) return null;
   try {
     const found = await resolve(kind, segment, club);
     if (!found?.slug || match[2] === found.slug) return null;

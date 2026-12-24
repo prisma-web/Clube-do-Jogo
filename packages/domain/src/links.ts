@@ -79,7 +79,34 @@ export function linkSegment(target: LinkTarget): string {
   return target.slug && isLinkSlug(target.slug) ? target.slug : encodeURIComponent(target.id);
 }
 
+const REMEMBERED_LINKS = 2000;
+const idBySlug = new Map<string, string>();
+const slugById = new Map<string, string>();
+
+function keep(map: Map<string, string>, key: string, value: string) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > REMEMBERED_LINKS) map.delete(map.keys().next().value ?? key);
+}
+
+export function rememberLink(kind: LinkKind, target: LinkTarget): void {
+  const id = target.id.toLowerCase();
+  if (!('window' in globalThis) || !target.slug || !isLinkSlug(target.slug) || !UUID.test(id)) return;
+  keep(idBySlug, `${kind}:${target.slug}`, id);
+  keep(slugById, `${kind}:${id}`, target.slug);
+}
+
+export function rememberedLink(kind: LinkKind, segment: LinkSegment): Required<LinkTarget> | null {
+  if ('slug' in segment) {
+    const id = idBySlug.get(`${kind}:${segment.slug}`);
+    return id ? { id, slug: segment.slug } : null;
+  }
+  const slug = slugById.get(`${kind}:${segment.id}`);
+  return slug ? { id: segment.id, slug } : null;
+}
+
 export function linkPath(kind: LinkKind, target: LinkTarget, suffix = ''): string {
+  rememberLink(kind, target);
   return `${BASE[kind]}/${linkSegment(target)}${SUFFIX.test(suffix) ? suffix : ''}`;
 }
 

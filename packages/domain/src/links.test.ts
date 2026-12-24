@@ -12,6 +12,8 @@ import {
   parseLinkSegment,
   profilePath,
   registrosHref,
+  rememberedLink,
+  rememberLink,
   slugify,
 } from './links';
 
@@ -132,4 +134,22 @@ test('the suffix after the record is kept only when it is a plain path', () => {
   assert.equal(linkSuffix('jogo', '/jogos/hades-ii/registros/'), '/registros');
   assert.equal(linkSuffix('jogo', '/listas/hades-ii'), null);
   assert.equal(linkSuffix('lista', '/listas/x/%2F%2Fevil'), null);
+});
+
+test('the link memory stays off on a server and keeps the last 2000 links in a browser or the app', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  gameHref({ id: uuid(1), slug: 'servidor' });
+  assert.equal(rememberedLink('jogo', { slug: 'servidor' }), null, 'one visitor never learns from another visitor on the server');
+  Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true });
+  try {
+    for (let n = 1; n <= 2001; n += 1) rememberLink('lista', { id: uuid(n), slug: `lista-${n}` });
+    rememberLink('lista', { id: uuid(9999), slug: '../fora' });
+    assert.equal(rememberedLink('lista', { slug: 'lista-1' }), null, 'the oldest one leaves');
+    assert.deepEqual(rememberedLink('lista', { slug: 'lista-2001' }), { id: uuid(2001), slug: 'lista-2001' });
+    assert.deepEqual(rememberedLink('lista', { id: uuid(2) }), { id: uuid(2), slug: 'lista-2' });
+    assert.equal(rememberedLink('jogo', { slug: 'lista-2' }), null, 'kinds do not mix');
+    assert.equal(rememberedLink('lista', { id: uuid(9999) }), null, 'an invalid slug is never kept');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'window');
+  }
 });

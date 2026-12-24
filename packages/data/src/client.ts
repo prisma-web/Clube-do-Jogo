@@ -57,7 +57,7 @@ import type {
   VoteOutcome,
   VoteSideEffect,
 } from '@clube-do-jogo/domain';
-import { readApiJson, type ApiTransport } from './api';
+import { ApiError, readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, readActiveMemberIds, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { createCommentsClient } from './comments';
@@ -1124,10 +1124,14 @@ export class DataClient {
     if (input.isDemo) return parsed ? { id: 'id' in parsed ? parsed.id : parsed.slug, slug: null } : null;
     if (!parsed) return null;
     return withDataErrors('abrir link', 'Não foi possível abrir este link.', async () => {
-      const response = await this.transport('abrir link').request(apiRoutes.link.path(input.kind, 'id' in parsed ? parsed.id : parsed.slug), { method: apiRoutes.link.method });
-      if (response.status === 404) return null;
-      if (!response.ok) throw new DataError('abrir link', 'Não foi possível abrir este link.');
-      return linkResolution(await response.json());
+      try {
+        const path = apiRoutes.link.path(input.kind, 'id' in parsed ? parsed.id : parsed.slug);
+        return linkResolution(await readApiJson<unknown>(this.transport('abrir link'), path, { method: apiRoutes.link.method }));
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        if (error.code === '404') return null;
+        throw new DataError('abrir link', error.message, error, error.code);
+      }
     });
   }
 

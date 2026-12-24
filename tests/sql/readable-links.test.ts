@@ -9,8 +9,10 @@ const db = connect();
 const { as, asService, asRoot, attempt, call, rows, step } = helpers(db, w);
 const LIST = (n: number) => w.id(500 + n);
 const CATALOG = (n: number) => w.id(600 + n);
-const migration = readFileSync(new URL('../../supabase/migrations/20261224120000_readable_links.sql', import.meta.url), 'utf8');
-const backfill = /DO \$\$[\s\S]*?END \$\$;/.exec(migration)?.[0] ?? '';
+const migration = readFileSync(new URL('../../supabase/migrations/20261224160000_readable_links.sql', import.meta.url), 'utf8');
+const backfill = /LOCK TABLE[\s\S]*?END \$\$;/.exec(migration)?.[0] ?? '';
+const cgdbFile = readFileSync(new URL('../../infra/catalog-db/neon/004_game_slugs.sql', import.meta.url), 'utf8');
+const cgdbBackfill = /LOCK TABLE[\s\S]*?END \$\$;/.exec(cgdbFile)?.[0] ?? '';
 
 type Target = { id: string; slug: string | null } | null;
 const resolve = (kind: string, segment: string) => call<Target>('resolve_link($1, $2)', [kind, segment]);
@@ -35,6 +37,7 @@ async function list(n: number, owner: string, title: string, visibility = 'publi
 before(async () => {
   await setup(db, w);
   assert.ok(backfill.includes('clube.link_slug_backfill'), 'the test runs the migration backfill');
+  assert.ok(cgdbBackfill.includes('cgdb.game_slug_backfill'), 'the test runs the catalog backfill');
 });
 after(() => teardown(db));
 
@@ -174,8 +177,7 @@ step('catalog games: the earliest (then the older release) gets the clean slug, 
   for (const [n, title, year] of titles)
     await db.query('INSERT INTO cgdb.published_games(id, payload) VALUES ($1, $2)', [CATALOG(10 + n), { id: CATALOG(10 + n), title, release_year: year }]);
   await db.query('SET LOCAL session_replication_role = origin');
-  const cgdb = readFileSync(new URL('../../infra/catalog-db/neon/004_game_slugs.sql', import.meta.url), 'utf8');
-  await db.query(/DO \$\$[\s\S]*?END \$\$;/.exec(cgdb)?.[0] ?? '');
+  await db.query(cgdbBackfill);
   const slugs = async () => Object.fromEntries((await rows<{ id: string; slug: string }>('SELECT id, slug FROM cgdb.published_games WHERE id = ANY($1)', [titles.map(([n]) => CATALOG(10 + n))])).map(({ id, slug }) => [id, slug]));
   assert.deepEqual(await slugs(), {
     [CATALOG(11)]: 'resident-evil-4',
@@ -194,4 +196,128 @@ step('catalog games: the earliest (then the older release) gets the clean slug, 
   assert.deepEqual(await rows('SELECT slug FROM cgdb.published_games WHERE id = $1', [CATALOG(16)]), [{ slug: 'pokemon-heartgold-version-2009' }], 'a retired slug is not handed to another game');
   await db.query("UPDATE cgdb.published_games SET listed = false WHERE id = $1", [CATALOG(11)]);
   assert.equal((await slugs())[CATALOG(11)], 'resident-evil-4', 'only a title change moves the slug');
+});
+
+const advisoryLocks = async () => (await rows<{ n: number }>("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()"))[0].n;
+
+step('the backfill changes only the slug of a list, takes no lock per row and turns the guards back on', async () => {
+  const kept = await list(5, w.U.C, 'Backlog eterno');
+  await asRoot();
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query("UPDATE game_lists SET slug = NULL, description = '  com espaços  ', updated_at = '2001-02-03' WHERE id = $1", [kept]);
+  await db.query('SET LOCAL session_replication_role = origin');
+  const before = await advisoryLocks();
+  await db.query(backfill);
+  assert.equal(await advisoryLocks(), before);
+  assert.deepEqual(await rows('SELECT slug, description, updated_at::date::text AS day FROM game_lists WHERE id = $1', [kept]),
+    [{ slug: 'backlog-eterno', description: '  com espaços  ', day: '2001-02-03' }]);
+  assert.deepEqual(await rows(`SELECT tgname, tgenabled FROM pg_trigger WHERE (tgrelid, tgname) IN
+    (('public.game_lists'::regclass, 'guard_diary_write'), ('public.profiles'::regclass, 'profiles_touch_updated_at')) ORDER BY tgname`),
+  [{ tgname: 'guard_diary_write', tgenabled: 'O' }, { tgname: 'profiles_touch_updated_at', tgenabled: 'O' }]);
+});
+
+step('a locked profile resolves for everyone it has not blocked, so its card and follow button show', async () => {
+  await rename(w.U.D, 'Perfil Trancado');
+  await db.query('UPDATE account_preferences SET profile_locked = true WHERE user_id = $1', [w.U.D]);
+  const locked = { id: w.U.D, slug: 'perfil-trancado' };
+  for (const who of [null, 'A', 'C'] as const) {
+    await as(who);
+    assert.deepEqual(await resolve('perfil', 'perfil-trancado'), locked, `${who ?? 'visitor'} by slug`);
+    assert.deepEqual(await resolve('perfil', w.U.D), locked, `${who ?? 'visitor'} by UUID`);
+  }
+  await asService();
+  assert.deepEqual(await resolve('perfil', 'perfil-trancado'), locked, 'the visitor reader of the site');
+  await asRoot();
+  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2)', [w.U.D, w.U.C]);
+  await as('C');
+  assert.equal(await resolve('perfil', 'perfil-trancado'), null, 'a blocked person does not find it');
+  await as('D');
+  assert.equal(await resolve('perfil', w.U.C), null, 'nor does the one who blocked');
+  await asRoot();
+  await db.query('DELETE FROM user_blocks WHERE user_id = $1', [w.U.D]);
+  await db.query('UPDATE account_preferences SET profile_locked = false WHERE user_id = $1', [w.U.D]);
+});
+
+step('an old profile slug redirects for 30 days and is then free for anyone; lists keep theirs', async () => {
+  await rename(w.U.F, 'Caio Prado');
+  await rename(w.U.F, 'Caio P');
+  await rename(w.U.H, 'Caio Prado');
+  assert.equal(await slugOf('profiles', w.U.H), 'caio-prado-2', 'reserved while it still redirects');
+  await as(null);
+  assert.deepEqual(await resolve('perfil', 'caio-prado'), { id: w.U.F, slug: 'caio-p' });
+  await asRoot();
+  await db.query("UPDATE link_slug_history SET retired_at = now() - interval '31 days' WHERE kind = 'perfil' AND slug = 'caio-prado'");
+  await as(null);
+  assert.equal(await resolve('perfil', 'caio-prado'), null, 'after 30 days it stops redirecting');
+  await rename(w.U.H, 'Caio  Prado');
+  assert.equal(await slugOf('profiles', w.U.H), 'caio-prado', 'and someone else takes it');
+  assert.ok(!(await history(w.U.F)).includes('perfil:caio-prado'), 'the expired row is gone');
+  await as(null);
+  assert.deepEqual(await resolve('perfil', 'caio-prado'), { id: w.U.H, slug: 'caio-prado' });
+
+  const shelf = await list(6, w.U.A, 'Velha lista');
+  await db.query("UPDATE game_lists SET title = 'Nova lista' WHERE id = $1", [shelf]);
+  await db.query("UPDATE link_slug_history SET retired_at = now() - interval '1 year' WHERE kind = 'lista' AND slug = 'velha-lista'");
+  await as(null);
+  assert.deepEqual(await resolve('lista', 'velha-lista'), { id: shelf, slug: 'nova-lista' }, 'a list keeps redirecting');
+});
+
+step('a rename keeps a numbered slug only while its clean form belongs to someone else', async () => {
+  const doom = await list(7, w.U.B, 'Doom 3');
+  assert.equal(await slugOf('game_lists', doom), 'doom-3');
+  await db.query("UPDATE game_lists SET title = 'Doom' WHERE id = $1", [doom]);
+  assert.equal(await slugOf('game_lists', doom), 'doom', 'doom-3 came from the old title, it was not a number');
+  const second = await list(8, w.U.C, 'DOOM!');
+  assert.equal(await slugOf('game_lists', second), 'doom-2');
+  await db.query("UPDATE game_lists SET title = 'Doom.' WHERE id = $1", [second]);
+  assert.equal(await slugOf('game_lists', second), 'doom-2', 'same base and the clean one is taken: kept');
+  await db.query('DELETE FROM game_lists WHERE id = $1', [doom]);
+  await db.query("UPDATE game_lists SET description = 'agora sozinha' WHERE id = $1", [second]);
+  assert.equal(await slugOf('game_lists', second), 'doom', 'the clean slug once it is free');
+  assert.deepEqual(await history(second), ['lista:doom-2']);
+});
+
+step('the next free number fills a gap and keeps counting', async () => {
+  const nina = async (n: number) => list(n, w.U.D, 'Nina', 'public', `2026-02-${String(n).padStart(2, '0')}`);
+  const [first, second, third] = [await nina(11), await nina(12), await nina(13)];
+  assert.deepEqual([await slugOf('game_lists', first), await slugOf('game_lists', second), await slugOf('game_lists', third)], ['nina', 'nina-2', 'nina-3']);
+  await db.query('DELETE FROM game_lists WHERE id = $1', [second]);
+  assert.equal(await slugOf('game_lists', await nina(14)), 'nina-2');
+  assert.equal(await slugOf('game_lists', await nina(15)), 'nina-4');
+});
+
+step('resolve_link is the only way in: it runs as definer and the helpers stay private', async () => {
+  await asRoot();
+  assert.deepEqual(await rows("SELECT prosecdef FROM pg_proc WHERE oid = 'public.resolve_link(text,text)'::regprocedure"), [{ prosecdef: true }]);
+  assert.deepEqual(await rows("SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'link_target'"), [{ n: 0 }]);
+  const helpers = ['private.pick_link_slug(text,text,integer,uuid)', 'private.link_slug_taken(text,text,uuid)',
+    'private.link_source_base(text,text,uuid,uuid)', 'private.link_history_kept(text,timestamp with time zone)'];
+  for (const role of ['anon', 'authenticated'])
+    for (const fn of helpers)
+      assert.deepEqual(await rows("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, fn]), [{ ok: false }], `${role} ${fn}`);
+});
+
+step('the catalog backfill names a catalog-sized set in one transaction without a lock per game', async () => {
+  await asRoot();
+  const size = 15_000;
+  const ids = `SELECT md5('cgdb-size-' || n)::uuid FROM generate_series(1, ${size}) n`;
+  await db.query(`INSERT INTO cgdb.catalog_index(id, title, created_at)
+    SELECT md5('cgdb-size-' || n)::uuid, 'Jogo ' || (n % 4000), '2026-07-01' FROM generate_series(1, ${size}) n`);
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query(`INSERT INTO cgdb.published_games(id, payload)
+    SELECT md5('cgdb-size-' || n)::uuid, jsonb_build_object('title', 'Jogo ' || (n % 4000), 'release_year', 1990 + n % 3)
+    FROM generate_series(1, ${size}) n`);
+  await db.query('SET LOCAL session_replication_role = origin');
+  const before = await advisoryLocks();
+  const started = Date.now();
+  await db.query(cgdbBackfill);
+  const took = Date.now() - started;
+  assert.equal(await advisoryLocks(), before, 'no advisory lock per game');
+  assert.deepEqual(await rows(`SELECT count(*)::int AS total, count(DISTINCT slug)::int AS named FROM cgdb.published_games WHERE id IN (${ids})`),
+    [{ total: size, named: size }]);
+  assert.deepEqual(await rows(`SELECT payload->>'release_year' AS year, slug FROM cgdb.published_games
+    WHERE id IN (${ids}) AND payload->>'title' = 'Jogo 7' ORDER BY slug`),
+  [{ year: '1990', slug: 'jogo-7' }, { year: '1991', slug: 'jogo-7-1991' }, { year: '1992', slug: 'jogo-7-1992' }, { year: '1991', slug: 'jogo-7-2' }],
+  'the oldest release first, then the year, then a number');
+  assert.ok(took < 60_000, `the backfill took ${took} ms`);
 });

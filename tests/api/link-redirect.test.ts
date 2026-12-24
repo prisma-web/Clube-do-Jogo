@@ -22,7 +22,7 @@ mock.module('../../apps/web/src/lib/catalog', {
 
 const { canonicalLinkRedirect } = await import('../../apps/web/src/lib/link-redirect');
 
-function club(answer: { status: number; body: unknown }) {
+function clubDatabase(answer: { status: number; body: unknown }) {
   const asked: unknown[] = [];
   const db = createNeonDatabasePort({
     postgrestUrl: 'https://ep-club.apirest.sa-east-1.aws.neon.tech/neondb/rest/v1',
@@ -42,7 +42,17 @@ const target = (url: URL | null) => url && `${url.origin}${url.pathname}${url.se
 test('an old game link answers with the canonical path and keeps the sub-page and the query', async () => {
   assert.equal(target(await canonicalLinkRedirect(page(`/jogos/${HADES}/registros?aba=mes&x=1`), documentRequest, null)), 'https://clube.example/jogos/hades/registros?aba=mes&x=1');
   assert.equal(target(await canonicalLinkRedirect(page('/jogos/Hades'), documentRequest, null)), 'https://clube.example/jogos/hades');
-  assert.equal(target(await canonicalLinkRedirect(page('/jogos/hades-1'), documentRequest, null)), 'https://clube.example/jogos/hades', 'a retired slug moves to the current one');
+  assert.equal(target(await canonicalLinkRedirect(page('/jogos/HADES-1'), documentRequest, null)), 'https://clube.example/jogos/hades', 'a retired slug moves to the current one');
+});
+
+test('a path that already looks canonical costs no lookup', async () => {
+  catalogAsked.length = 0;
+  const club = clubDatabase({ status: 200, body: { id: PERSON, slug: 'lia-torres' } });
+  assert.equal(await canonicalLinkRedirect(page('/jogos/hades-1'), documentRequest, club.db), null, 'the page itself moves a lowercase retired slug');
+  assert.equal(await canonicalLinkRedirect(page('/jogos/hades/registros?aba=mes'), documentRequest, club.db), null);
+  assert.equal(await canonicalLinkRedirect(page('/perfil/lia-torres'), documentRequest, club.db), null);
+  assert.deepEqual([catalogAsked, club.asked], [[], []]);
+  assert.equal(target(await canonicalLinkRedirect(page('/jogos/hades%2D1'), documentRequest, null)), 'https://clube.example/jogos/hades', 'an encoded path is looked up');
 });
 
 test('the canonical path, client navigations, prefetches and unknown links are left alone', async () => {
@@ -55,22 +65,22 @@ test('the canonical path, client navigations, prefetches and unknown links are l
 });
 
 test('profiles and lists resolve in the club database as the requester, and only redirect to a path built here', async () => {
-  const found = club({ status: 200, body: { id: PERSON, slug: 'lia-torres' } });
+  const found = clubDatabase({ status: 200, body: { id: PERSON, slug: 'lia-torres' } });
   assert.equal(target(await canonicalLinkRedirect(page(`/perfil/${PERSON}/resenhas`), documentRequest, found.db)), 'https://clube.example/perfil/lia-torres/resenhas');
   assert.deepEqual(found.asked, [{ link_kind: 'perfil', segment: PERSON }]);
 
-  const hostile = club({ status: 200, body: { id: PERSON, slug: '//evil.example' } });
+  const hostile = clubDatabase({ status: 200, body: { id: PERSON, slug: '//evil.example' } });
   assert.equal(await canonicalLinkRedirect(page(`/perfil/${PERSON}`), documentRequest, hostile.db), null, 'an invalid slug never becomes a location');
 
-  const hidden = club({ status: 200, body: null });
+  const hidden = clubDatabase({ status: 200, body: null });
   assert.equal(await canonicalLinkRedirect(page('/listas/rpgs-que-mudaram-minha-vida'), documentRequest, hidden.db), null);
   assert.equal(await canonicalLinkRedirect(page(`/listas/${PERSON}`), documentRequest, null), null, 'without a club database the page resolves the link itself');
 });
 
 test('the old schema and a failing database leave the page to open normally', async () => {
-  const oldSchema = club({ status: 404, body: { code: 'PGRST202', message: 'no resolve_link' } });
+  const oldSchema = clubDatabase({ status: 404, body: { code: 'PGRST202', message: 'no resolve_link' } });
   assert.equal(await canonicalLinkRedirect(page(`/perfil/${PERSON}`), documentRequest, oldSchema.db), null);
-  const down = club({ status: 503, body: { message: 'compute time quota exceeded' } });
+  const down = clubDatabase({ status: 503, body: { message: 'compute time quota exceeded' } });
   const warn = mock.method(console, 'warn', () => undefined);
   assert.equal(await canonicalLinkRedirect(page(`/perfil/${PERSON}`), documentRequest, down.db), null);
   assert.equal(warn.mock.callCount(), 1);
@@ -79,9 +89,9 @@ test('the old schema and a failing database leave the page to open normally', as
 
 test('custom club games skip the catalog and resolve in the club database', async () => {
   catalogAsked.length = 0;
-  const custom = club({ status: 200, body: { id: CUSTOM, slug: 'meu-jogo--clube-retro' } });
+  const custom = clubDatabase({ status: 200, body: { id: CUSTOM, slug: 'meu-jogo--clube-retro' } });
   assert.equal(target(await canonicalLinkRedirect(page('/jogos/Meu-Jogo--Clube-Retro'), documentRequest, custom.db)), 'https://clube.example/jogos/meu-jogo--clube-retro');
   assert.deepEqual(catalogAsked, []);
-  const byId = club({ status: 200, body: { id: CUSTOM, slug: 'meu-jogo--clube-retro' } });
+  const byId = clubDatabase({ status: 200, body: { id: CUSTOM, slug: 'meu-jogo--clube-retro' } });
   assert.equal(target(await canonicalLinkRedirect(page(`/jogos/${CUSTOM}`), documentRequest, byId.db)), 'https://clube.example/jogos/meu-jogo--clube-retro');
 });
