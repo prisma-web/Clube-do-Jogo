@@ -96,6 +96,10 @@ export function helpers(db: pg.Client, w: World) {
   return { as, asService, asRoot, attempt, call, failure, rows, resetLimits, step, notifications };
 }
 
+export async function tallyVotesInReplicaMode(db: pg.Client) {
+  await db.query('ALTER TABLE public.votes ENABLE ALWAYS TRIGGER tally_vote');
+}
+
 export async function setup(db: pg.Client, w: World) {
   await db.connect();
   await db.query('BEGIN');

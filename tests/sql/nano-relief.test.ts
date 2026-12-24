@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { connect, DB_URL, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
+import { connect, DB_URL, helpers, setup, tallyVotesInReplicaMode, teardown, world, type UserKey } from './phase2-helpers';
 
 const w = world(9701);
 const db = connect();
@@ -31,6 +31,7 @@ async function vote(user: UserKey, club: string, games: string[], choice = 'woul
 
 before(async () => {
   await setup(db, w);
+  await tallyVotesInReplicaMode(db);
   await db.query("INSERT INTO games(id, title) VALUES ($1, 'Jogo extra 5'), ($2, 'Jogo extra 6')", GAMES.slice(4));
   await db.query(legacy('20261205200000_my_pending_votes.sql', 'my_pending_votes'));
   await db.query('GRANT EXECUTE ON FUNCTION public.legacy_my_pending_votes() TO authenticated');

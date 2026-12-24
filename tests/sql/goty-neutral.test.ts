@@ -9,6 +9,7 @@ const { as, asRoot, attempt, call, failure, resetLimits, rows, step } = helpers(
 before(async () => {
   await setup(db, w);
   if (!(await rows("SELECT 1 FROM goty_events WHERE edition_year = 2026")).length) throw new Error('GOTY 2026 migration missing');
+  await db.query("UPDATE goty_events SET voting_opens_at = now() - interval '1 day', voting_closes_at = now() + interval '1 day' WHERE edition_year = 2026");
 });
 after(() => teardown(db));
 
@@ -135,6 +136,15 @@ step('a closed Bolão refuses new guesses; Seu GOTY follows its own switch', asy
   await db.query('UPDATE goty_events SET personal_voting_open = false WHERE edition_year = 2026');
   await as('D');
   assert.ok((await pick(w.U.D)).error);
+});
+
+step('the Bolão takes guesses only between its opening and closing times', async () => {
+  for (const [opens, closes] of [['-2 days', '-1 day'], ['1 day', '2 days']]) {
+    await asRoot();
+    await db.query('UPDATE goty_events SET voting_opens_at = now() + $1::interval, voting_closes_at = now() + $2::interval WHERE edition_year = 2026', [opens, closes]);
+    await as('C');
+    assert.equal((await vote(w.U.C)).error?.code, '42501', `${opens} to ${closes}`);
+  }
 });
 
 step('winners and settings: platform admins only, never the owner of a club', async () => {

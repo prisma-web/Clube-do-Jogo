@@ -15,7 +15,8 @@ throwaway_pg_start() {
     }' "$work/pg/package"
   bin="$work/pg/package/native/bin"
   chmod +x "$bin/"*
-  "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C >/dev/null
+  "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C \
+    --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null
   "$bin/pg_ctl" -D "$work/pgdata" -w -l "$work/postgres.log" \
     -o "-c listen_addresses='' -c unix_socket_directories='$work/sock' -p $port" start >/dev/null
   THROWAWAY_PG_URL="postgresql://$superuser@localhost:$port/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$work/sock")"

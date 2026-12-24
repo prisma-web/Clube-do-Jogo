@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { tallyVotesInReplicaMode } from './phase2-helpers';
 
 const db = new pg.Client({ connectionString: process.env.LOCAL_DB_URL || 'postgresql://postgres:postgres@127.0.0.1:54382/postgres' });
 const id = (n: number) => `00000000-0000-4000-9100-${String(n).padStart(12, '0')}`;
@@ -48,6 +49,7 @@ function step(name: string, body: () => Promise<void>) {
 before(async () => {
   await db.connect();
   await db.query('BEGIN');
+  await tallyVotesInReplicaMode(db);
   await db.query('SET LOCAL session_replication_role = replica');
   for (const [key, uid] of Object.entries(U)) {
     await db.query("INSERT INTO auth.users(id, email, aud, role) VALUES ($1, $2, 'authenticated', 'authenticated')", [uid, `moderation-${key.toLowerCase()}@local.test`]);
