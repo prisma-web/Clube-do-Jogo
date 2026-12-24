@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
-import { onlineManager, QueryClient, QueryObserver } from '@tanstack/react-query';
-import { createDataClient } from '@clube-do-jogo/data';
+import { onlineManager, QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
+import { clubRpcError, createDataClient, DataError } from '@clube-do-jogo/data';
 import { keys } from '../src/keys';
 import {
   belongsTo,
   createQueryCacheKeeper,
   createQueryClient,
+  failQuery,
   isPlainData,
   PERSISTED_CACHE,
   refetchWhenOld,
@@ -390,56 +391,156 @@ test('coming back online refetches only data older than five minutes', async (t)
   assert.equal(old, 1);
 });
 
-test('an empty cycles list is never kept on disk nor restored from an older copy, a list with games is', async () => {
-  const storage = memory();
-  const before = session(1);
-  const cycles = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
-  const none = { cycles: [], months: [], activeMonth: '' };
+async function openings(storage: CacheStorage, epoch: number, userId = 'user-1') {
+  const scope = session(epoch, userId);
   const client = new QueryClient();
-  const running = persistQueries({ queryClient: client, storage, scope: before, buster: 'b' });
+  const running = persistQueries({ queryClient: client, storage, scope, buster: 'b' });
   await running.restored;
-  client.setQueryData(keys.clubCycles(before, 'club-1'), cycles);
-  client.setQueryData(keys.clubCycles(before, 'club-2'), none);
-  running.flush();
-  await settle();
-  running.stop();
-  const stored = storage.getItem(persistedCacheKey('user-1'));
-  assert.ok(stored?.includes('club-1'));
-  assert.ok(!stored.includes('club-2'));
-
-  storage.setItem(persistedCacheKey('user-1'), stored.replace(JSON.stringify(cycles), JSON.stringify(none)));
-  const after = session(2);
-  const next = new QueryClient();
-  const restarted = persistQueries({ queryClient: next, storage, scope: after, buster: 'b' });
-  await restarted.restored;
-  restarted.stop();
-  assert.equal(next.getQueryData(keys.clubCycles(after, 'club-1')), undefined);
-});
-
-test('a refused reread keeps the saved cycles for every later opening', async () => {
-  const storage = memory();
-  const cycles = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
-  const open = async (epoch: number) => {
-    const scope = session(epoch);
-    const client = new QueryClient();
-    const running = persistQueries({ queryClient: client, storage, scope, buster: 'b' });
-    await running.restored;
-    const close = async () => {
-      running.flush();
-      await settle();
-      running.stop();
-    };
-    return { client, queryKey: keys.clubCycles(scope, 'club-1'), close };
+  const close = async () => {
+    running.flush();
+    await settle();
+    running.stop();
   };
-  const first = await open(1);
-  first.client.setQueryData(first.queryKey, cycles);
+  return { client, scope, running, close };
+}
+
+const CYCLES = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
+const NO_CYCLES = { cycles: [], months: [], activeMonth: '' };
+
+const SAVED_LISTS: [string, (s: ClientSession) => QueryKey, unknown][] = [
+  ['cycles', (s) => keys.clubCycles(s, 'club-1'), CYCLES],
+  ['members', (s) => keys.members(s, false), [{ id: 'bia' }]],
+  ['ranking', (s) => keys.ranking(s, '2026-12', false), [{ id: 'g1' }]],
+  ['shelves', (s) => keys.shelves(s), [{ id: 'g1', status: 'playing' }]],
+  ['logs', (s) => keys.logs(s, 'user-1'), [{ id: 'log-1' }]],
+  ['club cards', (s) => keys.clubCards(s), [{ club_id: 'club-1' }]],
+  ['notifications', (s) => keys.notificationList(s), [{ id: 'n1' }]],
+];
+
+const reread = ({ client }: { client: QueryClient }, queryKey: QueryKey, error: unknown) =>
+  assert.rejects(client.fetchQuery({ queryKey, queryFn: () => Promise.reject(error), retry: false }));
+
+test('a failed reread keeps every saved list for the later openings', async () => {
+  const storage = memory();
+  const first = await openings(storage, 1);
+  for (const [, key, data] of SAVED_LISTS) first.client.setQueryData(key(first.scope), data);
   await first.close();
 
   for (const epoch of [2, 3]) {
-    const later = await open(epoch);
-    assert.deepEqual(later.client.getQueryData(later.queryKey), cycles);
-    assert.equal(later.client.getQueryState(later.queryKey)?.status, 'success');
-    await assert.rejects(later.client.fetchQuery({ queryKey: later.queryKey, queryFn: () => Promise.reject(new Error('fora do ar')), retry: false }));
+    const later = await openings(storage, epoch);
+    for (const [name, key, data] of SAVED_LISTS) {
+      assert.deepEqual(later.client.getQueryData(key(later.scope)), data, `${name} on opening ${epoch}`);
+      assert.equal(later.client.getQueryState(key(later.scope))?.status, 'success', name);
+      const cause: Record<string, unknown> = { code: '', message: 'Error: timeout' };
+      cause.request = cause;
+      await reread(later, key(later.scope), new DataError('ler', 'Não foi possível carregar.', cause));
+    }
     await later.close();
   }
+});
+
+test('a list the server no longer lets the member read leaves the disk', async () => {
+  for (const cause of [{ code: '42501', message: 'Membership required' }, { code: 'P0001', message: 'club_not_found' }, { status: 403, message: 'Forbidden' }, { code: 'http_403', message: 'Forbidden' }]) {
+    const storage = memory();
+    const first = await openings(storage, 1);
+    const members = keys.members(first.scope, false);
+    first.client.setQueryData(members, [{ id: 'bia' }]);
+    first.client.setQueryData(keys.game(first.scope, 'g1'), { id: 'g1' });
+    await reread(first, members, new DataError('ler membros', 'Não foi possível carregar os membros.', cause));
+    await first.close();
+    const next = await openings(storage, 2);
+    assert.equal(next.client.getQueryData(keys.members(next.scope, false)), undefined, JSON.stringify(cause));
+    assert.deepEqual(next.client.getQueryData(keys.game(next.scope, 'g1')), { id: 'g1' });
+    await next.close();
+  }
+});
+
+test('a list refused by a club action also leaves the disk', async () => {
+  const storage = memory();
+  const first = await openings(storage, 1);
+  const meetings = keys.meetings(first.scope, 'club-1');
+  first.client.setQueryData(meetings, [{ id: 'm1' }]);
+  await reread(first, meetings, clubRpcError({ code: '42501', message: 'Membership required' }, 'Não foi possível carregar os encontros.'));
+  await first.close();
+  const next = await openings(storage, 2);
+  assert.equal(next.client.getQueryData(keys.meetings(next.scope, 'club-1')), undefined);
+  await next.close();
+});
+
+test('a refused list stays off the disk when the network fails next, until the server answers again', async () => {
+  const storage = memory();
+  const app = await openings(storage, 1);
+  const members = keys.members(app.scope, false);
+  const stored = () => storage.getItem(persistedCacheKey('user-1')) ?? '';
+  app.client.setQueryData(members, [{ id: 'bia' }], { updatedAt: Date.now() - 1_000 });
+  await reread(app, members, new DataError('ler membros', 'Não foi possível carregar os membros.', { code: '42501', message: 'Membership required' }));
+  await reread(app, members, new TypeError('Network request failed'));
+  app.running.flush();
+  await settle();
+  assert.doesNotMatch(stored(), /bia/);
+
+  app.client.setQueryData(members, [{ id: 'bia' }, { id: 'caio' }]);
+  await reread(app, members, new TypeError('Network request failed'));
+  await app.close();
+  assert.match(stored(), /caio/);
+});
+
+test('a read made outside the hooks reports its failure over an older copy, never over a newer answer', () => {
+  const client = new QueryClient();
+  const key = keys.clubCycles(session(1), 'club-1');
+  const failure = new Error('timeout');
+  client.setQueryData(key, NO_CYCLES, { updatedAt: 1_000 });
+  failQuery(client, key, failure, 1_000);
+  assert.equal(client.getQueryState(key)?.status, 'success');
+  failQuery(client, key, failure, 1_001);
+  assert.equal(client.getQueryState(key)?.status, 'error');
+  assert.deepEqual(client.getQueryData(key), NO_CYCLES);
+});
+
+test('a copy kept after a failed reread never reaches another member nor outlives the sign-out', async () => {
+  const storage = memory();
+  const { queryClient, keeper } = keeperFor(storage);
+  const mine = session(1);
+  await keeper.start(mine).restored;
+  const members = keys.members(mine, false);
+  queryClient.setQueryData(members, [{ id: 'bia' }]);
+  await reread({ client: queryClient }, members, new Error('Network request failed'));
+  keeper.flush();
+  await settle();
+  assert.match(storage.getItem(persistedCacheKey('user-1')) ?? '', /bia/);
+
+  const other = await openings(storage, 2, 'user-2');
+  assert.equal(other.client.getQueryCache().getAll().length, 0);
+  await other.close();
+
+  keeper.forget();
+  keeper.flush();
+  await settle();
+  assert.equal(storage.getItem(persistedCacheKey('user-1')), null);
+});
+
+test('a club known to have no cycles opens from its saved copy', async () => {
+  const storage = memory();
+  const first = await openings(storage, 1);
+  first.client.setQueryData(keys.clubCycles(first.scope, 'club-1'), NO_CYCLES);
+  await first.close();
+  const next = await openings(storage, 2);
+  const state = next.client.getQueryState(keys.clubCycles(next.scope, 'club-1'));
+  assert.deepEqual(state?.data, NO_CYCLES);
+  assert.equal(state?.status, 'success');
+  assert.equal(state?.isInvalidated, true);
+  await next.close();
+});
+
+test('the reason a read failed decides the retry even when the message shown to the member hides it', () => {
+  const shown = (cause: unknown) => new DataError('ler ciclos', 'Não foi possível carregar os ciclos do clube.', cause);
+  assert.equal(shouldRetryQuery(0, shown({ code: '', message: 'Error: timeout' })), false);
+  assert.equal(shouldRetryQuery(0, shown({ code: '57014', message: 'canceling statement due to statement timeout' })), false);
+  assert.equal(shouldRetryQuery(0, shown({ code: 'http_503', message: 'Unavailable' })), false);
+  assert.equal(shouldRetryQuery(0, clubRpcError({ code: '', message: 'Error: timeout' }, 'Não foi possível carregar os encontros.')), false);
+  assert.equal(shouldRetryQuery(0, shown({ code: 'XX000', message: 'internal error' })), true);
+  assert.equal(shouldRetryQuery(1, shown({ code: 'XX000', message: 'internal error' })), false);
+  const loop = new Error('unknown') as Error & { cause?: unknown };
+  loop.cause = loop;
+  assert.equal(shouldRetryQuery(0, loop), true);
 });

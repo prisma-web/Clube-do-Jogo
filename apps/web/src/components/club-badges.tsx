@@ -106,7 +106,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
 export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   const query = useClubBadges();
   if (query.isLoading) return own && <DelayedSkeleton loading fallback={<Skeleton className="h-24 w-full rounded-card" />} />;
-  if (query.error) return null;
+  if (query.isLoadingError) return null;
   const badges = query.data?.[userId] ?? [];
   if (!badges.length && !own) return null;
   return (
