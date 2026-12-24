@@ -9,6 +9,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 function configurationCheck(workflow) {
   const text = readFileSync(join(ROOT, ".github/workflows", workflow), "utf8");
+  assert.match(text, /^ {6}EXPO_PUBLIC_MEDIA_UPLOADS: \$\{\{ vars\.EXPO_PUBLIC_MEDIA_UPLOADS \}\}$/m, "the job must hand the variable to the build");
   const [, step] = text.split("- name: Check tag and release configuration\n");
   const [, script] = /^ {8}run: \|\n((?: {10}.*\n|\n)+)/m.exec(step);
   const names = [...text.matchAll(/^ {6,10}([A-Z][A-Z0-9_]+): \$\{\{/gm)].map(([, name]) => name);
