@@ -17,6 +17,7 @@ function loadServiceWorker(network: () => Promise<Response>) {
     ['https://clube.test/offline.html', new Response('offline page')],
   ]);
   const puts: string[] = [];
+  const cacheNames = new Set<string>();
   const cache = {
     put: async (request: Request) => { puts.push(request.url); },
     addAll: async () => undefined,
@@ -27,9 +28,12 @@ function loadServiceWorker(network: () => Promise<Response>) {
       location: { origin: 'https://clube.test' },
       addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
       skipWaiting: async () => undefined,
+      clients: { claim: async () => undefined },
     },
     caches: {
-      open: async () => cache,
+      open: async (name: string) => { cacheNames.add(name); return cache; },
+      keys: async () => [...cacheNames],
+      delete: async (name: string) => cacheNames.delete(name),
       match: async (request: Request | string) =>
         store.get(typeof request === 'string' ? `https://clube.test${request}` : request.url)?.clone(),
     },
@@ -42,8 +46,11 @@ function loadServiceWorker(network: () => Promise<Response>) {
     const request = new Request(url);
     Object.defineProperty(request, 'mode', { value: 'navigate' });
     let response: Promise<Response> | undefined;
-    listeners.get('fetch')!({ request, respondWith: value => { response = value; }, waitUntil: () => undefined });
-    return (await response!).text();
+    const work: Promise<unknown>[] = [];
+    listeners.get('fetch')!({ request, respondWith: value => { response = value; }, waitUntil: promise => { work.push(promise); } });
+    const text = await (await response!).text();
+    await Promise.all(work);
+    return text;
   };
   const handles = (path: string, destination: RequestDestination) => {
     const request = new Request(`https://clube.test${path}`);
@@ -57,7 +64,12 @@ function loadServiceWorker(network: () => Promise<Response>) {
     listeners.get('install')!({ waitUntil: promise => { done = Promise.all([done, promise]); }, ...(addRoutes ? { addRoutes } : {}) });
     await done;
   };
-  return { handles, install, navigate, puts };
+  const activate = async () => {
+    let done: Promise<unknown> = Promise.resolve();
+    listeners.get('activate')!({ waitUntil: promise => { done = promise; } });
+    await done;
+  };
+  return { activate, cacheNames, handles, install, navigate, puts };
 }
 
 test('page navigations serve the latest deploy when the network answers', async () => {
@@ -89,4 +101,26 @@ test('the worker installs without static routing, or when the browser refuses th
   const sw = loadServiceWorker(async () => new Response(''));
   await sw.install();
   await sw.install(async () => { throw new TypeError('refused'); });
+});
+
+test('a cache the old worker writes again after the update is gone on the next page', async () => {
+  const sw = loadServiceWorker(async () => new Response('page'));
+  sw.cacheNames.add('clube-do-jogo-v7');
+  sw.cacheNames.add('other-app');
+  await sw.install();
+  await sw.activate();
+  const current = [...sw.cacheNames].filter(name => name !== 'other-app');
+  expect(current).toHaveLength(1);
+  sw.cacheNames.add('clube-do-jogo-v7');
+  await sw.navigate('https://clube.test/inicio');
+  expect([...sw.cacheNames].sort()).toEqual([...current, 'other-app'].sort());
+});
+
+test('a page opened while a newer worker installs leaves the newer cache alone', async () => {
+  const sw = loadServiceWorker(async () => new Response('page'));
+  await sw.install();
+  await sw.activate();
+  sw.cacheNames.add('clube-do-jogo-v999');
+  await sw.navigate('https://clube.test/inicio');
+  expect(sw.cacheNames).toContain('clube-do-jogo-v999');
 });
