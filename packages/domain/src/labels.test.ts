@@ -112,6 +112,7 @@ test('pins the visible names of domain concepts', () => {
     cannot_run: 'Não consigo rodar',
     too_expensive: 'Muito caro',
     too_long: 'Longo demais para o ciclo',
+    not_interested: 'Não tenho interesse',
     played_similar: 'Jogamos um parecido há pouco tempo',
     other: 'Outro',
   });
