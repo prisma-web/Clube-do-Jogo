@@ -8,8 +8,8 @@ no Git, neste mesmo caminho, antes de 23/12/2026.
 A versão é o `X.Y.Z` da tag, com minor e patch abaixo de 100. O `versionCode` do Android vale `X*10000 + Y*100 + Z`. Escreva a mensagem da tag em português, porque ela vira o texto de novidades mostrado no modal.
 
 Os dois workflows leem a variable `EXPO_PUBLIC_MEDIA_UPLOADS`. Com `1`, o app envia avatar e foto do clube pelo site, que precisa
-estar com os envios ligados (`docs/media-r2.md`). Com outro valor ou sem ela, o release sai com um aviso no run, o app não envia
-avatar e guarda a foto do clube no banco, como data URL.
+estar com os envios ligados (`mediaConfig()` em `apps/web/src/lib/media-config.ts`). Com outro valor ou sem ela, o release sai com
+um aviso no run, o app não envia avatar e guarda a foto do clube no banco, como data URL.
 
 ```sh
 git tag -a v1.2.0 -m "Votação mais rápida e correções no ranking."
