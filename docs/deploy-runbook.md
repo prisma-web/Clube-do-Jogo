@@ -9,11 +9,10 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 
 ## Conferir: o repositório não mostra se foi feito
 
-- [ ] `BACKUP_DB_URL` aponta para o `clube-app`, host direto, sem `-pooler`. Há forte indício de que sim: o secret mudou no
-      corte, em 15/12/2026, e em 23/12 o dump encolheu logo depois de o CI e o workflow de capas escreverem no Neon. O log não
-      mostra o host.
-- [ ] A restauração foi testada (em "Backup e restauração"). O dump traz a extensão `pg_session_jwt`, que um Postgres comum não
-      tem.
+- [x] `BACKUP_DB_URL` aponta para o `clube-app`, host direto. Provado em 24/12/2026: o log trouxe as 110 migrações do repositório e
+      `pooled: false`, e o conteúdo do dump é igual ao do `clube-app` no mesmo instante.
+- [x] A restauração foi testada em 24/12/2026 com `npm run db:restore-drill`: 107 de 107 tabelas iguais em linhas e conteúdo, num banco
+      vazio do Neon, com a extensão `pg_session_jwt`. Não provado: o site funcionando sobre um banco restaurado.
 - [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
       --remote --output ops.sql`, com permissão 600.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
@@ -82,8 +81,9 @@ npm run db:restore-drill
 
 O script cria um branch do Neon no instante do backup mais novo (`--key <chave>` escolhe outro), restaura num banco novo e vazio dentro
 dele, compara cada tabela com a cópia do `neondb` que o branch traz e apaga o branch, também quando algo falha. Se o processo for morto, o
-branch expira em 24 h. A saída só tem nomes de tabela e contagens. Se o Neon recusar o instante por passar da janela de histórico, use
-`--from-now` e aceite diferenças só nas tabelas que mudaram depois do backup.
+branch expira em 24 h. A saída só tem nomes de tabela e contagens. A janela de histórico do projeto é de 6 horas: rode logo depois
+de um backup, ou use `--from-now` e aceite diferenças só nas tabelas que mudaram depois dele. A chave do Neon, restrita ao `clube-app`, e as
+outras estão no vault "Clube do Jogo" do 1Password.
 
 ## Imagens de anotação no R2 (pendente)
 
