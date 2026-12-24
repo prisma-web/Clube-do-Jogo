@@ -1,6 +1,7 @@
 import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort } from "@clube-do-jogo/data";
 import type { CloudflareBackend } from "@clube-do-jogo/domain";
 import { cfBackend } from "./cf-backend";
+import { webRenewalCodes } from "./renewal-codes";
 
 export interface WebCfPorts {
   backend: CloudflareBackend;
@@ -9,7 +10,7 @@ export interface WebCfPorts {
 }
 
 export function createWebCfPorts(backend: CloudflareBackend, options: { fetch?: typeof fetch } = {}): WebCfPorts {
-  const auth = createCfAuthPort({ baseUrl: backend.apiUrl, platform: "web", fetch: options.fetch });
+  const auth = createCfAuthPort({ baseUrl: backend.apiUrl, platform: "web", renewalCodes: webRenewalCodes, fetch: options.fetch });
   const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch });
   const ports = new Map<string, CfDataPort>();
   return {

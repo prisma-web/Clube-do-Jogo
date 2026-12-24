@@ -234,7 +234,7 @@ export function flow() {
       account: guest,
       request: { method: "GET", path: `/api/invites/${token}` },
       status: 200,
-      body: { club: { name: club.name }, sender: "Dona", memberCount: 1 },
+      body: { club: { name: club.name, slug: club.slug }, member_count: 1, members: [], inviter: null, expires_at: null, membership: null, requires_email: false },
     }),
     "flow/hop3.json": JSON.stringify({
       account: guest,
@@ -277,7 +277,7 @@ const CONTRACT_BODIES = {
   health: { status: "ok", catalogConfigured: true, billingEnabled: false },
   healthReady: { status: "ready" },
   inviteCreate: { url: `http://127.0.0.1:43122/convite/${CONTRACT_TOKEN}` },
-  invitePreview: { club: { name: `Contrato ${RUN_ID}` }, sender: "Dona", memberCount: 1 },
+  invitePreview: { club: { name: `Contrato ${RUN_ID}`, slug: `contrato-${RUN_ID}` }, member_count: 1, members: [], inviter: null, expires_at: null, membership: null, requires_email: false },
   inviteAccept: { slug: `contrato-${RUN_ID}` },
 };
 const CONTRACT_PATHS = {

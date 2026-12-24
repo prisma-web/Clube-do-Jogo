@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
-import { distinct, GAME, INVITE, openWebRoutes, type CatalogRow, type RouteCase } from '../fixtures/web-routes';
+import { distinct, GAME, openWebRoutes, type CatalogRow, type RouteCase } from '../fixtures/web-routes';
 
 const HOUR = 60 * 60_000;
 const START = Date.UTC(2026, 11, 20, 12);
@@ -62,7 +62,7 @@ web.state.rpcs = {
 
 web.state.tables = {
   game_lists: (filters) =>
-    community.lists.slice(0, Number(filters.get('limit'))).map((row) => ({ id: row.id, game_list_items: [{ game_id: gameOf(row.id), games: { custom_club_id: null } }] })),
+    community.lists.slice(0, Number(filters.get('limit'))).map((row) => ({ id: row.id, game_list_items: [{ game_id: gameOf(row.id), games: { custom_club_id: null, genres: [], release_year: null } }] })),
   profiles: (filters) =>
     filters.get('deleted_at') === 'is.null' ? (filters.get('id')?.match(/[0-9a-f-]{36}/g) ?? []).filter((who) => !closed.includes(who)).map((who) => ({ id: who })) : [],
 };
@@ -105,13 +105,14 @@ const crawl = (round: number): RouteCase[] =>
       { route: 'api/discover', as: 'visitor', status: 401, query: `anonymous=1&source=${n % 2 ? 'friends' : 'ranking'}&club_id=${params.id}` },
       { route: 'api/search', as: 'visitor', status: 200, query: `anonymous=1&q=termo${key}` },
       { route: 'api/search/all', as: 'visitor', status: 200, query: `q=lista+${key}` },
+      { route: 'api/explore/lists', as: 'visitor', status: 200, query: `q=lista+${key}&offset=${n}` },
+      { route: 'api/explore/people', as: 'visitor', status: 200, query: `q=pessoa+${key}` },
       { route: 'api/explore', as: 'visitor', status: 200, query: `anonymous=1&volta=${key}` },
       { route: 'api/explore', as: 'visitor', status: 200, query: `volta=${key}`, headers: { authorization: `Bearer falso-${key}` } },
       { route: 'api/catalog/games/[id]', as: 'visitor', status: key < 5 ? 200 : 404, params },
       { route: 'api/games/[id]/mugshots', as: 'visitor', status: key < 5 ? 200 : 404, params },
       { route: 'api/games/[id]/reviews', as: 'visitor', status: 200, query: `anonymous=1&offset=${n * 6}`, params },
       { route: 'api/games/[id]/lists', as: 'visitor', status: 200, query: `offset=${n * 6}`, params },
-      { route: 'api/invites/[token]', as: 'visitor', status: 401, params: { token: INVITE.slice(String(key).length) + key } },
     ];
   }).flat();
 
@@ -150,8 +151,8 @@ test('another server of the site uses the copy already read this hour', async ()
   await read('api/explore', { query: 'anonymous=1' });
   web.state.data = [];
   const another = (await import(`../../apps/web/src/lib/visitor-community?servidor=${now}`)) as typeof import('../../apps/web/src/lib/visitor-community');
-  const { lists } = await another.searchVisitorCommunity('lista', 4);
-  assert.equal(lists.items.length, 3);
+  const lists = await another.searchVisitorLists({ search: 'lista', sort: 'recent', offset: 0, limit: 4 });
+  assert.equal(lists?.items.length, 3);
   assert.deepEqual(web.state.data, []);
 });
 

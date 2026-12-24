@@ -1,15 +1,20 @@
-const CACHE_NAME = 'clube-do-jogo-v7';
+const CACHE_NAME = 'clube-do-jogo-v8';
 const APP_SHELL = ['/offline.html', '/manifest.webmanifest', '/icons/club-do-jogo-192.png', '/icons/club-do-jogo-512.png'];
 
 self.addEventListener('install', event => {
+  if (event.addRoutes) event.waitUntil(event.addRoutes({ condition: { urlPattern: '/_next/static/*' }, source: 'network' }).catch(() => {}));
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
 
+const cacheVersion = key => Number(/^clube-do-jogo-v(\d+)$/.exec(key)?.[1]);
+
+function dropCaches(unwanted) {
+  return caches.keys().then(keys => Promise.all(keys.filter(unwanted).map(key => caches.delete(key))));
+}
+
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith('clube-do-jogo-') && key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim()),
+    dropCaches(key => key.startsWith('clube-do-jogo-') && key !== CACHE_NAME).then(() => self.clients.claim()),
   );
 });
 
@@ -18,15 +23,16 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/_next/webpack-hmr') || url.pathname.startsWith('/api/') || url.searchParams.has('_rsc')) return;
+  if (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/api/') || url.searchParams.has('_rsc')) return;
 
   if (request.mode === 'navigate') {
+    event.waitUntil(dropCaches(key => cacheVersion(key) < cacheVersion(CACHE_NAME)));
     event.respondWith(fetch(request).catch(async () => (await caches.match('/offline.html')) || Response.error()));
     return;
   }
 
-  const publicAsset = url.pathname.startsWith('/_next/static/') || /^\/(icons|themes|patterns)\//.test(url.pathname) || ['/game-placeholder.svg','/reward-unlock.svg'].includes(url.pathname);
-  if (publicAsset && ['script', 'style', 'image', 'font'].includes(request.destination)) {
+  const publicAsset = /^\/(icons|themes|patterns)\//.test(url.pathname) || ['/game-placeholder.svg','/reward-unlock.svg'].includes(url.pathname);
+  if (publicAsset && request.destination === 'image') {
     event.respondWith(
       caches.match(request).then(cached => cached || fetch(request).then(response => {
         if (response.ok) {

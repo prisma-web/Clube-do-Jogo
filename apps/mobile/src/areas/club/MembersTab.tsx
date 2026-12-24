@@ -99,7 +99,7 @@ export function MembersTab({ slug }: { slug: string }) {
   const banned = people.filter((person) => person.status === 'banned');
   const me = members.find((member) => member.user_id === userId);
   const loading = query.isPending || (!!gameId && progress.isPending);
-  const pending = loading && !query.isError;
+  const pending = loading && !query.isLoadingError;
   const { holding, hold } = useReveal(pending);
 
   const leave = async () => {
@@ -159,7 +159,7 @@ export function MembersTab({ slug }: { slug: string }) {
     ),
     [color, radius, edge, userId, byMember, manageFor],
   );
-  const showList = !query.isError && !holding;
+  const showList = !query.isLoadingError && !holding;
 
   const header = (
     <View className="min-h-11 flex-row items-center justify-between gap-3">
@@ -177,7 +177,7 @@ export function MembersTab({ slug }: { slug: string }) {
     </View>
   );
 
-  const empty = query.isError ? (
+  const empty = query.isLoadingError ? (
     <EmptyState icon="cloud-off" title="Não foi possível carregar os membros" action={<Button variant="tinted" title="Tentar novamente" onPress={() => void query.refetch()} />} />
   ) : holding ? (
     hold(<MembersSkeleton />)

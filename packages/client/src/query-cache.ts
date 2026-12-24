@@ -10,12 +10,21 @@ export const QUERY_TIMES = {
   retryDelay: 4_000,
 } as const;
 
-const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|\b(429|5\d\d)\b/i;
+const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|(?:\b|_)(429|5\d\d)\b/i;
+const ACCESS_REFUSED = /(?:\b|_)(42501|P0001|P0002|403|404)\b/;
 
 function errorText(error: unknown): string {
-  if (!error || typeof error !== 'object') return String(error ?? '');
-  const { code, status, message } = error as { code?: unknown; status?: unknown; message?: unknown };
-  return [code, status, message].filter(part => part !== undefined && part !== null).join(' ');
+  const parts: unknown[] = [];
+  const seen = new Set<unknown>();
+  let at = error;
+  while (at && typeof at === 'object' && !seen.has(at)) {
+    seen.add(at);
+    const { code, status, message, cause } = at as { code?: unknown; status?: unknown; message?: unknown; cause?: unknown };
+    parts.push(code, status, message);
+    at = cause;
+  }
+  if (typeof at !== 'object') parts.push(at);
+  return parts.filter(part => part !== undefined && part !== null).join(' ');
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
@@ -125,8 +134,18 @@ function persistedKind(key: QueryKey): boolean {
   return !(head === 'club' && UNPERSISTED_CLUB_PARTS.has(key[4]));
 }
 
+const refusedCopies = new WeakMap<object, number>();
+
+const isRefused = ({ status, error }: Query['state']) => status === 'error' && ACCESS_REFUSED.test(errorText(error));
+
+function worthSaving(query: Pick<Query, 'queryKey' | 'state'>): boolean {
+  const { queryKey, state } = query;
+  if (!persistedKind(queryKey) || state.data === undefined) return false;
+  return !isRefused(state) && refusedCopies.get(query) !== state.dataUpdatedAt;
+}
+
 export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>): boolean {
-  return query.state.status === 'success' && persistedKind(query.queryKey) && measured(query.state.data) !== null;
+  return worthSaving(query) && measured(query.state.data) !== null;
 }
 
 export function persistsQuery(query: Pick<Query, 'queryKey' | 'state'>, scope: Scope): boolean {
@@ -135,7 +154,7 @@ export function persistsQuery(query: Pick<Query, 'queryKey' | 'state'>, scope: S
 
 export function selectPersisted(queries: readonly Pick<Query, 'queryKey' | 'queryHash' | 'state'>[], scope: Scope, budget: number = PERSISTED_CACHE.totalBudget): Set<string> {
   const candidates = queries
-    .filter((query) => query.state.status === 'success' && belongsTo(query.queryKey, scope) && persistedKind(query.queryKey))
+    .filter((query) => belongsTo(query.queryKey, scope) && worthSaving(query))
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
   const picked = new Set<string>();
   let left = budget;
@@ -156,6 +175,11 @@ export function rescope(client: PersistedClient, scope: Scope): PersistedClient 
     return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, isInvalidated: true } }];
   });
   return { ...client, clientState: { mutations: [], queries } };
+}
+
+function withoutFailures(client: PersistedClient): PersistedClient {
+  const queries = client.clientState.queries.map((query) => ({ ...query, state: { ...query.state, status: 'success' as const, error: null, fetchFailureCount: 0, fetchFailureReason: null } }));
+  return { ...client, clientState: { ...client.clientState, queries } };
 }
 
 export interface CacheStorage {
@@ -205,6 +229,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
     },
     key: persistedCacheKey(scope.userId),
     throttleTime: 0,
+    serialize: (client) => JSON.stringify(withoutFailures(client)),
     deserialize: (text) => rescope(JSON.parse(text) as PersistedClient, scope),
     retry: removeOldestQuery,
   });
@@ -245,6 +270,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
       if (stopped) return;
       unsubscribe = queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== 'added' && event.type !== 'removed' && event.type !== 'updated') return;
+        if (isRefused(event.query.state)) refusedCopies.set(event.query, event.query.state.dataUpdatedAt);
         dirty = true;
         if (timer === null && cancelIdle === null) timer = setTimeout(later, PERSISTED_CACHE.throttle);
       });
@@ -270,6 +296,13 @@ export function patchQuery<T>(queryClient: QueryClient, queryKey: QueryKey, upda
   if (queryClient.getQueryData<T>(queryKey) === undefined) return false;
   writeQuery<T>(queryClient, queryKey, (current) => update(current as T));
   return true;
+}
+
+export function failQuery(queryClient: QueryClient, queryKey: QueryKey, error: unknown, startedAt: number): void {
+  const query = queryClient.getQueryCache().build(queryClient, { queryKey });
+  const { dataUpdatedAt, fetchStatus, errorUpdateCount } = query.state;
+  if (dataUpdatedAt >= startedAt || fetchStatus === 'fetching') return;
+  query.setState({ status: 'error', error: error as Error, errorUpdatedAt: Date.now(), errorUpdateCount: errorUpdateCount + 1 });
 }
 
 export interface QueryCacheKeeper {

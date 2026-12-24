@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { ClientProvider, type ClientSession } from '@clube-do-jogo/client';
 import { setCurrentClubSlug } from '@/lib/nav';
 import { getMobileDataPort } from '@/platform';
+import { NotesOutbox } from '@/state/notes-outbox';
 import { NotificationBridge } from '@/state/notification-bridge';
 import { dismissToast, toast } from '@/ui/overlayStore';
 import { AppProvider, useAppInternal } from './app-provider';
@@ -28,6 +29,7 @@ function ClientBridge({ children }: { children: ReactNode }) {
 export function AppData({ children }: { children: ReactNode }) {
   return (
     <AppProvider>
+      <NotesOutbox />
       <ClientBridge>
         <NotificationBridge>
           <NavPerf>{children}</NavPerf>

@@ -6,6 +6,7 @@ import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { demoDiary, demoFavoriteEntries, demoShelves } from './demo-diary';
 import { keys } from './keys';
 import { account, reader, useClientSession, type ClientSession } from './session';
+import { readVisitorProfile } from './visitor-profile';
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };
@@ -109,8 +110,11 @@ export function useProfileStats(userId: string | null, audience: ProfileAudience
   return useQuery<ProfileStats, Error>({
     queryKey: [...keys.stats(session, userId ?? ''), audience ? audienceCode(audience) : 'live'],
     enabled: session.ready && !!userId,
-    queryFn: () =>
-      session.isDemo ? Promise.resolve({ user_id: userId!, visible: false }) : fetchProfileStats(reader(session), userId!, audience),
+    queryFn: async ({ client }) => {
+      const unseen: ProfileStats = { user_id: userId!, visible: false };
+      if (session.isDemo) return unseen;
+      return session.userId ? fetchProfileStats(reader(session), userId!, audience) : ((await readVisitorProfile(client, session, userId!))?.stats ?? unseen);
+    },
   });
 }
 

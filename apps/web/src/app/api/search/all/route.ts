@@ -4,11 +4,13 @@ import { contractJson, identityRoute } from "@/lib/api-route";
 import { readCatalogPage } from "@/lib/catalog-page";
 import { cfBackend } from "@/lib/cf-backend";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
-import { searchVisitorCommunity } from "@/lib/visitor-community";
+import { searchVisitorLists, searchVisitorPeople } from "@/lib/visitor-community";
 
 const json = contractJson<"searchAll">();
 const GAMES = 6;
 const OTHERS = 4;
+
+const orNothing = <T>(page: ExplorePage<T> | null): ExplorePage<T> => page ?? { items: [], hasMore: false };
 
 async function orEmpty<T>(section: string, page: Promise<ExplorePage<T>>): Promise<ExplorePage<T>> {
   try {
@@ -25,11 +27,12 @@ export const GET = identityRoute(async function GET(request: Request) {
     return json({ error: "Busque entre 2 e 120 caracteres." }, { status: 400 });
   const db = await createClient();
   const signedIn = getRequestClaims(db).then(Boolean);
-  const copy = cfBackend && !(await signedIn) ? searchVisitorCommunity(search, OTHERS) : null;
+  const fromCopy = cfBackend !== null && !(await signedIn);
+  const first = { offset: 0, limit: OTHERS };
   const [games, lists, people] = await Promise.all([
     readCatalogPage(search, { limit: GAMES }, signedIn).catch(() => null),
-    orEmpty("listas", copy ? copy.then((found) => found.lists) : searchLists(db, { search, limit: OTHERS })),
-    orEmpty("pessoas", copy ? copy.then((found) => found.people) : searchPeople(db, { search, limit: OTHERS })),
+    orEmpty("listas", fromCopy ? searchVisitorLists({ search, sort: "recent", ...first }).then(orNothing) : searchLists(db, { search, limit: OTHERS })),
+    orEmpty("pessoas", fromCopy ? searchVisitorPeople(search, first).then(orNothing) : searchPeople(db, { search, limit: OTHERS })),
   ]);
   if (!games) return json({ error: "Catálogo temporariamente indisponível." }, { status: 503 });
   return json({ games, lists, people }, { headers: { "Cache-Control": "private, no-store" } });

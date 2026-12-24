@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac } from 'node:crypto';
 import { globSync } from 'node:fs';
 import { mock } from 'node:test';
@@ -98,6 +99,10 @@ const RPCS: Record<string, unknown> = {
   explore_home: { posts: [], trending: [], reviews: [], lists: [], people: [] },
   search_lists: { items: [], has_more: false },
   search_people: { items: [], has_more: false },
+  public_profile: { id: OTHER, name: 'Bia', can_view: true },
+  follow_counts: { followers: 0, following: 0 },
+  preview_club_invite: { club: { name: 'Clube', slug: 'clube' }, member_count: 1, members: [], inviter: null, expires_at: null, membership: null, requires_email: false },
+  profile_follows: { people: [], total: 0, hidden: 0 },
   public_game_reviews: { items: [], has_more: false },
   public_game_lists: { items: [], has_more: false },
   trending_signals: [],
@@ -169,6 +174,10 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/discover', as: 'member', query: `source=ranking&club_id=${CLUB}&month=${MONTH}`, status: 200, calls: uses('member', 'GET club_memberships', 'GET votes') },
   { route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/explore_home')], onCloudflare: [] },
   { route: 'api/explore', as: 'member', status: 200, calls: [...projection, ...uses('member', 'POST rpc/explore_home')] },
+  { route: 'api/explore/lists', as: 'visitor', status: 200, calls: uses('visitor', 'POST rpc/search_lists'), onCloudflare: [] },
+  { route: 'api/explore/lists', as: 'member', status: 200, calls: uses('member', 'POST rpc/search_lists') },
+  { route: 'api/explore/people', as: 'visitor', status: 200, calls: uses('visitor', 'POST rpc/search_people'), onCloudflare: [] },
+  { route: 'api/explore/people', as: 'member', status: 200, calls: uses('member', 'POST rpc/search_people') },
   { route: 'api/explore/trending', method: 'POST', as: 'cron', status: 200, calls: uses('service', 'POST rpc/trending_signals', 'POST rpc/save_trending_games') },
   {
     route: 'api/games/[id]', as: 'member', params: { id: GAME }, local: true, status: 200,
@@ -192,24 +201,32 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/goty/search-games', as: 'member', query: 'q=hades&includeAllYears=true', status: 200, calls: projection },
   { route: 'api/health', as: 'visitor', status: 200 },
   { route: 'api/health', as: 'visitor', query: 'ready=1', status: 200 },
-  {
-    route: 'api/invites/[token]', as: 'visitor', params: { token: INVITE }, status: 200,
-    calls: uses('service', 'GET club_invites', 'GET profiles', 'HEAD club_memberships'),
-    cloudflareStatus: 401, onCloudflare: [],
-  },
-  {
-    route: 'api/invites/[token]', as: 'member', params: { token: INVITE }, status: 200,
-    calls: uses('service', 'GET club_invites', 'GET profiles', 'HEAD club_memberships'),
-  },
+  { route: 'api/invites/[token]', as: 'visitor', params: { token: INVITE }, status: 200, calls: ['service POST rpc/consume_anonymous_request_limit', 'visitor POST rpc/preview_club_invite'], onCloudflare: uses('service', 'POST rpc/preview_club_invite') },
+  { route: 'api/invites/[token]', as: 'member', params: { token: INVITE }, status: 200, calls: uses('member', 'POST rpc/preview_club_invite') },
   {
     route: 'api/invites/[token]', method: 'POST', as: 'member', params: { token: INVITE }, status: 200,
     calls: uses('member', 'POST rpc/accept_club_invite', 'GET clubs'),
     onCloudflare: ['worker club-memberships join', ...uses('member', 'GET clubs')],
   },
+  ...(['visitor', 'member'] as const).map((as): RouteCase => ({
+    route: 'api/lists/[id]', as, params: { id: ROW }, status: 200, rows: { game_lists: [{ id: ROW, owner_id: OTHER, items: [] }] },
+    calls: uses(as, 'GET game_lists', 'POST rpc/public_profile'),
+    ...(as === 'visitor' && { onCloudflare: uses('service', 'GET game_lists', 'POST rpc/public_profile') }),
+  })),
+  ...(['visitor', 'member'] as const).flatMap((as): RouteCase[] => {
+    const caller = as === 'visitor' ? 'service' : as;
+    const answer = (...reads: string[]) => ({ calls: uses(as, 'POST rpc/public_profile', ...reads), onCloudflare: uses(caller, 'POST rpc/public_profile', ...reads) });
+    return [
+      { route: 'api/profiles/[id]', as, params: { id: OTHER }, status: 200, ...answer('GET favorite_games', 'GET game_logs', 'HEAD game_logs', 'GET game_lists', 'POST rpc/follow_counts') },
+      { route: 'api/profiles/[id]/diary', as, params: { id: OTHER }, status: 200, ...answer('GET game_logs') },
+      { route: 'api/profiles/[id]/people', as, query: 'direction=followers', params: { id: OTHER }, status: 200, ...answer('POST rpc/profile_follows') },
+    ];
+  }),
   { route: 'api/local-catalog/[[...path]]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/og/[...path]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/local-catalog/[[...path]]', method: 'POST', as: 'visitor', params: {}, body: {}, status: 404 },
   { route: 'api/media/avatar', method: 'POST', as: 'member', body: picture, status: 200 },
+  { route: 'api/media/custom-covers', method: 'POST', as: 'cron', status: 200, calls: uses('service', 'GET games') },
   { route: 'api/media/note', method: 'POST', as: 'member', body: picture, status: 200 },
   { route: 'api/notes/image-urls', method: 'POST', as: 'member', body: { keys: [`notes/${MEMBER}/${'a'.repeat(64)}.webp`] }, status: 200 },
   { route: 'api/platforms/search', as: 'visitor', query: 'q=switch', status: 200 },
@@ -362,12 +379,18 @@ export async function openWebRoutes(backend: Backend) {
     if (state.databaseDown) return Response.json({ message: 'compute time quota exceeded' }, { status: 503 });
     if (target.startsWith('rpc/')) {
       const name = target.slice('rpc/'.length);
-      if (state.rpcs[name]) return Response.json(state.rpcs[name]((body ?? {}) as Record<string, unknown>));
+      if (state.rpcs[name])
+        try {
+          return Response.json(state.rpcs[name]((body ?? {}) as Record<string, unknown>));
+        } catch (raised) {
+          const { key, message } = raised as { key?: string; message: string };
+          return Response.json({ code: 'P0001', message: key, hint: message }, { status: 400 });
+        }
       return name in RPCS ? Response.json(RPCS[name]) : Response.json({ code: 'PGRST202', message: `no ${name}` }, { status: 404 });
     }
-    if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': '0-1/2' } });
+    if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': `0-1/${state.tables[target]?.(new URL(request.url).searchParams).length ?? 2}` } });
     const rows = state.rows[target] ?? state.tables[target]?.(new URL(request.url).searchParams) ?? TABLES[target] ?? [];
-    const found = request.method === 'POST' && !rows.length ? [{ id: ROW }] : rows.filter((row, n) => n === 0 || !new URL(request.url).searchParams.has('user_id'));
+    const found = request.method === 'POST' && !rows.length ? [{ id: ROW }] : rows.filter((row, n) => n === 0 || state.tables[target] || !new URL(request.url).searchParams.has('user_id'));
     if (!request.headers.get('accept')?.includes('vnd.pgrst.object')) return Response.json(found);
     return found.length ? Response.json(found[0]) : Response.json({ code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' }, { status: 406 });
   }
@@ -415,13 +438,15 @@ export async function openWebRoutes(backend: Backend) {
   const background: Promise<unknown>[] = [];
   const nextServer = await import('next/server');
   mock.module('next/server', { exports: { ...nextServer, after: (work: () => Promise<unknown>) => background.push(work()) } });
+  const insideCache = new AsyncLocalStorage<boolean>();
   mock.module('next/cache', {
     exports: {
       unstable_cache: (read: () => Promise<unknown>, key: string[]) => async () => {
-        const stored = state.dataCache.get(key.join());
+        const entry = `${key.join()},${read}`;
+        const stored = insideCache.getStore() ? undefined : state.dataCache.get(entry);
         if (stored !== undefined) return JSON.parse(stored);
-        const value = await read();
-        state.dataCache.set(key.join(), JSON.stringify(value));
+        const value = await insideCache.run(true, read);
+        if (!insideCache.getStore()) state.dataCache.set(entry, JSON.stringify(value));
         return value;
       },
     },
@@ -508,9 +533,13 @@ export async function openWebRoutes(backend: Backend) {
     memberToken = await signIn();
   };
 
+  const visitWith = (headers: HeadersInit) => {
+    current = new Headers(headers);
+  };
+
   const finishBackground = () => Promise.all(background.splice(0));
 
-  return { state, call, finishBackground, renewSession, handlers: [...handlers.keys()] };
+  return { state, call, visitWith, finishBackground, renewSession, handlers: [...handlers.keys()] };
 }
 
 export const caseName = ({ method = 'GET', route, as, query }: RouteCase) => `${method} /${route}${query ? `?${query}` : ''} as ${as}`;

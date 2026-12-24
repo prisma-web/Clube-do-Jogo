@@ -26,10 +26,22 @@ export async function apiFetch(
 ): Promise<Response> {
   const auth = webCf()?.auth;
   if (!auth || !sameSite(path)) return fetch(path, init);
+  let unchecked: unknown = null;
   const accessToken = (options?: AccessTokenOptions) =>
-    untilAborted(() => auth.getAccessToken(options).catch(() => null), init?.signal);
+    untilAborted(
+      () =>
+        auth.getAccessToken(options).catch((error: unknown) => {
+          unchecked = error;
+          return null;
+        }),
+      init?.signal,
+    );
   const token = await accessToken();
-  if (!token) return fetch(path, init);
+  if (!token) {
+    const visitor = await fetch(path, init);
+    if (visitor.status === 401 && unchecked) throw unchecked;
+    return visitor;
+  }
   const send = (bearer: string) => {
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${bearer}`);
@@ -38,6 +50,7 @@ export async function apiFetch(
   const response = await send(token);
   if (response.status !== 401) return response;
   const fresh = await accessToken({ forceRefresh: true, rejectedToken: token });
+  if (unchecked) throw unchecked;
   if (!fresh || fresh === token) return response;
   void response.body?.cancel().catch(() => undefined);
   return send(fresh);

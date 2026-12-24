@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useEmailCodeSignIn } from "@clube-do-jogo/client";
 import { authLinkProblem, cfGoogleStartUrl, EMAIL_CODE_SIGN_IN, GOOGLE_SIGN_IN } from "@clube-do-jogo/domain";
 import { keepLoading } from "@/lib/keep-loading";
 import { webCf, type WebCfPorts } from "@/lib/cf-ports";
 import { loginReturnPath } from "@/lib/redirects";
 import { LegalFooter } from "./auth-legal-footer";
+import { useAppPick } from "./app-provider";
 import { EmailCodeSteps } from "./email-code-steps";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { AuthFrame, BrandMark } from "./ui/auth-frame";
@@ -41,6 +43,11 @@ function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
   const search = useSyncExternalStore(noSubscription, readSearch, readServerSearch);
   const [leaving, setLeaving] = useState(false);
   const emailCode = useEmailCodeSignIn(cf.auth, () => window.location.assign(loginReturnPath(window.location)));
+  const { user, isDemo } = useAppPick("user", "isDemo");
+  const restored = usePathname() === "/entrar" && Boolean(user) && !isDemo && emailCode.step === "closed" && !leaving;
+  useEffect(() => {
+    if (restored) window.location.replace(loginReturnPath(window.location));
+  }, [restored]);
   const params = new URLSearchParams(search);
   const reason = params.get("error") || params.get("reason");
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;

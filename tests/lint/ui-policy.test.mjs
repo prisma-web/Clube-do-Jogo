@@ -71,7 +71,7 @@ export const POLICIES = [
   {
     name: "the app navigates with go() and goBack()",
     roots: [APP],
-    allow: [`${APP}lib/nav.ts`, `${APP}shell/AuthGate.tsx`],
+    allow: [`${APP}lib/nav.ts`, `${APP}shell/AuthGate.tsx`, `${APP}shell/SessionRetry.tsx`],
     pattern: /\brouter\.(push|navigate|replace|back|dismissTo)\(/,
     fix: "Use go() or goBack() from @/lib/nav, which keep the tab a page was opened from.",
   },

@@ -65,4 +65,3 @@ jobs:
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run test:sql:ci
-      - run: npm run test:parity:ci

@@ -54,7 +54,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   `tests/sql/public-game-community.test.ts` (resenhas e listas da página do jogo). Rodam em um
   Postgres descartável com `npm run test:sql -- <arquivo>`.
 - O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
-  ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
+  ordens do catálogo, `/api/explore`, `/api/explore/lists`, `/api/explore/people`, `/api/search`, `/api/search/all`, `/api/lists/<id>`, `/api/profiles/<id>` (com `/diary` e `/people`), `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
   as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
   por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
   `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). No modo Cloudflare quem conta é o Worker
@@ -72,9 +72,13 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 |---|---|
 | `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
 | `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
+| `/api/explore/lists`, `/api/explore/people` (abas Listas, Pessoas e Tudo de `/jogos`) | da mesma cópia, sem consulta própria. Sem a cópia, `503` |
+| `/api/lists/<id>` (página de uma lista) | do banco do clube, na hora, sem cópia: uma lista que deixa de ser pública fecha na leitura seguinte. Usa o tempo de banco dos visitantes, abaixo |
+| `/api/profiles/<id>`, `/api/profiles/<id>/diary`, `/api/profiles/<id>/people` (página de um perfil) | do banco do clube, na hora, sem cópia: um perfil que se tranca fecha na leitura seguinte. Usa o tempo de banco dos visitantes |
+| Prévia do link de uma lista ou de um perfil (página e imagem) | as mesmas leituras da lista e do perfil, na hora, com `private, no-store` na imagem. Usa o tempo de banco dos visitantes |
 | `/api/games/<id>/reviews`, `/api/games/<id>/lists` | da cópia das páginas de jogo, lida na mesma hora que a da comunidade |
 | Prévia do link de um clube (`/c/<slug>` e a imagem) | `public_club_card`, até duas leituras por clube a cada hora cheia (uma da página, outra da imagem) |
-| `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
+| `GET /api/invites/<token>` e a prévia do link de convite | `preview_club_invite`, na hora, só com o nome do clube e quantos membros tem. A função devolve pessoas sem dizer quem trancou o perfil, então o site tira os nomes e as fotos. Conta no limite de visitantes e usa o tempo de banco deles |
 
 - **Ids.** Um jogo tem o id da ficha, menos os jogos antigos ligados a uma ficha, que mantêm o id do clube. Essas
   ligações estão em `cgdb.production_game_links` (`lib/visitor-catalog.ts`), com as mesmas regras de
@@ -96,6 +100,34 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
   o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
+- **Tempo de banco dos visitantes** (`lib/visitor-database.ts`). Uma leitura na hora, sem cópia, só acontece dentro de uma janela. A
+  primeira leitura abre a janela, e nos 10 minutos seguintes todo visitante lê à vontade. O dia (UTC) começa com 4 janelas e ganha mais uma a cada
+  2 horas, até 15. Como o banco dorme 5 minutos depois da última leitura, cada janela o mantém acordado por no máximo 15 minutos: com 0,25 CU,
+  até 29 CU-horas por mês, mesmo com alguém chamando sem parar. Sem isso, uma chamada a cada 5 minutos gastaria 6 CU-horas por dia
+  e acabaria com a cota em 17 dias. A prévia de clube tem a própria conta, de janelas de 2 minutos: 4 no início do dia e mais uma por hora, até
+  25 CU-horas por mês. Somado às cópias, o pior caso dos visitantes é de cerca de 70 CU-horas por mês. Esgotadas as janelas, a API
+  responde `429` com `visitorLabels.paused` e a página mostra esse texto. Quem entrou lê com o próprio token e não passa por aqui, menos na prévia: ao
+  abrir um link, o servidor ainda não sabe quem é e a lê como visitante. Só a hora de
+  abertura de cada janela vai para o cache de dados do Next, que as instâncias dividem; se ele falhar, cada instância conta na própria
+  memória. `tests/api/web-cf-visitor-database.test.ts` mede o tempo acordado em um dia de chamadas sem pausa. Uma rota nova que leia o banco do clube
+  para quem não tem conta precisa passar por `withVisitorDatabase`.
+- **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta a página
+  usa a API do site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. No app a busca pede login. Os filtros de gênero
+  e ano usam só os jogos de catálogo de cada lista, guardados na cópia.
+- **Página de uma lista.** `fetchPublicListDetail` (`packages/data/src/diary.ts`) lê a lista com o `POSTGREST_SERVICE_ROLE_KEY`, que não passa pelo RLS. Por isso a
+  consulta pede só `visibility = 'public'`, e `public_profile` diz se o dono pode ser visto (nem trancado, nem excluído). Jogos de clube saem da
+  resposta. Lista privada, "Seguidores", de perfil trancado, de conta excluída, só com jogos de clube ou inexistente recebem o mesmo `404`, com as mesmas
+  duas leituras. `tests/api/web-cf-visitor-list.test.ts` confere cada caso, e `tests/parity/visitor-reads.test.ts` compara a regra com o que `anon` lê.
+  No app essa página pede login.
+- **Página de um perfil.** `packages/data/src/visitor-profile.ts` lê o perfil com o `POSTGREST_SERVICE_ROLE_KEY`, que não passa pelo RLS. `public_profile` decide
+  primeiro se o perfil abre: trancado, de conta excluída ou inexistente recebem o mesmo `404`, sem outra leitura. Depois cada consulta pede só o que é
+  público: registros e listas `visibility = 'public'`, favoritos não escondidos e nenhum jogo de clube, nem na capa. Uma lista só com jogos de clube não aparece.
+  Os números saem dos registros já filtrados, porque `profile_stats` contaria os privados com esse token. Em Seguidores e Seguindo, perfis
+  trancados entram só na contagem de escondidos. `tests/api/web-cf-visitor-profile.test.ts` confere cada caso, e
+  `tests/parity/visitor-reads.test.ts` compara a regra e os números com o que `anon` lê.
+- **Prévia de lista, perfil e convite.** O que não abre para quem não tem conta sai com o cartão neutro do site, igual ao de um link que não existe. Esgotado o tempo
+  de banco, todo link sai sem título próprio e com a imagem do site. A navegação dentro do site não gera prévia (`sec-fetch-dest`), então não gasta esse tempo. O aplicativo de mensagem guarda a prévia que
+  já leu, e o site não tem como apagá-la. `tests/api/web-cf-person-previews.test.ts` confere cada caso.
 - **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos, e das páginas de jogo em até 72, pela soma com a CDN. No Início o limite
   é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
   `clube-cgdb` some na leitura seguinte. As cópias guardadas somem em até 12 minutos na CDN da Vercel e em até 15 no
@@ -116,11 +148,11 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   sem conta procura só nas listas da cópia (saem das 200 públicas mais novas, menos as que a cópia descarta) e nas 200 primeiras pessoas que `search_people`
   devolve sem texto. Quem está além delas só aparece para quem entrou.
 - **No navegador e no app**, a página do jogo sem conta lê `/api/catalog/games/<id>` e só vai ao banco do clube quando
-  o jogo não tem ficha. Perfis, listas, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
-  API por quem abre essas páginas.
+  o jogo não tem ficha. Perfis, listas e convites passam pela API do site. Textos da equipe ainda são lidos direto da Data
+  API, que recusa a chamada sem token.
 
 `robots.txt` pede aos buscadores que não abram `/perfil`, `/listas`, `/convite` e `/novidades`. Essas páginas leem o
-banco do clube no navegador, e um rastreador que roda JavaScript o acordaria a cada visita. Quem tem o link abre
+banco do clube, e um rastreador gastaria o tempo de banco dos visitantes. Quem tem o link abre
 normalmente. O catálogo continua aberto: `/jogos` e a API em que essas páginas se apoiam não ficam bloqueados, para o
 buscador conseguir montar a ficha. Uma ficha de jogo sem registro no catálogo (jogo antigo do clube) ainda lê o banco
 do clube quando o rastreador a abre. `tests/api/robots.test.ts` confere a regra.

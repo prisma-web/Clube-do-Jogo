@@ -1,6 +1,7 @@
 import { database } from "./db.ts";
 import { s3Storage } from "./storage.ts";
 import pg from "pg";
+import { logLostConnection } from "../../../packages/catalog-core/src/lost-connections.ts";
 import { mediaPurger } from "./purge-media.ts";
 const [key, reason, confirmation] = process.argv.slice(2);
 if (!key || !reason || reason.length > 2000)
@@ -42,6 +43,7 @@ try {
       connectionTimeoutMillis: 5000,
       statement_timeout: 10000,
     });
+    logLostConnection(app, "App");
     await app.connect();
     const base = process.env.CATALOG_MEDIA_PUBLIC_URL;
     if (!base)
@@ -102,6 +104,7 @@ try {
       "INSERT INTO catalog_audit_events(action,game_id,payload) VALUES('media.takedown',$1,$2)",
       [manifest.game_id, JSON.stringify({ key, reason })],
     );
+    await app.query("SELECT 1");
     await client.query("COMMIT");
     if (currentPayload)
       await app.query("SELECT public.project_catalog_game($1::jsonb)", [

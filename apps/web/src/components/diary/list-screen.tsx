@@ -339,33 +339,35 @@ function Detail({ detail }: { detail: ListDetail }) {
       {desktop ? (
         items.length > 0 && <div className="page-wide flex min-h-11 items-center">{editMode ? reorderDone : <ListViewToggle />}</div>
       ) : (
-        <div className="flex min-h-11 items-center gap-2">
-          {editMode ? (
-            reorderDone
-          ) : own ? (
-            <>
-              <Button variant="tinted" onClick={() => adding.show()}>
-                <Plus aria-hidden />
-                {listLabels.addGame}
-              </Button>
-              {items.length > 0 && (
-                <Button variant="gray" onClick={() => setOrdering(true)}>
-                  {listLabels.reorder}
+        <div className="flex min-h-11 items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {editMode ? (
+              reorderDone
+            ) : own ? (
+              <>
+                <Button variant="tinted" onClick={() => adding.show()}>
+                  <Plus aria-hidden />
+                  {listLabels.addGame}
                 </Button>
-              )}
-            </>
-          ) : (
-            <>
-              {owner && <FollowButton userId={owner.id} name={owner.name} />}
-              {list.visibility === "public" && (
-                <Button variant="gray" onClick={() => void share()}>
-                  <Share2 aria-hidden />
-                  {listLabels.share}
-                </Button>
-              )}
-            </>
-          )}
-          {!editMode && items.length > 0 && <GameDisplayMenu className="ml-auto" />}
+                {items.length > 0 && (
+                  <Button variant="gray" onClick={() => setOrdering(true)}>
+                    {listLabels.reorder}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                {owner && <FollowButton userId={owner.id} name={owner.name} />}
+                {list.visibility === "public" && (
+                  <Button variant="gray" onClick={() => void share()}>
+                    <Share2 aria-hidden />
+                    {listLabels.share}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+          {!editMode && items.length > 0 && <GameDisplayMenu />}
         </div>
       )}
 

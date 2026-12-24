@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { ClubDesk } from "@/components/club/club-desk";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { MembersTab } from "@/components/club/members-tab";
 import { NowTab } from "@/components/club/now-tab";
 import { ShelfTab } from "@/components/club/shelf-tab";
@@ -46,7 +47,7 @@ function ClubPhone() {
           shown === "agora" ? (
             <NowTab onOpenMembers={() => setTab("membros")} />
           ) : shown === "votacao" ? (
-            <VotingTab />
+            <CyclesGate><VotingTab /></CyclesGate>
           ) : shown === "membros" ? (
             <MembersTab gameId={activeCycle?.game?.id} />
           ) : (

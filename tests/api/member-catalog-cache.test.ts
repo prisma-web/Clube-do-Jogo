@@ -87,7 +87,7 @@ mock.module('../../apps/web/src/lib/supabase/server', {
 });
 mock.module('../../apps/web/src/lib/supabase/admin', { exports: { createAdminClient: () => client('service') } });
 mock.module('../../apps/web/src/lib/visitor-community', {
-  exports: { readVisitorHome: async () => null, searchVisitorCommunity: async () => ({ lists: { items: [], hasMore: false }, people: { items: [], hasMore: false } }) },
+  exports: { readVisitorHome: async () => null, searchVisitorLists: async () => ({ items: [], hasMore: false }), searchVisitorPeople: async () => ({ items: [], hasMore: false }) },
 });
 mock.module('../../apps/web/src/lib/catalog', {
   exports: {

@@ -34,6 +34,7 @@ export * from './profiles';
 export * from './notification-details';
 export * from './notifications';
 export * from './profile-showcase';
+export * from './visitor-profile';
 export * from './rewards';
 export * from './goty';
 export * from './retrospective';
@@ -102,4 +103,5 @@ export function fetchDiscovery(
 }
 export * from './account';
 export * from './custom-games';
+export * from './custom-game-covers';
 export * from './catalog-requests';

@@ -1,5 +1,7 @@
 import {
   TRENDING,
+  visitorLabels,
+  type ClubInvitePreview,
   type CommunityHome,
   type CommunityList,
   type CommunityPerson,
@@ -14,8 +16,10 @@ import {
   type TrendingSignal,
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
-import { readApiJson, type ApiTransport } from './api';
-import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE } from './api-contracts';
+import { ApiError, readApiJson, type ApiTransport } from './api';
+import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE, type ExploreListsRequestQuery, type ExplorePeopleRequestQuery } from './api-contracts';
+import type { DiaryPage, FollowDirection, FollowPeople, ListDetail } from './diary';
+import type { PublicProfilePage } from './visitor-profile';
 import { DataError, withDataErrors } from './errors';
 import type { Json } from './supabase';
 import type { DatabasePort } from './port';
@@ -148,6 +152,43 @@ export class ExploreDataClient {
 
   searchPeople(query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
     return this.read('buscar pessoas', 'Não foi possível carregar as pessoas.', supabase => searchPeople(supabase, query));
+  }
+
+  searchPublicLists(query: ExploreListsRequestQuery = {}): Promise<ExplorePage<CommunityList>> {
+    return this.request('buscar listas públicas', 'Não foi possível carregar as listas.', apiRoutes.exploreLists.path(query));
+  }
+
+  searchPublicPeople(query: ExplorePeopleRequestQuery = {}): Promise<ExplorePage<CommunityPerson>> {
+    return this.request('buscar pessoas sem conta', 'Não foi possível carregar as pessoas.', apiRoutes.explorePeople.path(query));
+  }
+
+  readPublicList(listId: string): Promise<ListDetail | null> {
+    return this.publicPage('abrir lista pública', apiRoutes.publicList.path(listId));
+  }
+
+  readPublicProfile(profileId: string): Promise<PublicProfilePage | null> {
+    return this.publicPage('abrir perfil público', apiRoutes.publicProfile.path(profileId));
+  }
+
+  readPublicDiary(profileId: string, offset: number): Promise<DiaryPage | null> {
+    return this.publicPage('ler diário público', apiRoutes.publicProfileDiary.path(profileId, { offset: String(offset) }));
+  }
+
+  readPublicPeople(profileId: string, direction: FollowDirection): Promise<FollowPeople | null> {
+    return this.publicPage('ler seguidores públicos', apiRoutes.publicProfilePeople.path(profileId, { direction }));
+  }
+
+  readPublicInvite(token: string): Promise<ClubInvitePreview | null> {
+    return this.publicPage('abrir convite', apiRoutes.invitePreview.path(token));
+  }
+
+  private publicPage<T>(operation: string, path: string): Promise<T | null> {
+    return this.request<T>(operation, visitorLabels.failed, path).catch((error: unknown) => {
+      if (!(error instanceof DataError) || !(error.cause instanceof ApiError)) throw error;
+      const { code, message } = error.cause;
+      if (code === '404') return null;
+      throw code === '410' || code === '429' ? new DataError(operation, message, error.cause, code) : error;
+    });
   }
 
   readStaffPost(postId: string): Promise<StaffPost | null> {

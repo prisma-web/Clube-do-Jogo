@@ -46,7 +46,7 @@ export async function readBodyCapped(request: Pick<Request, "headers" | "body">,
 }
 
 export async function storePicture(
-  folder: "avatars" | "clubs",
+  folder: "avatars" | "clubs" | "games",
   owner: string,
   bytes: Uint8Array,
   rule: MediaImageRule,

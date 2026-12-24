@@ -1,4 +1,5 @@
 import { customGameLabels } from './labels';
+import type { MediaImageRule } from './media-image';
 import type { Game } from './types';
 
 export interface CustomGameInput {
@@ -16,6 +17,7 @@ export const CUSTOM_GAME_COVER_ENCODINGS: Array<[number, number]> = [
   [480, 0.7],
   [360, 0.65],
 ];
+export const CUSTOM_GAME_COVER_IMAGE: MediaImageRule = { maxBytes: 150_000, maxSide: 1280, encodings: CUSTOM_GAME_COVER_ENCODINGS };
 export const CUSTOM_GAME_COVER_FRAME = { width: 300, height: 400 } as const;
 export const CUSTOM_GAME_COVER_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export const CUSTOM_GAME_LIMITS = { title: 120, platform: 60, description: 1000 } as const;

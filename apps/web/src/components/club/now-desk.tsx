@@ -6,6 +6,7 @@ import { useClub } from "@/components/club-provider";
 import { useClubThreadId } from "@/components/club/club-chat";
 import { ConversationCard } from "@/components/club/club-cards";
 import { ClubStart } from "@/components/club/club-start";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { MeetingsPeek } from "@/components/club/meetings-peek";
 import { MonthCard } from "@/components/club/month-card";
 import { ShelfPeek } from "@/components/club/shelf-peek";
@@ -25,7 +26,7 @@ export function NowDesk({ onOpen, showConversation }: { onOpen: (tab: ClubDeskto
   const game = activeCycle?.game;
   return (
     <div className="space-y-5">
-      {game ? <MonthCard key={game.id} game={game} cycle={activeCycle} onOpenProgress={() => onOpen("membros")} /> : <ClubStart />}
+      {game ? <MonthCard key={game.id} game={game} cycle={activeCycle} onOpenProgress={() => onOpen("membros")} /> : <CyclesGate><ClubStart /></CyclesGate>}
       <div className="club-duo">
         {activeCycle && <VotingPeek month={activeCycle.month} onOpen={() => onOpen("votacao")} />}
         <MeetingsPeek onOpenAll={() => onOpen("encontros")} />

@@ -276,6 +276,19 @@ test('edição de nota usa compare-and-set e expõe a versão remota', async () 
   );
 });
 
+test('uma edição já gravada cuja resposta se perdeu não vira conflito ao ser reenviada', async () => {
+  const saved = localNote('member', 'game-1', { body: 'editada', updatedAt: '2026-09-10T11:00:00.000Z' });
+  const fake = fakeSupabase('member', {
+    game_notes: [{
+      id: saved.id, user_id: saved.userId, game_id: saved.gameId, body: saved.body, image_data_url: saved.imageDataUrl,
+      created_at: saved.createdAt, updated_at: '2026-09-10T11:00:00+00:00',
+    }],
+  });
+  const client = createNotesClient({ port: createSupabaseDataPort(fake.supabase) });
+  const resent = await client.update({ userId: 'member', isDemo: false, note: saved, expectedUpdatedAt: '2026-09-10T10:00:00.000Z' });
+  assert.equal(resent.body, 'editada');
+});
+
 test('nota demo mantém estado por conta e apaga apenas após confirmação local', async () => {
   const client = createNotesClient({ demo: true });
   const note = localNote('demo-user', 'hades', { id: 'demo-note' });

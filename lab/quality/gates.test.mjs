@@ -240,8 +240,8 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
     without("flow/hop4.json"),
     without("flow/state.json"),
     edit("flow/hop2.json", () => "{not json"),
-    editJson("flow/hop2.json", (value) => (value.body.memberCount = 2)),
-    editJson("flow/hop2.json", (value) => (value.body.sender = "")),
+    editJson("flow/hop2.json", (value) => (value.body.member_count = 2)),
+    editJson("flow/hop2.json", (value) => (value.body.inviter = { name: "Dona", avatar_url: null })),
     editJson("flow/state.json", (value) => (value.queriedAt = "2026-12-19T10:00:30.000Z")),
     editJson("flow/state.json", (value) => delete value.queriedAt),
   ];
@@ -268,7 +268,7 @@ test("contract: failed type check, recorded problem, other requests, edited or m
     editJson("contract/summary.json", (value) => value.problems.push("preview names another club")),
     editJson("contract/summary.json", (value) => value.cases.pop()),
     editJson("contract/summary.json", (value) => (value.cases[4].status = 404)),
-    editJson("contract/05-invitePreview.json", (value) => (value.body.memberCount = "1")),
+    editJson("contract/05-invitePreview.json", (value) => (value.body.member_count = "1")),
     editJson("contract/05-invitePreview.json", (value) => (value.status = 404)),
     edit("contract/typecheck/check.ts", () => "export {};\n"),
     without("contract/07-inviteAccept.json"),
@@ -388,7 +388,7 @@ test("contract: a response tsc accepts that is not what the run asked for", () =
   const cases = [
     ["contract/02-healthReady.json", (value) => (value.body.status = "unavailable")],
     ["contract/05-invitePreview.json", (value) => (value.body.club.name = "Outro")],
-    ["contract/05-invitePreview.json", (value) => (value.body.memberCount = null)],
+    ["contract/05-invitePreview.json", (value) => (value.body.member_count = null)],
     ["contract/05-invitePreview.json", (value) => (value.path = other)],
     ["contract/07-inviteAccept.json", (value) => (value.body = {})],
     ["contract/07-inviteAccept.json", (value) => (value.path = other)],

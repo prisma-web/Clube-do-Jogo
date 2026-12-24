@@ -97,7 +97,17 @@ export function InvitePage({ token }: { token: string }) {
                   )}
                 </View>
               ) : query.error ? (
-                <EmptyState icon="cloud-off" title="Não foi possível abrir o convite" message={errorText(query.error, 'Tente de novo.')} action={<Button variant="tinted" title="Tentar de novo" onPress={() => void query.refetch()} />} />
+                <EmptyState
+                  icon="cloud-off"
+                  title="Não foi possível abrir o convite"
+                  message={errorText(query.error, 'Tente de novo.')}
+                  action={
+                    <View className="items-center gap-2">
+                      {signedIn ? null : <Button title="Entrar ou criar conta" onPress={login} />}
+                      <Button variant="tinted" title="Tentar de novo" onPress={() => void query.refetch()} />
+                    </View>
+                  }
+                />
               ) : input && input.kind === 'code' && !signedIn ? (
                 <EmptyState
                   icon="key-round"

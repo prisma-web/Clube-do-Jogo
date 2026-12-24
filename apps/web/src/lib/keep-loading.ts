@@ -1,6 +1,6 @@
 const RETRY_MS = 4_000;
-const RELOAD_GAP_MS = 10 * 60_000;
-const LAST_RELOAD = "clube-do-jogo:chunk-reload-at";
+export const RELOAD_GAP_MS = 10 * 60_000;
+export const LAST_RELOAD = "clube-do-jogo:chunk-reload-at";
 
 const TYPED = ["textarea", "input:not([type])", ...["text", "search", "email", "password", "url", "tel", "number", "date"].map((type) => `input[type=${type}]`)].join();
 

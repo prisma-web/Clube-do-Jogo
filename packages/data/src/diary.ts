@@ -18,7 +18,7 @@ import { fetchAccountPreferences } from './account-preferences';
 import type { TablesInsert } from './supabase';
 import type { DatabasePort } from './port';
 
-export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
+export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id" as const;
 const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
 
 export interface DiaryGame {
@@ -181,18 +181,31 @@ export async function fetchFavorites(supabase: DatabasePort, userId: string, aud
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
 
+export const LIST_SUMMARY_COLUMNS = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))` as const;
+export type ListSummaryRow = GameList & { items: Array<GameRow & { position: number }> };
+
+export function listSummary({ items, ...list }: ListSummaryRow): ListSummary {
+  const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
+  return { ...list, item_count: ordered.length, covers: ordered.slice(0, 5).map((item) => item.game!) };
+}
+
 export async function fetchLists(supabase: DatabasePort, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
-  const columns = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`;
   const { data, error } = await (audience
-    ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(columns)
-    : supabase.from("game_lists").select(columns).eq("owner_id", ownerId)
+    ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(LIST_SUMMARY_COLUMNS)
+    : supabase.from("game_lists").select(LIST_SUMMARY_COLUMNS).eq("owner_id", ownerId)
   ).order("updated_at", { ascending: false });
   if (error) fail(error);
-  return ((data || []) as unknown as Array<GameList & { items: Array<GameRow & { position: number }> }>).map(({ items, ...list }) => {
-    const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
-    return { ...list, item_count: ordered.length, covers: ordered.slice(0, 5).map((item) => item.game!) };
-  });
+  return ((data || []) as unknown as ListSummaryRow[]).map(listSummary);
 }
+
+type ListItemRow = GameRow & { position: number; note: string | null };
+type ListRow = GameList & { items: ListItemRow[] | null };
+
+const listEntries = (items: ListItemRow[] | null): ListEntry[] =>
+  (items || [])
+    .filter((item) => item.game)
+    .sort((a, b) => a.position - b.position)
+    .map((item) => ({ game: item.game!, position: item.position, note: item.note }));
 
 export async function fetchListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
@@ -203,16 +216,29 @@ export async function fetchListDetail(supabase: DatabasePort, listId: string): P
   if (error?.code === "22P02") return null;
   if (error) fail(error);
   if (!data) return null;
-  const { items, ...list } = data as unknown as GameList & { items: Array<GameRow & { position: number; note: string | null }> };
+  const { items, ...list } = data as unknown as ListRow;
   const owner = await fetchPersonCard(supabase, list.owner_id).catch(() => null);
-  return {
-    list,
-    owner,
-    items: (items || [])
-      .filter((item) => item.game)
-      .sort((a, b) => a.position - b.position)
-      .map((item) => ({ game: item.game!, position: item.position, note: item.note })),
-  };
+  return { list, owner, items: listEntries(items) };
+}
+
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+export async function fetchPublicListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
+  const { data, error } = await supabase
+    .from("game_lists")
+    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS},description))`)
+    .eq("id", listId)
+    .eq("visibility", "public")
+    .retry(false)
+    .maybeSingle();
+  if (error) fail(error);
+  const row = data as unknown as ListRow | null;
+  const owner = await fetchPublicProfile(supabase, row?.owner_id ?? NOBODY);
+  if (!row || !owner?.can_view || owner.profile_locked) return null;
+  const { items, ...list } = row;
+  const shown = listEntries(items).filter(({ game }) => !game.custom_club_id);
+  if (items?.length && !shown.length) return null;
+  return { list, owner: personCard(owner), items: shown.map((entry, index) => ({ ...entry, position: index + 1 })) };
 }
 
 export const GAME_DESCRIPTIONS_BATCH = 100;
@@ -325,11 +351,11 @@ export async function fetchPublicProfile(supabase: DatabasePort, userId: string)
   return (data as PublicProfile | null) ?? null;
 }
 
+const personCard = ({ id, name, avatar_url, avatar_crop }: PublicProfile): PersonCard => ({ id, name: name || "Membro", avatar_url, avatar_crop: avatar_crop ?? null });
+
 export async function fetchPersonCard(supabase: DatabasePort, userId: string): Promise<PersonCard | null> {
   const profile = await fetchPublicProfile(supabase, userId);
-  return profile
-    ? { id: profile.id, name: profile.name || "Membro", avatar_url: profile.avatar_url, avatar_crop: profile.avatar_crop ?? null }
-    : null;
+  return profile && personCard(profile);
 }
 
 async function done(request: PromiseLike<{ error: unknown }>) {

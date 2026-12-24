@@ -11,6 +11,7 @@ import { ClubChat, useClubChat } from "@/components/club/club-chat";
 import { ClubMark } from "@/components/club/club-mark";
 import { ClubSettingsLink } from "@/components/club/club-settings-link";
 import { MeetingsTab } from "@/components/club/meetings-tab";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { MembersTab } from "@/components/club/members-tab";
 import { NowDesk } from "@/components/club/now-desk";
 import { QuietTabs } from "@/components/club/quiet-tabs";
@@ -75,7 +76,7 @@ export function ClubDesk() {
             shown === "agora" ? (
               <NowDesk onOpen={setTab} showConversation={!chat.fits} />
             ) : shown === "votacao" ? (
-              <VotingTab />
+              <CyclesGate><VotingTab /></CyclesGate>
             ) : shown === "encontros" ? (
               <MeetingsTab />
             ) : shown === "membros" ? (

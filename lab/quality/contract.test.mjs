@@ -14,10 +14,10 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 let folder = 0;
 const check = (cases) => typecheckResponses(join(scratch, String(folder++)), cases);
 
-const preview = { club: { name: "Clube" }, sender: "Dona", memberCount: 1 };
+const preview = { club: { name: "Clube", slug: "clube" }, member_count: 1, members: [], inviter: null, expires_at: null, membership: null, requires_email: false };
 const good = [
   { name: "preview", key: "invitePreview", status: 200, body: preview },
-  { name: "previewGone", key: "invitePreview", status: 404, body: { error: "Convite expirado ou revogado." } },
+  { name: "previewGone", key: "invitePreview", status: 410, body: { error: "Este convite expirou. Peça um novo." } },
   { name: "health", key: "health", status: 200, body: { status: "ok", catalogConfigured: true, billingEnabled: false } },
 ];
 
@@ -30,7 +30,7 @@ test("responses that match their contract entries pass", () => {
 test("an extra field, a wrong type, a missing field or an undeclared error status fails", () => {
   const bad = [
     { name: "extra", key: "invitePreview", status: 200, body: { ...preview, token: "leak" } },
-    { name: "wrongType", key: "invitePreview", status: 200, body: { ...preview, memberCount: "1" } },
+    { name: "wrongType", key: "invitePreview", status: 200, body: { ...preview, member_count: "1" } },
     { name: "missing", key: "health", status: 200, body: { status: "ok", catalogConfigured: true } },
     { name: "literal", key: "healthReady", status: 200, body: { status: "fine" } },
     { name: "status", key: "invitePreview", status: 418, body: { error: "teapot" } },
@@ -59,7 +59,7 @@ test("the audit command runs tsc again on the recorded bodies, whatever check.ts
     const path = "contract/05-invitePreview.json";
     const item = JSON.parse(files[path]);
     const before = declaration(item);
-    item.body = { completely: "broken", memberCount: "not-a-number" };
+    item.body = { completely: "broken", member_count: "not-a-number" };
     files[path] = JSON.stringify(item);
     files["contract/typecheck/check.ts"] = files["contract/typecheck/check.ts"].replace(before, declaration(item));
   });

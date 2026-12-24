@@ -43,7 +43,7 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   const { clubId } = useApp();
   const query = useClubBadges(clubId);
   if (query.isLoading) return own ? <Skeleton className="h-24 w-full rounded-card" /> : null;
-  if (query.error) return null;
+  if (query.isLoadingError) return null;
   const badges = query.data?.[userId] ?? [];
   if (!badges.length && !own) return null;
   return (

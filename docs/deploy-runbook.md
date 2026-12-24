@@ -9,36 +9,30 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 
 ## Conferir: o repositório não mostra se foi feito
 
-- [ ] `BACKUP_DB_URL` aponta para o `clube-app`, host direto, sem `-pooler`. Se não, o backup de toda noite copia o Supabase
-      congelado. Teste a restauração num branch **vazio** do Neon, porque o dump traz a extensão `pg_session_jwt`.
+- [ ] `BACKUP_DB_URL` aponta para o `clube-app`, host direto, sem `-pooler`. Há forte indício de que sim: o secret mudou no
+      corte, em 15/12/2026, e em 23/12 o dump encolheu logo depois de o CI e o workflow de capas escreverem no Neon. O log não
+      mostra o host.
+- [ ] A restauração foi testada num branch **vazio** do Neon. O dump traz a extensão `pg_session_jwt`, que um Postgres comum
+      não tem.
 - [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
       --remote --output ops.sql`, com permissão 600.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
 - [ ] O Worker não guarda mais `POSTGREST_SERVICE_ROLE_KEY` (`npx wrangler secret list`): apague, porque ignora o RLS.
 - [ ] `ops-identities.sql`, `ops-push.sql`, `email-map.json` e `report.json` saíram da máquina do corte.
 
-### Workflow de migrações no Neon (uma vez)
+### Migrações no Neon
 
-- [ ] Apague o segredo `SUPABASE_DB_URL` do ambiente `Production`: nada mais o lê.
-- [ ] Backup do dia: rode o workflow de backup e confirme o arquivo.
-- [ ] Segredo `NEON_DB_URL` no ambiente `Production`: conexão do `neondb_owner` com o banco `neondb` do `clube-app`,
-      host direto, sem `-pooler`: `gh secret set NEON_DB_URL --env Production` lê o valor sem mostrá-lo.
-- [ ] Opcional: segredo `NEON_API_KEY` (chave restrita ao projeto) no ambiente `Production` e variables
-      `NEON_PROJECT_ID` e `NEON_BRANCH_ID`. Com eles o workflow atualiza o cache de schema da Data API. Sem eles, ele
-      avisa, e alguém clica em **Refresh schema cache** na página Data API do console do Neon.
-- [ ] Opcional: segredo do repositório `NEON_DB_READONLY_URL`, de um papel só de leitura com `pg_read_all_data`, para o PR
-      mostrar o plano contra produção.
-- [ ] `gh workflow enable db-migrations.yml`.
-- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico. O resumo deve dizer
-      103 versões; se disser outro número, pare antes do passo seguinte. Ele também mostra
-      o endpoint: confira que é o mesmo `ep-…` de `NEXT_PUBLIC_NEON_DATA_API_URL` antes de seguir.
-- [ ] `gh workflow run db-migrations.yml`. Aplica tudo que é mais novo que `20261214050100`. A tabela do resumo deve mostrar as
-      mesmas contagens antes e depois.
+O histórico foi criado em 23/12/2026 e cada merge aplica o que falta. Ainda opcional:
+
+- [ ] Segredo `NEON_API_KEY` (chave restrita ao projeto) no ambiente `Production` e variables `NEON_PROJECT_ID` e
+      `NEON_BRANCH_ID`: o workflow atualiza o cache de schema da Data API. Sem eles, clique em **Refresh schema cache** na
+      página Data API do console do Neon depois de cada migração que mude tabela ou função.
+- [ ] Segredo do repositório `NEON_DB_READONLY_URL`, de um papel só de leitura com `pg_read_all_data`: o PR mostra o plano
+      contra produção.
 
 ## Até 14/01/2027: Supabase congelado
 
 Uma vez por semana:
-
 
 ```sh
 curl -s "$SUPABASE_URL/rest/v1/games?select=id&limit=1" -H "apikey: $SUPABASE_ANON_KEY"
@@ -125,6 +119,28 @@ recusa estas opções.
 
 O Worker não é publicado pelo CI: publique à mão depois do merge.
 
+**Token da Cloudflare.** Os comandos `npx wrangler` contra a produção usam um token de API próprio, só deste Worker:
+
+- **Onde fica:** 1Password, cofre `Clube do Jogo`, item `Clube do Jogo - Cloudflare API Token (deploy cf-api)`, campo
+  `credential`. Na Cloudflare ele se chama `clube-cf-api-deploy-2027-03`, no login do dono da conta
+  (My Profile → API Tokens). Nenhum workflow do GitHub usa este token.
+- **Vence em 23/03/2027.** Troque até 13/03/2027. O Worker publicado segue no ar depois do vencimento; só os comandos
+  `wrangler` param.
+- **Permissões:** na conta, Workers Scripts Edit (publicar, segredos, crons e rollback), D1 Edit (migrações e consultas) e
+  Account Settings Read (o `wrangler` achar a conta); na zona `prismasoft.net`, e só nela, Workers Routes Edit (domínio
+  próprio). Sem R2: as imagens e o backup têm chaves separadas.
+- **Uso:** leia o valor direto para o ambiente, sem imprimir nem gravar em arquivo, e rode `unset CLOUDFLARE_API_TOKEN` no
+  fim. O `CLOUDFLARE_ACCOUNT_ID` sai de `npx wrangler whoami`.
+
+  ```sh
+  item=$(op item get "Clube do Jogo - Cloudflare API Token (deploy cf-api)" --vault "Clube do Jogo" --format json | jq -r .id)
+  export CLOUDFLARE_API_TOKEN="$(op read "op://Clube do Jogo/$item/credential")"
+  ```
+
+- **Troca:** crie outro com as mesmas permissões e 90 dias de validade, salve no mesmo item do 1Password e teste só com
+  leitura: `npx wrangler whoami`, `npx wrangler versions list --name clube-do-jogo-api` e
+  `npx wrangler d1 migrations list OPS_DB --remote`. Só então revogue o antigo e atualize aqui o nome e a data.
+
 - [ ] **Configuração de produção.** O `wrangler.jsonc` do repositório, que é público, não traz o domínio nem o id do D1.
       Publicado com ele, o Worker liga o endereço `workers.dev` e as prévias e não declara o domínio próprio. Em
       `apps/cf-api`, com `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no ambiente e `D1_ID` copiado de
@@ -145,6 +161,11 @@ O Worker não é publicado pelo CI: publique à mão depois do merge.
 - [ ] `npm run deploy --workspace @clube-do-jogo/cf-api`. Anote antes a versão atual (`npx wrangler deployments list --config
       wrangler.prod.jsonc`), para voltar com `npx wrangler rollback <versão>`. Confira o JWKS, `/health` e uma linha de cron.
 - [ ] O lembrete diário de votos (cron `0 22`) só vai ao ar depois da migração `20261223120000`. Confira o log das 22:00 UTC.
+- [ ] **Limite de tempo na renovação da sessão.** Publique o Worker antes do merge do site e antes da versão do app que
+      leva o limite. O Worker novo atende o site e os apps antigos. O contrário não vale: o site novo desiste de esperar em
+      8 s e repete o pedido, e o Worker antigo encerra a sessão de quem repete um token já trocado depois de 10 s. Pelo
+      mesmo motivo, para voltar atrás, reverta o site antes do Worker. Depois que a versão do app com o limite sair, não
+      volte o Worker para antes desta: corrija para a frente. Não há migração do D1.
 
 ### Em alta: mover do GitHub para o Worker (pendente)
 
@@ -251,6 +272,22 @@ mostra, porque a comparação é exata.
       Confirme que `results` traz exatamente uma linha, com o `user_id` esperado. Com `"results": []` nada mudou: o
       `user_id` está errado, não foi exportado ou já está ligado a uma conta Google.
 - [ ] Peça para a pessoa entrar com "Continuar com Google" e confirme que ela vê os clubes e o diário de antes.
+
+## Capas personalizadas em arquivo (`20261223150000_custom_game_cover_files.sql`)
+
+Uma capa de jogo personalizado ia inteira, em base64, dentro de `games.image_url`, e viajava em toda leitura do jogo
+(num ranking de 64 jogos, uma única capa era 70% da resposta). A migração só passa a aceitar também um link
+`…/games/<id do jogo>/<sha256>.<ext>`, que apenas o serviço grava (`link_custom_game_cover`). Nenhuma linha muda na
+migração. O site e os apps instalados seguem enviando a capa em base64; o workflow **Custom covers** a move para o R2
+a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse meio-tempo.
+
+- [ ] Backup antes do merge: a primeira execução do workflow troca o texto das capas atuais.
+- [ ] Depois do deploy e do `db-migrations.yml`, recarregue o cache da Data API e rode o workflow **Custom covers** à
+      mão. Ele termina com `HTTP 200 {"moved":N,"skipped":0}`; `skipped` é capa que não é PNG, JPEG ou WebP válido, que
+      fica como está, ou capa trocada durante o envio, que vai na execução seguinte. Rodado antes da migração, ele falha sem mudar nada.
+- [ ] Confira: `select count(*) from games where custom_club_id is not null and image_url like 'data:%'` volta 0.
+- [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
+      continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
 
 ## Catálogo
 

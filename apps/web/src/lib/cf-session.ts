@@ -5,7 +5,7 @@ export type CfSessionChange =
   | { status: "unavailable"; error: unknown };
 
 export function watchCfSession(
-  auth: Pick<CfAuthPort, "onChange" | "session">,
+  auth: Pick<CfAuthPort, "onChange" | "session" | "retry">,
   listener: (change: CfSessionChange) => void,
 ): () => void {
   let stopped = false;
@@ -41,10 +41,14 @@ export function watchCfSession(
   };
 
   function restore() {
+    ask(auth.retry);
+  }
+
+  function ask(session: CfAuthPort["session"]) {
     if (stopped || restoring) return;
     restoring = true;
     const since = changes;
-    auth.session().then(
+    session().then(
       (session) => {
         restoring = false;
         if (!stopped && since === changes) known("INITIAL_SESSION", session);
@@ -62,7 +66,7 @@ export function watchCfSession(
     if (event === "INITIAL_SESSION" && !session) return;
     known(event, session);
   });
-  restore();
+  ask(auth.session);
   return () => {
     stopped = true;
     wait(false);

@@ -105,7 +105,7 @@ Preferência declarada: trailer ausente a trailer errado.
 - **Horizontal ou quadrada.** A arte aparece inteira sobre uma cópia ampliada, desfocada e
   escurecida, com vinheta. O logo nunca é cortado. Vale para proporção acima de ~5:6.
 - **Sem prop nova nos usos.** A URL local da capa leva dicas na query: `editions=N` e
-  `fit=contain` (`apps/web/src/lib/catalog-cover.ts`). As capas das edições saem da mesma rota,
+  `fit=contain` (`packages/domain/src/catalog-cover.ts`). As capas das edições saem da mesma rota,
   `/api/local-catalog/<id>/cover?edition=<posição|hash>`, e por isso as regras do proxy para capas
   já valem para elas. Quem ignora a query recebe a capa principal. A prop opcional `editions`
   existe para uso direto. Para arte remota sem dica, a proporção é medida ao carregar.

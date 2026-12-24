@@ -3749,6 +3749,10 @@ export type Database = {
         Args: { check_edition_year: number }
         Returns: boolean
       }
+      link_custom_game_cover: {
+        Args: { cover_url: string; inline_md5: string; target_game: string }
+        Returns: boolean
+      }
       list_club_invites: {
         Args: { include_inactive?: boolean; target_club: string }
         Returns: Json

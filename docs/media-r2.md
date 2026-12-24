@@ -46,6 +46,7 @@ Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
 | `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
 | `avatars/<id da conta>/<sha256>.w160.webp`, `.w320.webp` | variantes do avatar: os mesmos dois e `scripts/media/catalog-variants.mjs` |
 | `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
+| `games/<id do jogo>/<sha256>.<webp\|jpg\|png>` | capa de jogo personalizado: `POST /api/media/custom-covers`, a cada 6 horas pelo workflow **Custom covers** |
 
 No bucket privado, com `Cache-Control: private, max-age=31536000, immutable`:
 
@@ -94,7 +95,7 @@ que faltam sem gravar, e com `-- --execute` cria só essas (`--limit N`, `--conc
 - `apps/web/src/lib/media-s3.ts`: cliente S3 mínimo sobre `aws4fetch` (assinatura SigV4): `put`
   (com `x-amz-content-sha256`, que o R2 confere), `head`, `delete` e `presign` (GET/PUT, até 7 dias).
   URLs path-style, aceitas pelo R2 e pelo Supabase Storage.
-- `apps/web/src/lib/media-image.ts`: regras e verificação pelo conteúdo, não pelo `Content-Type`:
+- `packages/domain/src/media-image.ts`: regras e verificação pelo conteúdo, não pelo `Content-Type`:
   tipo pelos bytes iniciais (WebP, JPEG, PNG) e dimensões pelo cabeçalho, sem decodificar.
   Avatar: até 512 px e 200 KB. Foto de clube: até 1280 px e 435 KB (as mesmas da data URL de antes).
 - `apps/web/src/lib/media.ts` (só servidor): `storePicture` verifica, faz `HEAD` e grava se faltar.

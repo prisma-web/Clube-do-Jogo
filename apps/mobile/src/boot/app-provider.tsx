@@ -42,6 +42,7 @@ export interface MfaChallenge {
 
 interface SessionState {
   ready: boolean;
+  sessionUnavailable: boolean;
   userId: string | null;
   mfaChallenge: MfaChallenge | null;
   profile: Profile | null;
@@ -72,11 +73,16 @@ export interface AppContextValue extends SessionState {
   signOut(): Promise<void>;
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
-  recheckSession(): void;
+  recheckSession(): Promise<void>;
   showSavedProfile(profile: Profile): void;
 }
 
 const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
+
+interface SessionRead {
+  loaded: ClubSessionLoad;
+  cyclesFailure: { error: unknown } | null;
+}
 
 const AppContext = React.createContext<AppContextValue | null>(null);
 
@@ -105,6 +111,7 @@ function initialState(): SessionState {
   const month = monthKey();
   return {
     ready: false,
+    sessionUnavailable: false,
     userId: null,
     mfaChallenge: null,
     profile: null,
@@ -149,7 +156,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const sessionEpochRef = useRef(0);
   const generationRef = useRef(0);
   const stateRef = useRef(state);
-  const recheckRef = useRef<() => void>(() => undefined);
+  const recheckRef = useRef<() => Promise<void>>(async () => undefined);
   const cancelRestoreRef = useRef<() => void>(() => undefined);
   const authSource = getMobileAuthSource();
   const supabase = authSource?.kind === 'cloudflare' ? null : getMobileSupabaseClient();
@@ -162,13 +169,14 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     hold.apply(hold.network && !held);
   }, []);
 
-  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
+  const readClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<SessionRead> => {
     const epoch = sessionEpochRef.current;
     const readScope = (clubId: string | null) => {
       const client = dataClientFor(clubId);
+      const cyclesRead = clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES);
       return Promise.all([
         client.readSessionProfile(userId, false),
-        clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES),
+        cyclesRead.then((cycles) => ({ cycles, failure: null }), (error: unknown) => ({ cycles: null, failure: { error } })),
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
@@ -180,16 +188,23 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const clubs = await clubsRead;
     const club = chooseActiveClub(clubs, storedClubId);
     const clubId = club?.id || null;
-    const [account, cycleState, storedMonth] = guessed && clubId === storedClubId ? await guessed : await readScope(clubId);
-    return {
+    const [account, { cycles, failure }, storedMonth] = guessed && clubId === storedClubId ? await guessed : await readScope(clubId);
+    const loaded = {
       profile: account.profile,
       isAdmin: account.isAdmin,
       clubRole: account.clubRole,
       clubs,
       clubId,
-      ...resolveCycleSelection(club ? cycleState : null, storedMonth),
+      ...resolveCycleSelection(club ? cycles : null, storedMonth),
     };
+    return { loaded, cyclesFailure: failure };
   }, [dataClientFor, queryClient]);
+
+  const loadClubSession = useCallback(async (...request: Parameters<typeof readClubSession>): Promise<ClubSessionLoad> => {
+    const { loaded, cyclesFailure } = await readClubSession(...request);
+    if (cyclesFailure) throw cyclesFailure.error;
+    return loaded;
+  }, [readClubSession]);
 
   const rememberSession = useCallback((userId: string, loaded: ClubSessionLoad) => {
     try {
@@ -273,6 +288,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       rememberSession(userId, loaded);
       setState(current => ({
         ready: true,
+        sessionUnavailable: false,
         switchingClubId: null,
         userId,
         mfaChallenge: null,
@@ -316,6 +332,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (mounted) setState(current => ({
         ...current,
         ready: Boolean(seeded),
+        sessionUnavailable: false,
         userId,
         mfaChallenge: null,
         profile: null,
@@ -331,9 +348,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     };
     const loadSession = async (userId: string, generation: number, seeded: ClubSessionLoad | null) => {
       try {
-        const loaded = await loadClubSession(userId, null);
+        const { loaded, cyclesFailure } = await readClubSession(userId, null);
+        if (cyclesFailure && seeded) throw cyclesFailure.error;
         if (!mounted || generation !== generationRef.current) return;
         applyLoaded(userId, loaded, seeded);
+        if (cyclesFailure) retrySeededLoad(userId, generation, loaded);
       } catch (error) {
         if (!mounted || generation !== generationRef.current) return;
         if (seeded) {
@@ -344,6 +363,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       }
     };
     const hydrate = async (session: SourceSession | null) => {
+      if (!session && stateRef.current.isDemo) return;
       const request = ++hydrateRequest;
       const mfaPending = session ? await session.mfaPending() : false;
       if (!mounted || request !== hydrateRequest) return;
@@ -401,22 +421,21 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         void hydrate(session);
       }, 0);
     };
-    recheckRef.current = () => {
-      void authSource.read()
-        .then(({ session, error }) => { if (!error) scheduleHydrate(session); })
+    recheckRef.current = () =>
+      authSource.read({ again: true })
+        .then(({ session, error }) => { if (mounted && !error) scheduleHydrate(session); })
         .catch(() => undefined);
-    };
     const stopListening = authSource.onChange(session => {
       initialSessionGate.observeAuthEvent();
       scheduleHydrate(session);
     });
     const failRestore = (error: unknown) => {
       restoreFailed = authSource.kind === 'cloudflare';
-      if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
+      if (mounted) setState(current => ({ ...current, ready: true, sessionUnavailable: restoreFailed, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
     };
     const stopRetryRestore = onReconnectOrForeground(() => {
       if (!restoreFailed) return;
-      void authSource.read()
+      void authSource.read({ again: true })
         .then(({ session, error }) => {
           if (mounted && restoreFailed && !error) scheduleHydrate(session);
         })
@@ -441,12 +460,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       generationRef.current += 1;
       stopListening();
       stopRetryRestore();
-      recheckRef.current = () => undefined;
+      recheckRef.current = async () => undefined;
       cancelRestoreRef.current = () => undefined;
       holdQueries(false);
       stopRefresh();
     };
-  }, [authSource, dropQueries, forgetStoredQueries, holdQueries, loadClubSession, rememberSession]);
+  }, [authSource, dropQueries, forgetStoredQueries, holdQueries, loadClubSession, readClubSession, rememberSession]);
 
   const setSelectedMonth = useCallback((month: string) => {
     const current = stateRef.current;
@@ -496,7 +515,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (generation === generationRef.current) setState(previous => ({ ...previous, switchingClubId: null }));
     };
     const loaded = await loadClubSession(userId, clubId).catch((reason: unknown) => {
-      if (generation === generationRef.current) setState(previous => ({ ...previous, ...before, switchingClubId: null }));
+      if (generation === generationRef.current) {
+        generationRef.current = generation - 1;
+        setState(previous => ({ ...previous, ...before, switchingClubId: null }));
+      }
       throw reason;
     });
     if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return settle();
@@ -583,6 +605,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const selectedMonth = cycleState.activeMonth || cycleState.months[0] || monthKey();
     setState({
       ready: true,
+      sessionUnavailable: false,
       switchingClubId: null,
       userId: 'demo-user',
       mfaChallenge: null,
