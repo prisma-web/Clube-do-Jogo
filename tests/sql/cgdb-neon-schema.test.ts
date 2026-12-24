@@ -10,6 +10,7 @@ const BASE = process.env.LOCAL_DB_URL ?? '';
 const SCHEMA_DIR = new URL('../../infra/catalog-db/neon/', import.meta.url);
 const MIGRATED_DB = `cdj_cgdb_migrated_${process.pid}`;
 const NEON_DB = `cdj_cgdb_neon_${process.pid}`;
+const NEON_ONLY_GRANTS = ['catalog_id', 'game_id', 'previous_game', 'reverted_at'].map((column) => `production_game_links.${column}:catalog_app:SELECT`);
 const FILLER = 8000;
 const id = (group: number, n: number) => `00000000-0000-4000-97${String(group).padStart(2, '0')}-${String(n).padStart(12, '0')}`;
 const ZELDA = id(1, 1);
@@ -80,6 +81,11 @@ async function structure(db: pg.Client) {
       JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cgdb'`),
     grants: await list(`SELECT c.relname || ':' || r.rolname || ':' || x.privilege_type AS key
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(c.relacl) x JOIN pg_roles r ON r.oid = x.grantee
+      WHERE n.nspname = 'cgdb' AND r.rolname LIKE 'catalog%'
+      UNION ALL
+      SELECT c.relname || '.' || a.attname || ':' || r.rolname || ':' || x.privilege_type
+      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace,
+           aclexplode(a.attacl) x JOIN pg_roles r ON r.oid = x.grantee
       WHERE n.nspname = 'cgdb' AND r.rolname LIKE 'catalog%'`),
   };
   await db.query('RESET search_path');
@@ -108,10 +114,10 @@ after(async () => {
 });
 
 describe('infra/catalog-db/neon', () => {
-  test('builds the same tables, constraints, indexes and grants as the cgdb migrations, also when applied again', async () => {
+  test('builds the same tables, constraints, indexes and grants as the cgdb migrations plus the visitor grant, also when applied again', async () => {
     await applyNeonFiles();
     const [from, to] = await Promise.all([structure(migrated), structure(neon)]);
-    assert.deepEqual(to, from);
+    assert.deepEqual(to, { ...from, grants: [...from.grants, ...NEON_ONLY_GRANTS].sort() });
     for (const index of ['catalog_index_title_words', 'catalog_index_alias_words', 'catalog_index_title_initials', 'published_games_rating', 'published_games_release_end'])
       assert.ok(to.indexes.some((definition) => definition.includes(` ${index} `)), index);
   });

@@ -19,8 +19,9 @@ host (not `-pooler`):
 ```
 
 `tests/sql/cgdb-neon-schema.test.ts` applies them to a throwaway Postgres 17 and checks that they build the same
-`cgdb` schema as `supabase/migrations`, that searches use the indexes and that `catalog_web` can do only what the site
-needs (`bash tests/sql/run-throwaway.sh tests/sql/cgdb-neon-schema.test.ts`).
+`cgdb` schema as `supabase/migrations` plus the visitors' `SELECT` on `production_game_links`, that searches use the
+indexes and that `catalog_web` can do only what the site needs
+(`bash tests/sql/run-throwaway.sh tests/sql/cgdb-neon-schema.test.ts`).
 
 ## Production
 
@@ -46,17 +47,23 @@ needs (`bash tests/sql/run-throwaway.sh tests/sql/cgdb-neon-schema.test.ts`).
    `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and
    `UPDATE (demand)` on `catalog_index`. It also reads four columns of `production_game_links`, which give signed-out
    visitors the club's ids for the old games. Every other `cgdb` table, column and write answers `42501`.
-2. Apply the files above, then copy the rows from the current `clube-cgdb`, with catalog loads stopped. Rows that
-   already exist in the new database make the copy fail and roll back; nothing is ever emptied.
+2. Apply the files above, then copy the rows from the current `clube-cgdb`, both URLs as the owner on the direct host,
+   with `pg_dump` 17 or newer. First stop catalog loads, `catalog:link-production`, `catalog:release-dates` and
+   `map-catalog`. The site keeps writing requests for games (`catalog_jobs`, `catalog_demand`, `catalog_index.demand`)
+   to the old database until step 3 is live, and those written after the dump are lost: do both in a quiet hour. Rows
+   that already exist in the new database make the copy fail and roll back; nothing is ever emptied.
 
    ```sh
-   pg_dump "$CURRENT_CGDB_URL" --data-only --schema=cgdb -f cgdb-data.sql &&
-     psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f cgdb-data.sql &&
+   DUMP="$(mktemp)"
+   pg_dump "$CURRENT_CGDB_URL" --data-only --schema=cgdb -f "$DUMP" &&
+     psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f "$DUMP" &&
      psql "$TARGET_DATABASE_URL" -X -c 'ANALYZE'
+   rm -f "$DUMP"
    ```
 
-   If the current database is gone, restore it in Neon first. `npm run catalog:load-cgdb` alone rebuilds only
-   `catalog_index`, `published_games` and `external_game_ids`, without the club's links.
+   The daily backup does not cover `clube-cgdb`. If it is gone, the only full recovery is Neon's own restore, within
+   the project's history window. `npm run catalog:load-cgdb` alone rebuilds only `catalog_index`, `published_games` and
+   `external_game_ids`, without the club's links.
 3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
    (`ep-…-pooler.<region>.aws.neon.tech`, `sslmode=verify-full`) and redeploy.
 
