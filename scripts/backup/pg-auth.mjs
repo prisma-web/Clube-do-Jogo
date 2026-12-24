@@ -73,7 +73,7 @@ export function redactConnection(text, databaseUrl) {
     return withoutAddresses;
   }
   const { values } = parseLibpqQuery(url.search);
-  const hosts = [url.hostname, values.get("host"), values.get("hostaddr")].filter(Boolean);
+  const hosts = [url.hostname, values.get("host"), values.get("hostaddr")].filter(Boolean).flatMap((host) => host.split(","));
   const endpoints = hosts.map((host) => host.split(".")[0]);
   const users = [decodeURIComponent(url.username), values.get("user")];
   return [...hosts, ...endpoints, ...endpoints.map((name) => name.replace(/-pooler$/, "")), ...users]

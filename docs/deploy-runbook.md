@@ -57,6 +57,9 @@ nenhum backup abre: confira que há uma cópia no 1Password.
       congelado, não for o `clube-app` ou não tiver `app_migrations.history`. No log, `database` traz a migração mais nova do banco e a do
       repositório (`newestInDatabase`, `newestInRepo`), `inStep` e `pooled` (tem que ser `false`). Com `inStep: false` o dump é salvo, nada
       antigo é apagado e o workflow fica vermelho: veja se o **Database migrations** falhou ou se o secret aponta para uma cópia parada.
+      Esse dump vira o mais novo: enquanto a causa não estiver clara, restaure com `--key`, não com `--latest`.
+- `inStep: true` descarta o Supabase e qualquer cópia anterior à última migração. Um branch do Neon criado depois dela ainda passaria,
+      até a migração seguinte.
 - Outras formas de restaurar: `npm run db:restore-backup -- --list` mostra os backups, `--key <chave>` escolhe um e
       `--latest --out clube.dump` só baixa e decifra (permissão 600). Um arquivo alterado ou a chave errada param antes do
       `pg_restore`, e um `--out` que já existe fica como estava. A senha do banco vai ao `pg_dump`/`pg_restore` por um
@@ -66,32 +69,18 @@ nenhum backup abre: confira que há uma cópia no 1Password.
 
 ### Ensaio de restauração
 
-Nunca restaure sobre o banco vivo. O ensaio usa um banco novo e vazio dentro de um branch descartável: o branch traz os papéis que as
-policies citam e uma cópia do `neondb` para comparar, sem abrir conexão com produção. Precisa de `NEON_API_KEY`,
-`NEON_PROJECT_ID`, `BACKUP_ENCRYPTION_KEY`, `MEDIA_S3_ENDPOINT`, `MEDIA_PRIVATE_BUCKET`, `MEDIA_PRIVATE_ACCESS_KEY_ID` e
-`MEDIA_PRIVATE_SECRET_ACCESS_KEY` no ambiente, e do `psql` e `pg_restore` 17 ou mais novos.
+Nunca restaure sobre o banco vivo. Com `NEON_API_KEY`, `NEON_PROJECT_ID`, `BACKUP_ENCRYPTION_KEY`, `MEDIA_S3_ENDPOINT`,
+`MEDIA_PRIVATE_BUCKET`, `MEDIA_PRIVATE_ACCESS_KEY_ID` e `MEDIA_PRIVATE_SECRET_ACCESS_KEY` no ambiente, e o `neonctl`, o `psql` e o
+`pg_restore` (17 ou mais novos) no `PATH`:
 
 ```sh
-umask 077; set -euo pipefail
-dir=$(mktemp -d); branch="restore-drill-$(date -u +%Y%m%d%H%M)"
-neon() { npx --yes neonctl "$@" --project-id "$NEON_PROJECT_ID"; }
-at=<instante do backup, do nome do arquivo, como 2026-12-23T11:14:46Z>
-neon branches create --name "$branch" --parent "$at" \
-  --expires-at "$(node -p 'new Date(Date.now() + 864e5).toISOString()')" > /dev/null
-neon databases create --name restore_drill --owner-name neondb_owner --branch "$branch" > /dev/null
-neon connection-string "$branch" --database-name neondb --role-name neondb_owner > "$dir/source"
-neon connection-string "$branch" --database-name restore_drill --role-name neondb_owner > "$dir/target"
-RESTORE_DB_URL=$(cat "$dir/target") npm run db:restore-backup -- --latest
-for side in source target; do
-  psql "$(cat "$dir/$side")" -X -q -A -t -v ON_ERROR_STOP=1 -f scripts/backup/table-fingerprints.sql > "$dir/$side.txt"
-done
-diff "$dir/source.txt" "$dir/target.txt" && echo "iguais: $(wc -l < "$dir/target.txt") tabelas"
-neon branches delete "$branch"; rm -rf "$dir"
+npm run db:restore-drill
 ```
 
-`table-fingerprints.sql` só mostra nome da tabela, número de linhas e um hash do conteúdo. O branch expira sozinho em 24 h se algo falhar
-antes do `delete`. Se o Neon recusar `--parent` por passar da janela
-de histórico, crie o branch sem ele e aceite diferenças só nas tabelas que mudaram depois do backup.
+O script cria um branch do Neon no instante do backup mais novo (`--key <chave>` escolhe outro), restaura num banco novo e vazio dentro
+dele, compara cada tabela com a cópia do `neondb` que o branch traz e apaga o branch, também quando algo falha. Se o processo for morto, o
+branch expira em 24 h. A saída só tem nomes de tabela e contagens. Se o Neon recusar o instante por passar da janela de histórico, use
+`--from-now` e aceite diferenças só nas tabelas que mudaram depois do backup.
 
 ## Imagens de anotação no R2 (pendente)
 
