@@ -268,7 +268,7 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
     (choice: VoteChoice | null, sent: boolean, vx: number, vy: number) => {
       threw.current = sent;
       if (onRelease(gameId, choice)) {
-        if (sent && quickCardPassAudible(vx, vy)) playDeckSound('pass');
+        if (sent && !reduced && quickCardPassAudible(vx, vy)) playDeckSound('pass');
         return;
       }
       if (!sent) return;
@@ -277,7 +277,7 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
       x.set(withSpring(0, SETTLE));
       y.set(withSpring(0, SETTLE));
     },
-    [gameId, onRelease, thrown, x, y],
+    [gameId, onRelease, reduced, thrown, x, y],
   );
 
   const pan = usePanGesture({
