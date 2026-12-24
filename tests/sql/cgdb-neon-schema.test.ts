@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { after, before, describe, test } from 'node:test';
+import pg from 'pg';
+import { catalogSearchSql } from '../../apps/web/src/lib/catalog-search-sql';
+import { productionLinksSql } from '../../apps/web/src/lib/visitor-catalog';
+
+const BASE = process.env.LOCAL_DB_URL ?? '';
+const SCHEMA_DIR = new URL('../../infra/catalog-db/neon/', import.meta.url);
+const MIGRATED_DB = `cdj_cgdb_migrated_${process.pid}`;
+const NEON_DB = `cdj_cgdb_neon_${process.pid}`;
+const FILLER = 8000;
+const id = (group: number, n: number) => `00000000-0000-4000-97${String(group).padStart(2, '0')}-${String(n).padStart(12, '0')}`;
+const ZELDA = id(1, 1);
+const ZERO = id(1, 2);
+const MEMBER = id(5, 1);
+
+function urlFor(database: string, user?: string) {
+  const url = new URL(BASE);
+  url.pathname = `/${database}`;
+  if (user) url.username = user;
+  return url.toString();
+}
+
+const admin = new pg.Client({ connectionString: urlFor('template1') });
+let migrated: pg.Client;
+let neon: pg.Client;
+
+async function createMigratedFromTemplate() {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await admin.query(`CREATE DATABASE ${MIGRATED_DB} TEMPLATE postgres`);
+      return;
+    } catch (error) {
+      if (attempt >= 20 || (error as { code?: string }).code !== '55006') throw error;
+      await sleep(250);
+    }
+  }
+}
+
+async function applyNeonFiles() {
+  await neon.query('BEGIN');
+  for (const name of readdirSync(SCHEMA_DIR).filter((file) => file.endsWith('.sql')).sort())
+    await neon.query(readFileSync(new URL(name, SCHEMA_DIR), 'utf8'));
+  await neon.query('COMMIT');
+}
+
+async function seed() {
+  await neon.query(`
+    INSERT INTO cgdb.catalog_index(id, title, aliases, popularity, demand, priority, created_at)
+    SELECT ('00000000-0000-4000-9799-' || lpad(g::text, 12, '0'))::uuid, 'Catalog Filler Title ' || g,
+           CASE WHEN g % 7 = 0 THEN ARRAY['Filler Alias ' || g] ELSE ARRAY[]::text[] END,
+           (g % 13)::numeric / 7, g % 5, g % 100, timestamptz '2026-01-01 00:00:00+00' + g * interval '1 minute'
+    FROM generate_series(1, ${FILLER}) g`);
+  await neon.query(`
+    INSERT INTO cgdb.catalog_index(id, title, aliases, priority) VALUES
+      ($1, 'The Legend of Zelda: Breath of the Wild', ARRAY['BOTW', 'Zelda BOTW'], 95),
+      ($2, 'Quest of Zero', '[0:1]={Zerobased Saga,Firstslot Saga}', 50)`, [ZELDA, ZERO]);
+  await neon.query(`
+    INSERT INTO cgdb.published_games(id, payload, revision, published_at, listed)
+    SELECT id, jsonb_build_object('id', id, 'title', title, 'release_year', 2000 + (priority::int % 25)),
+           1, created_at, priority::int % 11 <> 0
+    FROM cgdb.catalog_index`);
+  await neon.query('ANALYZE cgdb.published_games, cgdb.catalog_index');
+}
+
+async function structure(db: pg.Client) {
+  await db.query('SET search_path = pg_catalog');
+  const list = async (sql: string) => (await db.query(sql)).rows.map((row) => row.key as string).sort();
+  const result = {
+    columns: await list(`SELECT c.relname || '.' || a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull || ':' ||
+        coalesce(pg_get_expr(d.adbin, d.adrelid), '') || ':' || a.attgenerated::text || ':' || a.attidentity::text AS key
+      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+      WHERE n.nspname = 'cgdb' AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped`),
+    constraints: await list(`SELECT c.relname || ':' || con.conname || ':' || pg_get_constraintdef(con.oid) AS key
+      FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cgdb'`),
+    indexes: await list(`SELECT pg_get_indexdef(i.indexrelid) AS key FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cgdb'`),
+    grants: await list(`SELECT c.relname || ':' || r.rolname || ':' || x.privilege_type AS key
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(c.relacl) x JOIN pg_roles r ON r.oid = x.grantee
+      WHERE n.nspname = 'cgdb' AND r.rolname LIKE 'catalog%'`),
+  };
+  await db.query('RESET search_path');
+  return result;
+}
+
+before(async () => {
+  assert.ok(BASE, 'LOCAL_DB_URL points at the throwaway Postgres');
+  await admin.connect();
+  await createMigratedFromTemplate();
+  await admin.query(`CREATE DATABASE ${NEON_DB}`);
+  migrated = new pg.Client({ connectionString: urlFor(MIGRATED_DB) });
+  neon = new pg.Client({ connectionString: urlFor(NEON_DB) });
+  await migrated.connect();
+  await neon.connect();
+  await applyNeonFiles();
+  await seed();
+});
+
+after(async () => {
+  await migrated?.end().catch(() => undefined);
+  await neon?.end().catch(() => undefined);
+  await admin.query(`DROP DATABASE IF EXISTS ${MIGRATED_DB} WITH (FORCE)`).catch(() => undefined);
+  await admin.query(`DROP DATABASE IF EXISTS ${NEON_DB} WITH (FORCE)`).catch(() => undefined);
+  await admin.end();
+});
+
+describe('infra/catalog-db/neon', () => {
+  test('builds the same tables, constraints, indexes and grants as the cgdb migrations, also when applied again', async () => {
+    await applyNeonFiles();
+    const [from, to] = await Promise.all([structure(migrated), structure(neon)]);
+    assert.deepEqual(to, from);
+    for (const index of ['catalog_index_title_words', 'catalog_index_alias_words', 'catalog_index_title_initials', 'published_games_rating', 'published_games_release_end'])
+      assert.ok(to.indexes.some((definition) => definition.includes(` ${index} `)), index);
+  });
+
+  test('searches the catalog through the search indexes with the default planner', async () => {
+    type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
+    const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+    await neon.query('BEGIN');
+    try {
+      await neon.query('SET LOCAL search_path = cgdb, extensions');
+      for (const query of ['zelda', 'gta', 'hades 2', 'zerobased']) {
+        const { text, values } = catalogSearchSql(query, {});
+        const plan = nodes((await neon.query(`EXPLAIN (FORMAT JSON) ${text}`, values)).rows[0]['QUERY PLAN'][0].Plan);
+        const scanned = plan.filter((node) => node['Node Type'] === 'Seq Scan').map((node) => node['Relation Name']);
+        assert.deepEqual(scanned.filter((name) => name === 'catalog_index' || name === 'published_games'), [], query);
+        assert.ok(plan.some((node) => node['Index Name']?.startsWith('catalog_index_')), `${query} reads a catalog_index search index`);
+      }
+      const { text, values } = catalogSearchSql('zerobased', {});
+      assert.ok((await neon.query(text, values)).rows.some((row) => row.payload.title === 'Quest of Zero'));
+    } finally {
+      await neon.query('ROLLBACK');
+    }
+  });
+
+  test('catalog_web logs in with the site settings and reads and writes only what the site needs', async () => {
+    const tables = (await neon.query(
+      "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cgdb' AND c.relkind = 'r' ORDER BY 1")).rows
+      .map((row) => row.relname as string);
+    const granted: string[] = [];
+    for (const table of tables)
+      for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+        if ((await neon.query('SELECT has_table_privilege($1, $2, $3) AS ok', ['catalog_web', `cgdb.${table}`, privilege])).rows[0].ok)
+          granted.push(`${table}:${privilege}`);
+    assert.deepEqual(granted.sort(), [
+      'catalog_demand:INSERT', 'catalog_demand:SELECT', 'catalog_index:SELECT', 'catalog_jobs:SELECT', 'external_game_ids:SELECT',
+      'published_games:SELECT',
+    ]);
+    const { rows: columns } = await neon.query(
+      `SELECT c.relname || '.' || a.attname || ':' || p AS key
+       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace,
+            unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) p
+       WHERE n.nspname = 'cgdb' AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
+         AND has_column_privilege('catalog_web', c.oid, a.attnum, p) ORDER BY 1`);
+    assert.deepEqual(columns.map((row) => row.key).filter((key) => !key.startsWith('catalog_demand.')),
+      ['catalog_index.demand:UPDATE', 'catalog_jobs.game_id:INSERT']);
+    const { rows: [schemas] } = await neon.query(
+      `SELECT has_schema_privilege('catalog_web', 'cgdb', 'CREATE') AS cgdb, has_schema_privilege('catalog_web', 'public', 'CREATE') AS public,
+              pg_has_role('catalog_web', 'catalog_publisher', 'USAGE') AS publisher, pg_has_role('catalog_web', 'catalog_publisher', 'SET') AS publisher_set`);
+    assert.deepEqual(schemas, { cgdb: false, public: false, publisher: false, publisher_set: false });
+
+    await admin.query('ALTER ROLE catalog_web LOGIN');
+    const web = new pg.Client({ connectionString: urlFor(NEON_DB, 'catalog_web') });
+    try {
+      await web.connect();
+      const { rows: [settings] } = await web.query(
+        "SELECT current_user AS who, current_setting('search_path') AS path, current_setting('statement_timeout') AS timeout");
+      assert.deepEqual(settings, { who: 'catalog_web', path: 'cgdb, extensions', timeout: '5s' });
+      await web.query('BEGIN');
+      const attempt = async (sql: string, values: unknown[] = []) => {
+        await web.query('SAVEPOINT attempt');
+        try {
+          await web.query(sql, values);
+          await web.query('RELEASE SAVEPOINT attempt');
+          return 'ok';
+        } catch (error) {
+          await web.query('ROLLBACK TO SAVEPOINT attempt');
+          return (error as { code?: string }).code;
+        }
+      };
+      const fresh = '00000000-0000-4000-9799-000000000001';
+      for (const [sql, values] of [
+        ['SELECT payload FROM published_games WHERE id=$1', [ZELDA]],
+        ['SELECT id,EXISTS(SELECT 1 FROM published_games p WHERE p.id=i.id) AS published FROM catalog_index i WHERE id=$1', [fresh]],
+        ['SELECT provider, external_id FROM external_game_ids WHERE game_id=$1', [ZELDA]],
+        ['INSERT INTO catalog_jobs(game_id) VALUES($1) ON CONFLICT(game_id) DO NOTHING', [fresh]],
+        ['INSERT INTO catalog_demand(game_id,requester) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1', [fresh, MEMBER]],
+        ['UPDATE catalog_index SET demand=LEAST(demand+1,1000000) WHERE id=$1', [fresh]],
+        [catalogSearchSql('zelda', {}).text, catalogSearchSql('zelda', {}).values],
+        [productionLinksSql, [[ZELDA]]],
+      ] as Array<[string, unknown[]]>)
+        assert.equal(await attempt(sql, values), 'ok', sql);
+      for (const sql of [
+        "INSERT INTO published_games(id, payload) VALUES ('00000000-0000-4000-9799-000000000002', '{}')",
+        "UPDATE published_games SET payload = '{}'",
+        'DELETE FROM published_games',
+        "UPDATE catalog_index SET title = 'Hijacked'",
+        'UPDATE catalog_index SET priority = 0',
+        "INSERT INTO catalog_index(id, title) VALUES ('00000000-0000-4000-9799-999999999999', 'Injected')",
+        'DELETE FROM catalog_index',
+        'TRUNCATE catalog_index',
+        'DELETE FROM catalog_jobs',
+        "UPDATE catalog_jobs SET state = 'published'",
+        "INSERT INTO catalog_jobs(game_id, state) VALUES ('00000000-0000-4000-9799-000000000003', 'published')",
+        'DELETE FROM catalog_demand',
+        "UPDATE external_game_ids SET source_url = 'https://evil.test'",
+        "INSERT INTO external_game_ids(game_id, provider, external_id) VALUES ('00000000-0000-4000-9799-000000000001', 'steam', '9')",
+        "INSERT INTO catalog_versions(game_id, revision, payload, evidence) VALUES ('00000000-0000-4000-9799-000000000001', 9, '{}', '[]')",
+        "INSERT INTO catalog_events(kind, actor, payload) VALUES ('published', 'web', '{}')",
+        'SELECT * FROM catalog_events',
+        'SELECT * FROM catalog_editorial_records',
+        'SELECT * FROM production_game_links',
+        'SELECT linked_at FROM production_game_links',
+        "UPDATE production_game_links SET reverted_at = now()",
+        'SELECT * FROM catalog_candidates',
+        'SELECT * FROM catalog_versions',
+        'SELECT * FROM media_manifests',
+        'SELECT * FROM catalog_suggestions',
+        'CREATE TABLE cgdb.planted (x int)',
+        'CREATE TABLE public.planted (x int)',
+        'SET ROLE catalog_publisher',
+      ])
+        assert.equal(await attempt(sql), '42501', sql);
+    } finally {
+      await web.end().catch(() => undefined);
+      await admin.query('ALTER ROLE catalog_web NOLOGIN');
+    }
+  });
+
+  test('the schema file resets catalog_web and refuses one that could bypass its grants', async () => {
+    const schema = readFileSync(new URL('001_cgdb_schema.sql', SCHEMA_DIR), 'utf8');
+    const apply = async (setup: string) => {
+      await neon.query('BEGIN');
+      try {
+        await neon.query(setup);
+        await neon.query(schema);
+        return (await neon.query(
+          "SELECT rolcreatedb, rolcreaterole, rolinherit, rolconnlimit FROM pg_roles WHERE rolname = 'catalog_web'")).rows[0];
+      } finally {
+        await neon.query('ROLLBACK');
+      }
+    };
+    assert.deepEqual(await apply('ALTER ROLE catalog_web LOGIN CREATEDB CREATEROLE NOINHERIT CONNECTION LIMIT 500'),
+      { rolcreatedb: false, rolcreaterole: false, rolinherit: true, rolconnlimit: 40 });
+    for (const [setup, refusal] of [
+      ['ALTER ROLE catalog_web SUPERUSER', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['ALTER ROLE catalog_web BYPASSRLS', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['ALTER ROLE catalog_web REPLICATION', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['GRANT pg_read_all_data, catalog_publisher TO catalog_web', /catalog_app only, it also belongs to: catalog_publisher, pg_read_all_data/],
+    ] as Array<[string, RegExp]>)
+      await assert.rejects(apply(setup), refusal, setup);
+    const { rows: [web] } = await neon.query(
+      "SELECT rolsuper, rolbypassrls, rolreplication, rolcanlogin FROM pg_roles WHERE rolname = 'catalog_web'");
+    assert.deepEqual(web, { rolsuper: false, rolbypassrls: false, rolreplication: false, rolcanlogin: false });
+  });
+});

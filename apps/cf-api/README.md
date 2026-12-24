@@ -396,7 +396,7 @@ without `Set-Cookie` and without `Vary` on `Cookie`, `Authorization` or `*`. Any
 The site's anonymous limiter keys on the client address, so all cache misses share the Worker's egress addresses
 there. The Cache API works on the custom domain only, not on `*.workers.dev`. Set `CATALOG_ORIGIN` with
 `npx wrangler secret put CATALOG_ORIGIN` (`https://clubedojogo.prismasoft.net`) when the clients move to these routes;
-the catalog database itself moves to Neon `clube-cgdb` with `npm run db:cgdb-to-neon`
+the catalog database itself is the Neon `clube-cgdb`
 ([`infra/catalog-db/neon/README.md`](../../infra/catalog-db/neon/README.md)).
 
 ## Local
