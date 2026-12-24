@@ -44,15 +44,18 @@ export function SecretVotingBanner({
   return (
     <>
       <Notice
+        compact={isAdmin}
         icon={hidden ? EyeOff : Eye}
         title={hidden ? secretVotingLabels.hiddenTitle : secretVotingLabels.revealedTitle}
+        action={
+          isAdmin ? (
+            <Button size="sm" variant="tinted" className="shrink-0" loading={busy} onClick={() => setAsking(true)}>
+              {hidden ? secretVotingLabels.reveal : secretVotingLabels.hide}
+            </Button>
+          ) : undefined
+        }
       >
-        <p>{hidden ? secretVotingLabels.hiddenMessage : secretVotingLabels.revealedMessage}</p>
-        {isAdmin && (
-          <Button size="sm" variant="tinted" className="mt-2" loading={busy} onClick={() => setAsking(true)}>
-            {hidden ? secretVotingLabels.reveal : secretVotingLabels.hide}
-          </Button>
-        )}
+        {!isAdmin && <p className="text-footnote">{hidden ? secretVotingLabels.hiddenMessage : secretVotingLabels.revealedMessage}</p>}
       </Notice>
       <Confirm
         open={asking}

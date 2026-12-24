@@ -581,7 +581,7 @@ export const secretVotingLabels = {
   yourVote: 'Seu voto',
   noVote: 'Você não votou',
   reveal: 'Revelar votos',
-  hide: 'Esconder e destrancar',
+  hide: 'Esconder',
   revealConfirmTitle: 'Revelar os votos?',
   revealConfirmMessage: 'Todos passam a ver o ranking e os votos, que ficam trancados até você esconder de novo. O clube recebe um aviso.',
   hideConfirmTitle: 'Esconder os votos?',
@@ -617,7 +617,6 @@ export function quickVotingLimitMessage(limit: number): string {
 export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other'];
 
 export const votingTabLabels = {
-  nextGame: 'Para o próximo jogo do clube',
   wouldPlaySpendsVotes: 'Só “Jogaria” gasta voto.',
   removeWouldPlayToSwap: 'Remova um “Jogaria” para trocar.',
   addToMyGames: 'Adicionar a Meus Jogos',

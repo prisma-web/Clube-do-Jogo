@@ -389,9 +389,7 @@ function LoadedVotingTab({ active, slug, quickRequested, onQuickHandled }: Votin
     <Text className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</Text>
   ) : historical ? (
     <Text className="text-subhead text-label-2">Resultado de {cycleLabel ?? month}. Os votos não mudam mais.</Text>
-  ) : voteLimit === null ? (
-    <Text className="text-subhead text-label-2">{votingTabLabels.nextGame}</Text>
-  ) : (
+  ) : voteLimit === null ? null : (
     <Text className="text-headline tabular" style={{ opacity: !rankingQuery.data || stale ? 0 : 1 }}>
       {votingTabLabels.votesUsed(usedVotes, voteLimit)}
     </Text>

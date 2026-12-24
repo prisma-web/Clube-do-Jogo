@@ -111,7 +111,7 @@ export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[
 function DiaryShelf({ entries }: { entries: readonly DiaryEntry[] }) {
   return (
     <div className="cover-shelf">
-      <HorizontalScroller scrollerClassName="pb-1 pt-1" fade={24}>
+      <HorizontalScroller scrollerClassName="pb-1 pt-1">
         <GameCollection
           entries={entries.map((entry) => ({
             game: entry.game,
@@ -184,7 +184,7 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
       {desktop && <DesktopShelves entries={diary.data?.entries ?? []} title={games.title} href={href("diario", games.more)} />}
       {!desktop && games.items.length > 0 && (
         <ProfileSection title={games.title} href={href("diario", games.more)}>
-          <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName="gap-3 px-4 pb-1 sm:px-0" fade={24}>
+          <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName="gap-3 px-4 pb-1 sm:px-0">
             <GameCollection
               entries={games.items.map((entry) => ({
                 game: entry.game,

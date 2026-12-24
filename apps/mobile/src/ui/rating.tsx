@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { formatAverageRating, formatRating, LOG_RATING_MAX, ratingFromScale, spokenRating, starParts } from '@clube-do-jogo/domain';
+import { formatAverageRating, formatRating, LOG_RATING_MAX, pickStarsForm, ratingFromScale, spokenRating, starParts, starsRowWidth, type StarsForm } from '@clube-do-jogo/domain';
 import { useRatingScale } from '@/lib/rating-scale';
 import { useRatingStarColor } from '@/theme';
 import { haptic, Icon, Press, Text } from './base';
@@ -24,26 +24,43 @@ function StarGlyph({ fill, size, outlined }: { fill: 'full' | 'half' | 'empty'; 
   );
 }
 
-export function Stars({ rating, size = 'md' }: { rating: number | null | undefined; size?: 'sm' | 'md' }) {
+export function Stars({ rating, size = 'md', form = 'auto' }: { rating: number | null | undefined; size?: 'sm' | 'md'; form?: 'auto' | StarsForm }) {
   const [scale] = useRatingScale();
+  const [fits, setFits] = useState<StarsForm>('long');
   if (!rating) return null;
   const px = size === 'sm' ? 14 : 18;
   const { full, half } = starParts(Math.max(1, Math.round(rating)));
+  const needed = starsRowWidth(full + (half ? 1 : 0), px);
+  const auto = scale !== 10 && form === 'auto';
+  const shown = scale === 10 ? 'short' : auto ? fits : form;
+  const content =
+    shown === 'short' ? (
+      <View className="flex-row items-center gap-1">
+        <StarGlyph fill="full" size={px} />
+        <Text className={`tabular font-semibold ${size === 'sm' ? 'text-footnote' : 'text-body'}`}>{formatRating(rating, scale)}</Text>
+      </View>
+    ) : (
+      <View className="flex-row items-center gap-px">
+        {Array.from({ length: full }, (_, i) => (
+          <StarGlyph key={i} fill="full" size={px} />
+        ))}
+        {half ? <StarGlyph fill="half" size={px} /> : null}
+      </View>
+    );
+  if (!auto)
+    return (
+      <View accessibilityRole="image" accessibilityLabel={spokenRating(rating, scale)} className="shrink-0">
+        {content}
+      </View>
+    );
   return (
-    <View accessibilityRole="image" accessibilityLabel={spokenRating(rating, scale)} className="shrink-0 flex-row items-center gap-px">
-      {scale === 10 ? (
-        <View className="flex-row items-center gap-1">
-          <StarGlyph fill="full" size={px} />
-          <Text className={`tabular font-semibold ${size === 'sm' ? 'text-footnote' : 'text-body'}`}>{formatRating(rating, scale)}</Text>
-        </View>
-      ) : (
-        <>
-          {Array.from({ length: full }, (_, i) => (
-            <StarGlyph key={i} fill="full" size={px} />
-          ))}
-          {half ? <StarGlyph fill="half" size={px} /> : null}
-        </>
-      )}
+    <View
+      accessibilityRole="image"
+      accessibilityLabel={spokenRating(rating, scale)}
+      onLayout={(e) => setFits(pickStarsForm(e.nativeEvent.layout.width, needed))}
+      style={{ width: needed, maxWidth: '100%', flexShrink: 1, overflow: 'hidden' }}
+    >
+      {content}
     </View>
   );
 }

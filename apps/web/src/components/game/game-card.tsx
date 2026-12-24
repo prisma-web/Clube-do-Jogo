@@ -141,7 +141,7 @@ const GameCard = memo(function GameCard(props: ItemProps) {
             {rank && <RankPrefix rank={rank} />}
             {game.title}
           </span>
-          <span className="mt-0.5 flex min-h-4 min-w-0 items-center gap-2 text-caption text-label-2 min-[900px]:mt-1 min-[900px]:text-footnote">
+          <span className="mt-0.5 flex min-h-4 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-label-2 min-[900px]:mt-1 min-[900px]:text-footnote">
             {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
             {meta}
           </span>

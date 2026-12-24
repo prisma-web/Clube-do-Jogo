@@ -25,3 +25,13 @@ export function formatAverageRating(value: number, scale: RatingScale): string {
 export function spokenRating(value: number, scale: RatingScale): string {
   return `${formatRating(value, scale)} de ${scale}${scale === 5 ? ' estrelas' : ''}`;
 }
+
+export type StarsForm = 'long' | 'short';
+
+export function starsRowWidth(slots: number, glyph: number, gap = 1): number {
+  return slots > 0 ? slots * glyph + (slots - 1) * gap : 0;
+}
+
+export function pickStarsForm(available: number, needed: number): StarsForm {
+  return available + 0.5 >= needed ? 'long' : 'short';
+}
