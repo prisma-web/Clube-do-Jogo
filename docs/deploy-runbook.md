@@ -315,8 +315,9 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
   slug lá), a tabela `link_slug_history` e o RPC `resolve_link`. Perfis e listas existentes ganham slug na própria migração.
 - O `clube-cgdb` não recebe migração do CI. Depois do merge, aplique à mão, como dono e pelo host direto:
   `psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/004_game_slugs.sql`. O arquivo é
-  idempotente e dá slug a todos os jogos publicados (o mais antigo no catálogo fica com o nome limpo; depois vêm o ano e
-  `-2`, `-3`).
+  idempotente e dá slug a todos os jogos publicados (o mais antigo no catálogo fica com o nome limpo e, entre os que
+  entraram juntos, o lançamento mais antigo; depois vêm o ano e `-2`, `-3`). O CI aplica o espelho só na cópia `cgdb` do
+  `clube-app`.
 - Antes disso, e enquanto alguma das migrações não chegou, o site continua aceitando e gerando os links com UUID.
 - Confira: `select count(*) from cgdb.published_games where slug is null` volta 0 no `clube-cgdb`, e
   `curl -sI <site>/jogos/<uuid de um jogo>` responde `308` com `location: /jogos/<slug>`.

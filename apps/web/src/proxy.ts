@@ -9,7 +9,7 @@ import { cfBackend } from "@/lib/cf-backend";
 import { maintenanceResponse } from "@/lib/maintenance";
 import { requestDatabase } from "@/lib/neon-server";
 import { isShareImageApi } from "@/lib/share-preview/path";
-import { markLinkPath } from "@/lib/link-path";
+import { isLinkPage, markLinkPath } from "@/lib/link-path";
 import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
@@ -195,6 +195,15 @@ export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "
           .forEach((cookie) => redirect.cookies.set(cookie));
         return redirect;
       }
+    }
+  }
+  if (!isApi && (request.method === "GET" || request.method === "HEAD") && isLinkPage(path)) {
+    const { canonicalLinkRedirect } = await import("@/lib/link-redirect");
+    const canonical = await canonicalLinkRedirect(request.nextUrl, request.headers, supabase);
+    if (canonical) {
+      const redirect = NextResponse.redirect(canonical, 308);
+      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      return redirect;
     }
   }
   return isApi ? catalogResponse(request, response, false) : response;
