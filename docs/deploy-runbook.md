@@ -327,7 +327,13 @@ npm run catalog:announcements -- report --dir $D
 
 ### Login do site no `clube-cgdb`
 
-Só para recriar o projeto, o papel ou as permissões. A cópia é `npm run db:cgdb-to-neon`.
+Só para recriar o projeto, o papel ou as permissões. A cópia do catálogo que ficou no Supabase está velha: nunca a carregue
+no `clube-cgdb`. Aplique o schema como dono, pelo host direto (não o `-pooler`), numa transação só:
+
+```sh
+(cd infra/catalog-db/neon && psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 \
+  -f 001_cgdb_schema.sql -f 002_search_and_sort_indexes.sql -f 003_announcements.sql)
+```
 
 1. Create the Neon project `clube-cgdb` (`aws-sa-east-1`, Postgres 17, scale to zero after 5 minutes). Create the
    login role `catalog_web` with SQL on the owner connection, never in the Neon console or API: Neon makes every role
@@ -338,11 +344,11 @@ Só para recriar o projeto, o papel ou as permissões. A cópia é `npm run db:c
      CONNECTION LIMIT 40 PASSWORD '<at least 60 bits of entropy>';
    ```
 
-   If `--apply-schema` ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
+   If the schema files ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
    `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. If a role was already made in the Neon console, delete it in
    the console and recreate it with the SQL above on the owner connection (the console assigns `neon_superuser`,
-   `BYPASSRLS` and `REPLICATION` under `cloud_admin`, which the owner role cannot alter or revoke). `--apply-schema`
-   refuses (and rolls back) while `catalog_web` is `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role
+   `BYPASSRLS` and `REPLICATION` under `cloud_admin`, which the owner role cannot alter or revoke). `001_cgdb_schema.sql`
+   refuses while `catalog_web` is `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role
    but `catalog_app`; it resets `CREATEDB`, `CREATEROLE`, `NOINHERIT` and the connection limit, grants it `catalog_app`
    and sets its `search_path` (`cgdb, extensions`), `statement_timeout` (5 s) and `idle_in_transaction_session_timeout`
    (10 s).
@@ -351,8 +357,23 @@ Só para recriar o projeto, o papel ou as permissões. A cópia é `npm run db:c
    `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and
    `UPDATE (demand)` on `catalog_index`. It also reads four columns of `production_game_links`, which give signed-out
    visitors the club's ids for the old games. Every other `cgdb` table, column and write answers `42501`.
-2. Dry run, then `--execute --apply-schema` as above, during a quiet hour (the copy is a snapshot: catalog writes
-   after it starts stay in Supabase).
+2. Apply the schema files, then copy the rows from the current `clube-cgdb`, both URLs as the owner on the direct host,
+   with `pg_dump` 17 or newer. First stop catalog loads, `catalog:link-production`, `catalog:release-dates` and
+   `map-catalog`. The site keeps writing requests for games (`catalog_jobs`, `catalog_demand`, `catalog_index.demand`)
+   to the old database until step 3 is live, and those written after the dump are lost: do both in a quiet hour. Rows
+   that already exist in the new database make the copy fail and roll back; nothing is ever emptied.
+
+   ```sh
+   DUMP="$(mktemp)"
+   pg_dump "$CURRENT_CGDB_URL" --data-only --schema=cgdb -f "$DUMP" &&
+     psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f "$DUMP" &&
+     psql "$TARGET_DATABASE_URL" -X -c 'ANALYZE'
+   rm -f "$DUMP"
+   ```
+
+   The daily backup does not cover `clube-cgdb`. If it is gone, the only full recovery is Neon's own restore, within
+   the project's history window. `npm run catalog:load-cgdb` alone rebuilds only `catalog_index`, `published_games` and
+   `external_game_ids`, without the club's links.
 3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
    (`ep-…-pooler.<region>.aws.neon.tech`, `sslmode=verify-full`) and redeploy.
 
