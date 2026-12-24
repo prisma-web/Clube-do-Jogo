@@ -3,7 +3,7 @@ import { Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
 import { gamePreview, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms } from '@clube-do-jogo/client';
-import { GAME_STATUS_LABELS, type GameStatus, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage, gamePageLabels, type LinkTarget } from '@clube-do-jogo/domain';
+import { GAME_STATUS_LABELS, type GameStatus, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registrosHref, registroLabels, userErrorMessage, gamePageLabels, type LinkTarget } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
 import { imageUrl } from '@/platform';
@@ -19,7 +19,6 @@ import { toast } from '@/ui/overlayStore';
 import { AfterEntry } from '@/ui/page-entry';
 import { AverageRating } from '@/ui/rating';
 import { MediaScreen } from '@/ui/screen';
-import { registrosHref } from '@/components/game-menu';
 import { FollowedRegistroRow, GameTiles, RegistroActions, RegistroRow } from '@/components/registros';
 import type { RegistroGame } from '@/components/registro-store';
 import { useGameActions } from '@/components/use-game-actions';
@@ -82,7 +81,7 @@ function GameTop({ game, trailer, rating, status, signedIn, badge }: { game: { i
     <>
       <GameHero title={game.title} cover={game.image_url ?? null} trailer={trailer} />
       <View className="-mt-16 flex-row items-end gap-4 px-4">
-        <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="shrink-0 self-start" style={{ width: HERO_COVER_WIDTH, elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
+        <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game, 'capa'))} className="shrink-0 self-start" style={{ width: HERO_COVER_WIDTH, elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
           <Poster src={game.image_url} title={game.title} ratio={2 / 3} width={HERO_COVER_WIDTH} hero />
         </Press>
         <View className="min-w-0 flex-1 pb-0.5">
@@ -213,13 +212,13 @@ export function GamePage({ id, target }: { id: string; target?: LinkTarget }) {
           ) : null}
           {!signedIn ? (
             <View className="mt-5">
-              <Button block icon="log-in" title="Entrar para registrar" onPress={() => go(`/entrar?next=${encodeURIComponent(`/jogos/${game.id}`)}`)} />
+              <Button block icon="log-in" title="Entrar para registrar" onPress={() => go(`/entrar?next=${encodeURIComponent(gameHref(game))}`)} />
               <Text className="mt-2 text-center text-footnote text-label-2">Com uma conta você registra, avalia, favorita e monta listas.</Text>
             </View>
           ) : null}
           {signedIn && latest ? (
             <View className="mt-3">
-              <Press feedback="none" label={registroLabels.all} onPress={() => go(registrosHref(game.id))} className="min-h-11 justify-end">
+              <Press feedback="none" label={registroLabels.all} onPress={() => go(registrosHref(game))} className="min-h-11 justify-end">
                 <ListTitle aside={<Text className="text-subhead font-medium text-accent-text">{registroLabels.all}</Text>}>{registroLabels.section}</ListTitle>
               </Press>
               <ListSection>
@@ -248,9 +247,9 @@ export function GamePage({ id, target }: { id: string; target?: LinkTarget }) {
               </View>
             ) : null}
             <AfterEntry className="gap-8">
-              <GameGallery gameId={game.id} title={game.title} sources={gameGalleryImages(game)} />
+              <GameGallery gameId={game.id} slug={game.slug} title={game.title} sources={gameGalleryImages(game)} />
               <GameInformation releaseYear={game.release_year} duration={game.duration_hours} genres={genres} platforms={platforms} credits={game.catalog_credits} />
-              <GameMugshots gameId={game.id} title={game.title} enabled={!isDemo && !game.custom_club_id} />
+              <GameMugshots gameId={game.id} slug={game.slug} title={game.title} enabled={!isDemo && !game.custom_club_id} />
               {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}
             </AfterEntry>
           </View>

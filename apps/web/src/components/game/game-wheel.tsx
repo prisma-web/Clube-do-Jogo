@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
-import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
+import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus, registrosHref } from "@clube-do-jogo/domain";
 import { CatalogImage } from "@/components/catalog-image";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
-import { registrosHref } from "@/components/diary/parts";
 import { openAddToList } from "@/components/game/add-to-list-store";
 import { useAddToVote } from "@/components/game/add-to-vote";
 import { useGameActions } from "@/components/registros/use-game-actions";
@@ -66,7 +65,7 @@ function gameMenu(
   { game, status, favorite, extra = [] }: GameMenuSubject,
   { actions, registros, run, want, nav, clubs, showError, addToVote }: ReturnType<typeof useMenuTools>,
 ): QuickMenu {
-  nav.prefetch(registrosHref(game.id));
+  nav.prefetch(registrosHref(game));
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const { title, items, actions: choices } = registroMenuSpec(state);
     const wanted = state.status === "want";
@@ -83,7 +82,7 @@ function gameMenu(
         const action = choices.find(({ id }) => id === key);
         if (action) void run(game, action);
         else if (key === "want") void want(game, !wanted);
-        else nav.push(registrosHref(game.id));
+        else nav.push(registrosHref(game));
       },
     };
   };

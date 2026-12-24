@@ -89,7 +89,8 @@ DECLARE
 BEGIN
  FOR item IN
   SELECT p.id FROM cgdb.published_games p JOIN cgdb.catalog_index i ON i.id = p.id
-  WHERE p.slug IS NULL ORDER BY i.created_at, p.id
+  WHERE p.slug IS NULL
+  ORDER BY i.created_at, CASE WHEN p.payload->>'release_year' ~ '^[0-9]{4}$' THEN (p.payload->>'release_year')::integer END NULLS LAST, p.id
  LOOP
   UPDATE cgdb.published_games SET payload = payload WHERE id = item.id;
  END LOOP;

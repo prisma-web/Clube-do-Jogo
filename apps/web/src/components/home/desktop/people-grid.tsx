@@ -1,10 +1,9 @@
 "use client";
 
-import { personDetail, type CommunityPerson } from "@clube-do-jogo/domain";
+import { personDetail, type CommunityPerson, linkPath } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { FollowButton } from "@/components/diary/follow-button";
-import { profileHref } from "@/components/diary/parts";
 import { usePersonWarmup } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 
@@ -24,7 +23,7 @@ export function PersonLine({ person }: { person: CommunityPerson }) {
   const detail = personDetail(person);
   return (
     <li className="flex min-w-0 items-center gap-3 py-2">
-      <Link href={profileHref(person.id)} onPointerDown={() => warm(person)} className="group flex min-w-0 flex-1 items-center gap-3">
+      <Link href={linkPath("perfil", person)} onPointerDown={() => warm(person)} className="group flex min-w-0 flex-1 items-center gap-3">
         <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className="size-10" />
         <span className="min-w-0">
           <span className="block truncate text-subhead font-semibold text-label group-hover:underline">{person.name}</span>

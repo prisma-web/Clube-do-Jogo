@@ -24,7 +24,6 @@ import { useDesktop } from "@/hooks/use-desktop";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryEntry } from "@clube-do-jogo/data";
 import { dayParts } from "@clube-do-jogo/domain";
-import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { Stars } from "./stars";
 
@@ -212,16 +211,4 @@ export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[
       </section>
     );
   });
-}
-
-export function notesHref(gameId: string) {
-  return `${gameHref(encodeURIComponent(gameId))}/anotacoes`;
-}
-
-export function registrosHref(gameId: string) {
-  return `${gameHref(encodeURIComponent(gameId))}/registros`;
-}
-
-export function profileHref(userId: string) {
-  return `/perfil/${userId}`;
 }

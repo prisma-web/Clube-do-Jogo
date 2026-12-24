@@ -61,7 +61,7 @@ export const LibraryPage = personal(function LibraryPage() {
         open={creatingList.open}
         onOpenChange={(open) => (open ? creatingList.show() : creatingList.closeThen(() => queueMicrotask(openSaved)))}
         onSaved={(list) => {
-          saved.current = listPath(list.id);
+          saved.current = listPath(list);
           nav.prefetch(saved.current);
         }}
       />

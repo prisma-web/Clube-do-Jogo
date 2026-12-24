@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, Gamepad2, Heart, Link2, Palette, Pencil, Shar
 import { profileKeys, useClientSession, useMyPlatforms, useOwnShowcaseActions, useProfileShowcase, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_SHOWCASE, type ProfileShowcase } from "@clube-do-jogo/data";
-import { profileLabels, profileShareTitle, automaticCover, coverLights, coverPalette, coverPanels, coverStyle, profileCoverFollowsFavorites, profileCoverGames, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { profileLabels, profileShareTitle, automaticCover, coverLights, coverPalette, coverPanels, coverStyle, profileCoverFollowsFavorites, profileCoverGames, followLabels, isFavoriteHidden, linkPath, type LinkTarget } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -39,6 +39,7 @@ const BACKDROP_BOX = cn("inset-x-0 top-0", BACKDROP_OVERHANG);
 
 function ProfileFrame({
   profileId,
+  profileSlug,
   backHref,
   backdrop,
   actions,
@@ -48,6 +49,7 @@ function ProfileFrame({
   children,
 }: {
   profileId: string;
+  profileSlug?: string | null;
   backHref: string;
   backdrop: React.ReactNode;
   actions: React.ReactNode;
@@ -75,7 +77,7 @@ function ProfileFrame({
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
         <div data-reveal>
-          <ProfileNumbers profileId={profileId} linked={linked} totals={totals} />
+          <ProfileNumbers profileId={profileId} profileSlug={profileSlug} linked={linked} totals={totals} />
         </div>
         {desktop && actions && <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">{actions}</div>}
       </div>
@@ -84,23 +86,23 @@ function ProfileFrame({
   );
 }
 
-function profileUrl(profileId: string) {
-  return `${window.location.origin}/perfil/${encodeURIComponent(profileId)}`;
+function profileUrl(person: LinkTarget) {
+  return `${window.location.origin}${linkPath("perfil", person)}`;
 }
 
-function useShareProfile(profileId: string, name: string) {
+function useShareProfile(person: LinkTarget, name: string) {
   const toast = useToast();
   return async () => {
-    const result = await shareLink({ title: profileShareTitle(name), url: profileUrl(profileId) });
+    const result = await shareLink({ title: profileShareTitle(name), url: profileUrl(person) });
     if (result === "copied") toast.show({ message: profileLabels.linkCopied });
     if (result === "failed") toast.show({ message: profileLabels.shareFailed, tone: "error" });
   };
 }
 
-function CopyProfileLink({ profileId }: { profileId: string }) {
+function CopyProfileLink({ person }: { person: LinkTarget }) {
   const toast = useToast();
   const copy = async () => {
-    const copied = await copyText(profileUrl(profileId));
+    const copied = await copyText(profileUrl(person));
     toast.show(copied ? { message: profileLabels.linkCopied } : { message: profileLabels.shareFailed, tone: "error" });
   };
   return (
@@ -113,12 +115,14 @@ function CopyProfileLink({ profileId }: { profileId: string }) {
 
 export const ClosedProfileHero = personal(function ClosedProfileHero({
   profileId,
+  profileSlug,
   locked,
   name,
   identity,
   backHref,
 }: {
   profileId: string;
+  profileSlug?: string | null;
   locked: boolean;
   name: string;
   identity: React.ReactNode;
@@ -126,10 +130,11 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
 }) {
   const { userId } = useClientSession();
   const desktop = useDesktop();
-  const shareProfile = useShareProfile(profileId, name);
+  const shareProfile = useShareProfile({ id: profileId, slug: profileSlug }, name);
   return (
     <ProfileFrame
       profileId={profileId}
+      profileSlug={profileSlug}
       backHref={backHref}
       backdrop={
         <ProfileBackdrop panels={[]} seed={profileId} className={BACKDROP_BOX} />
@@ -138,7 +143,7 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
         userId &&
         profileId !== userId && (
           <>
-            {desktop && <CopyProfileLink profileId={profileId} />}
+            {desktop && <CopyProfileLink person={{ id: profileId, slug: profileSlug }} />}
             <ProfileMenu profileId={profileId} name={name} onShare={desktop ? undefined : () => void shareProfile()} />
           </>
         )
@@ -164,6 +169,7 @@ export function useProfileHeroReady(profileId: string) {
 
 export const ProfileHero = personal(function ProfileHero({
   profileId,
+  profileSlug,
   mine,
   name,
   library,
@@ -173,6 +179,7 @@ export const ProfileHero = personal(function ProfileHero({
   onEditProfile,
 }: {
   profileId: string;
+  profileSlug?: string | null;
   mine: boolean;
   name: string;
   library: ProfileWithGames["library"];
@@ -198,7 +205,7 @@ export const ProfileHero = personal(function ProfileHero({
   const audience = useProfileAudience();
   const myPlatforms = useMyPlatforms();
   const genres = showcase.data?.genres ?? [];
-  const shareProfile = useShareProfile(profileId, name);
+  const shareProfile = useShareProfile({ id: profileId, slug: profileSlug }, name);
   const desktop = useDesktop();
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -227,6 +234,7 @@ export const ProfileHero = personal(function ProfileHero({
   return (
     <ProfileFrame
       profileId={profileId}
+      profileSlug={profileSlug}
       backHref={backHref}
       backdrop={
         <>
@@ -284,7 +292,7 @@ export const ProfileHero = personal(function ProfileHero({
               </MenuContent>
             </Menu>
             {desktop ? (
-              <CopyProfileLink profileId={profileId} />
+              <CopyProfileLink person={{ id: profileId, slug: profileSlug }} />
             ) : (
               <button type="button" aria-label={profileLabels.shareProfile} title={profileLabels.shareProfile} onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
                 <Share2 aria-hidden />
@@ -299,7 +307,7 @@ export const ProfileHero = personal(function ProfileHero({
               {desktop ? (
                 <>
                   <FollowButton userId={profileId} name={name} locked={showcase.data?.locked} />
-                  <CopyProfileLink profileId={profileId} />
+                  <CopyProfileLink person={{ id: profileId, slug: profileSlug }} />
                 </>
               ) : (
                 <FollowPill userId={profileId} name={name} locked={showcase.data?.locked} />

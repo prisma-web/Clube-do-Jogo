@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { DiaryEntry } from '@clube-do-jogo/data';
-import { GAME_STATUS_LABELS, profileLabels, recordTitle, registroDateLabel, todayISO } from '@clube-do-jogo/domain';
+import { GAME_STATUS_LABELS, gameHref, profileLabels, recordTitle, registroDateLabel, todayISO } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { REM } from '@/theme';
 import { Text } from '@/ui/base';
@@ -10,7 +10,7 @@ import { Poster } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { Sheet } from '@/ui/sheet';
 import { useGameActions } from '@/components/use-game-actions';
-import { gamePath, ReviewText } from './parts';
+import { ReviewText } from './parts';
 
 export function LogDetailSheet({ entry, onClose, author }: { entry: DiaryEntry | null; onClose: () => void; author?: string | null }) {
   const [last, setLast] = useState(entry);
@@ -21,7 +21,7 @@ export function LogDetailSheet({ entry, onClose, author }: { entry: DiaryEntry |
       {shown ? (
         <View className="gap-5">
           <View className="min-w-0 flex-row gap-4">
-            <Poster src={shown.game.image_url} title={shown.game.title} width={6 * REM} onPress={() => go(gamePath(shown.game.id))} />
+            <Poster src={shown.game.image_url} title={shown.game.title} width={6 * REM} onPress={() => go(gameHref(shown.game))} />
             <View className="min-w-0 flex-1 gap-1.5">
               <Text display className="text-title3 text-label">
                 {shown.game.title}
@@ -39,7 +39,7 @@ export function LogDetailSheet({ entry, onClose, author }: { entry: DiaryEntry |
             title={profileLabels.seeGame}
             onPress={() => {
               onClose();
-              go(gamePath(shown.game.id));
+              go(gameHref(shown.game));
             }}
           />
         </View>

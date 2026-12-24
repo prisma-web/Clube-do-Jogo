@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { account, diaryGameOf, keys, useClientSession, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameHref, gameGalleryImages, gamePageLabels, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameHref, gameGalleryImages, gamePageLabels, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, registrosHref } from "@clube-do-jogo/domain";
 import type { Game } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
 import type { DiaryGame } from "@clube-do-jogo/data";
@@ -42,7 +42,6 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/component
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import Link from "@/components/app-link";
-import { registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
 import { AverageRating } from "@/components/diary/stars";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
@@ -334,7 +333,7 @@ function GamePage() {
 
         {personalUi && latest && (
           <section data-reveal aria-labelledby="seus-registros" className="mt-3">
-            <Link href={registrosHref(game.id)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
+            <Link href={registrosHref(game)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
               <h2 id="seus-registros" className="list-title">
                 {registroLabels.section}
               </h2>
@@ -378,7 +377,7 @@ function GamePage() {
             <section>
               <SectionHeader title="Galeria" />
               <div className="-mx-4 mt-2 sm:-mx-8 min-[1400px]:-mx-14">
-                <GameGallery gameId={game.id} title={game.title} images={galleryImages} />
+                <GameGallery gameId={game.id} slug={game.slug} title={game.title} images={galleryImages} />
               </div>
             </section>
           )}

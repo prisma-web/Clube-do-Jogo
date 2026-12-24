@@ -1,6 +1,6 @@
 import { Fragment, useCallback, type ReactElement, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { HOME_ROWS_MAX, personDetail, type CommunityList, type CommunityPerson, type HomeSection as HomeSectionData, type HomeShelfEntry, type StaffPostCard } from '@clube-do-jogo/domain';
+import { HOME_ROWS_MAX, personDetail, type CommunityList, type CommunityPerson, type HomeSection as HomeSectionData, type HomeShelfEntry, type StaffPostCard, linkPath } from '@clube-do-jogo/domain';
 import { GameCard } from '@/components/GameCard';
 import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
@@ -80,7 +80,7 @@ function GameShelf({ label, games, signedIn }: { label: string; games: readonly 
 function PersonRow({ person }: { person: CommunityPerson }) {
   const detail = personDetail(person);
   return (
-    <Press feedback="row" label={person.name} onPress={() => go(`/perfil/${person.id}`)} className="min-h-16 flex-row items-center gap-3 px-4 py-2">
+    <Press feedback="row" label={person.name} onPress={() => go(linkPath('perfil', person))} className="min-h-16 flex-row items-center gap-3 px-4 py-2">
       <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
       <View className="min-w-0 flex-1">
         <Text numberOfLines={1} className="text-body text-label">

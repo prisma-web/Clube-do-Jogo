@@ -152,7 +152,7 @@ describe('infra/catalog-db/neon', () => {
         if ((await neon.query('SELECT has_table_privilege($1, $2, $3) AS ok', ['catalog_web', `cgdb.${table}`, privilege])).rows[0].ok)
           granted.push(`${table}:${privilege}`);
     assert.deepEqual(granted.sort(), [
-      'catalog_demand:INSERT', 'catalog_demand:SELECT', 'catalog_index:SELECT', 'catalog_jobs:SELECT', 'external_game_ids:SELECT',
+      'catalog_demand:INSERT', 'catalog_demand:SELECT', 'catalog_index:SELECT', 'catalog_jobs:SELECT', 'external_game_ids:SELECT', 'game_slug_history:SELECT',
       'published_games:SELECT',
     ]);
     const { rows: columns } = await neon.query(

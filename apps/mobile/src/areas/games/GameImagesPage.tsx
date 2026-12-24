@@ -1,6 +1,6 @@
 import { useWindowDimensions, View } from 'react-native';
 import { useGame, useGameMugshots } from '@clube-do-jogo/client';
-import { gameGalleryImages } from '@clube-do-jogo/domain';
+import { gameGalleryImages, notesHref } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
 import { EmptyState } from '@/ui/feedback';
@@ -9,7 +9,6 @@ import { imageUrl } from '@/platform/config';
 import { galleryCard } from './GameSections';
 import { resolvedImages, resolvedMugshots } from './images';
 import { ImageViewer } from './ImageViewer';
-import { notesPath } from './paths';
 import { focusNoteLater, noteGallery, startNoteWith } from './note-start';
 
 export type ImageSource = 'midia' | 'capa' | 'personagens' | 'anotacoes';
@@ -34,7 +33,7 @@ export function GameImagesPage({ gameId, source, initial }: { gameId: string; so
           onSelect: (index) => {
             const noteId = gallery.noteIds[index];
             if (noteId) focusNoteLater(gameId, noteId);
-            goBack(notesPath(gameId));
+            goBack(notesHref(game ?? { id: gameId }));
           },
         }}
       />
@@ -67,7 +66,7 @@ export function GameImagesPage({ gameId, source, initial }: { gameId: string; so
                 const imageUrl = images[index];
                 if (!imageUrl) return;
                 startNoteWith(game.id, { imageUrl, scene: index + 1 });
-                go(notesPath(game.id), { replace: true });
+                go(notesHref(game), { replace: true });
               },
             }
           : undefined

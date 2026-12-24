@@ -72,7 +72,7 @@ import { PhotoViewer } from '../games/ImageViewer';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 
-function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
+function Numbers({ profileId, profileSlug, stats, linked }: { profileId: string; profileSlug?: string | null; stats: ProfileStats | undefined; linked: boolean }) {
   if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
   if (!stats.visible) return null;
   return (
@@ -86,7 +86,7 @@ function Numbers({ profileId, stats, linked }: { profileId: string; stats: Profi
         );
         const cell = 'min-h-[3.25rem] flex-1 items-center justify-center rounded-control';
         return linked ? (
-          <Press key={key} feedback="row" label={`${value} ${label}`} onPress={() => go(profileSubPath(profileId, key === 'followers' ? 'seguidores' : 'seguindo'))} className={cell}>
+          <Press key={key} feedback="row" label={`${value} ${label}`} onPress={() => go(profileSubPath({ id: profileId, slug: profileSlug }, key === 'followers' ? 'seguidores' : 'seguindo'))} className={cell}>
             {content}
           </Press>
         ) : (
@@ -236,6 +236,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange, target
   const session = useClientSession();
   const signedIn = !!userId || isDemo;
   const card = usePublicProfile(profileId);
+  const profileSlug = card.data?.slug ?? target?.slug;
   const demo = useProfileCard(profileId);
   const audience = own ? preview : null;
   const mine = own && !audience;
@@ -295,7 +296,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange, target
   const locked = person.profile_locked === true;
   const closed = profileClosed(person, audience);
   const banner = audience && onPreviewChange ? <PreviewBanner audience={audience} onChange={onPreviewChange} onLeave={() => onPreviewChange(null)} /> : undefined;
-  const share = () => void shareProfile({ id: profileId, slug: card.data?.slug ?? target?.slug }, name);
+  const share = () => void shareProfile({ id: profileId, slug: profileSlug }, name);
   const identity = <Identity person={person} name={name} />;
 
   if (closed)
@@ -304,7 +305,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange, target
         banner={banner}
         backHref={backHref}
         identity={identity}
-        numbers={<Numbers profileId={profileId} stats={stats.data} linked={false} />}
+        numbers={<Numbers profileId={profileId} profileSlug={profileSlug} stats={stats.data} linked={false} />}
         backdrop={(height) => <ProfileBackdrop panels={[]} seed={profileId} width={width} height={height} />}
         actions={userId && profileId !== userId ? <ProfileMenu profileId={profileId} name={name} onShare={share} /> : null}
         onRefresh={refresh}
@@ -365,7 +366,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange, target
         banner={banner}
         backHref={backHref}
         identity={identity}
-        numbers={<Numbers profileId={profileId} stats={stats.data} linked={!audience} />}
+        numbers={<Numbers profileId={profileId} profileSlug={profileSlug} stats={stats.data} linked={!audience} />}
         backdrop={(height) =>
           loading ? null : (
             <AfterEntry className="absolute inset-0">
@@ -394,7 +395,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange, target
           </View>
           <AfterEntry>
             <View className="mt-8">
-              <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+              <ProfileSections profileId={profileId} profileSlug={profileSlug} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
             </View>
           </AfterEntry>
         </>

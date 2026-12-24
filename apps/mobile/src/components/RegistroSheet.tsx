@@ -178,7 +178,7 @@ function RegistroFormFields({ draft, onSave, onRemove, saveRef }: { draft: Regis
           label={game.title}
           onPress={() => {
             closeRegistroSheet();
-            go(gameHref(game.id));
+            go(gameHref(game));
           }}
           className="min-w-0 flex-1 flex-row items-center gap-3"
         >

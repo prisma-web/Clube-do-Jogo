@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Share, View } from 'react-native';
 import { useListActions, useListDetail } from '@clube-do-jogo/client';
 import type { ListDetail, ListEntry } from '@clube-do-jogo/data';
-import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from '@clube-do-jogo/domain';
+import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel, linkPath } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { GameCollectionList, GameDisplayMenu, GameRowBody, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
@@ -152,7 +152,7 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
         </View>
         <View className="mt-2 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
           {owner ? (
-            <Press feedback="none" label={own ? listLabels.you : `Perfil de ${owner.name}`} onPress={() => go(own ? '/perfil' : `/perfil/${owner.id}`)} className="min-w-0 flex-row items-center gap-2">
+            <Press feedback="none" label={own ? listLabels.you : `Perfil de ${owner.name}`} onPress={() => go(own ? '/perfil' : linkPath('perfil', owner))} className="min-w-0 flex-row items-center gap-2">
               <Avatar src={owner.avatar_url} crop={owner.avatar_crop} name={owner.name} size={24} />
               <Text numberOfLines={1} className="text-subhead">
                 {own ? listLabels.you : owner.name}

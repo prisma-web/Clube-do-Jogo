@@ -49,7 +49,9 @@ export interface SluggedRecord {
 
 export function assignLinkSlugs(kind: LinkKind, records: readonly SluggedRecord[], taken: Iterable<string> = []): Map<string, string> {
   const used = new Set(taken);
-  const order = [...records].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id));
+  const year = (record: SluggedRecord) => (kind === 'jogo' && record.release_year && record.release_year > 0 ? record.release_year : Infinity);
+  const order = [...records].sort((a, b) =>
+    (a.created_at ?? '\uffff').localeCompare(b.created_at ?? '\uffff') || year(a) - year(b) || a.id.localeCompare(b.id));
   const slugs = new Map<string, string>();
   for (const record of order) {
     const candidate = linkCandidates(linkBase(kind, record), kind === 'jogo' ? record.release_year : null);

@@ -68,7 +68,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
             </div>
           </div>
           {shown.review && <ReviewText key={shown.id} text={shown.review} masked={shown.spoiler} />}
-          <ButtonLink href={gameHref(shown.game.id)} variant="gray" block>
+          <ButtonLink href={gameHref(shown.game)} variant="gray" block>
             <Gamepad2 aria-hidden />
             {profileLabels.seeGame}
           </ButtonLink>

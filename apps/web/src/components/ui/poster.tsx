@@ -12,11 +12,12 @@ const GRID_COVER_SIZES = "(max-width: 639px) 46vw, (min-resolution: 1.5dppx) 200
 
 export type CoverLinkProps = Omit<ComponentProps<typeof Link>, "href" | "aria-label" | "draggable"> & {
   gameId: string;
+  slug?: string | null;
   title: string;
   hidden?: boolean;
 };
 
-export function CoverLink({ gameId, title, hidden, className, image, onPointerDown, ...props }: CoverLinkProps & { image?: string | null }) {
+export function CoverLink({ gameId, slug, title, hidden, className, image, onPointerDown, ...props }: CoverLinkProps & { image?: string | null }) {
   const warm = useGameWarmup();
   return (
     <Link
@@ -25,7 +26,7 @@ export function CoverLink({ gameId, title, hidden, className, image, onPointerDo
         warm({ id: gameId, title, image_url: image });
         onPointerDown?.(event);
       }}
-      href={gameHref(gameId)}
+      href={gameHref({ id: gameId, slug })}
       aria-label={openGameLabel(title)}
       draggable={false}
       {...(hidden && { "aria-hidden": true, tabIndex: -1 })}
@@ -44,6 +45,7 @@ export function Poster({
   exactSizes,
   sizes = thumb ? "64px" : phoneGrid ? GRID_COVER_SIZES : "130px",
   gameId,
+  gameSlug,
   hiddenLink,
   linkProps,
 }: {
@@ -56,8 +58,9 @@ export function Poster({
   phoneGrid?: boolean;
   exactSizes?: boolean;
   gameId?: string | null;
+  gameSlug?: string | null;
   hiddenLink?: boolean;
-  linkProps?: Omit<CoverLinkProps, "gameId" | "title" | "hidden" | "className" | "children">;
+  linkProps?: Omit<CoverLinkProps, "gameId" | "slug" | "title" | "hidden" | "className" | "children">;
 }) {
   const frame = cn(
     "relative block aspect-[3/4] shrink-0 overflow-hidden bg-fill-3 shadow-[inset_0_0_0_0.5px_var(--separator)]",
@@ -81,7 +84,7 @@ export function Poster({
   );
   if (gameId)
     return (
-      <CoverLink {...linkProps} gameId={gameId} image={cover} title={title} hidden={hiddenLink} className={cn(frame, empty && "grid place-items-center")}>
+      <CoverLink {...linkProps} gameId={gameId} slug={gameSlug} image={cover} title={title} hidden={hiddenLink} className={cn(frame, empty && "grid place-items-center")}>
         {image}
       </CoverLink>
     );

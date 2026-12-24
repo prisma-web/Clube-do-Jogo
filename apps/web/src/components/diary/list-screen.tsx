@@ -5,7 +5,7 @@ import { useNav } from "@/hooks/use-nav-target";
 import { Ellipsis, LayoutGrid, Link2, ListOrdered, ListX, Rows3, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { profileLabel, profilePath, usePersonWarmup } from "@/components/person-link";
+import { profileLabel, usePersonWarmup } from "@/components/person-link";
 import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
 import { useClientSession, useGameDescriptions, useListActions, useListDetail } from "@clube-do-jogo/client";
 import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
-import { countGames, libraryHref, listPath } from "@clube-do-jogo/domain";
+import { countGames, libraryHref, listPath, profilePath } from "@clube-do-jogo/domain";
 import { useDesktop } from "@/hooks/use-desktop";
 import { useGameView } from "@/hooks/use-game-view";
 import { copyText } from "@/lib/invites";
@@ -212,7 +212,7 @@ function Detail({ detail }: { detail: ListDetail }) {
   };
 
   async function share() {
-    const url = `${window.location.origin}${listPath(list.id)}`;
+    const url = `${window.location.origin}${listPath(list)}`;
     try {
       if (navigator.share) await navigator.share({ title: list.title, url });
       else {
@@ -225,7 +225,7 @@ function Detail({ detail }: { detail: ListDetail }) {
   }
 
   async function copyLink() {
-    const copied = await copyText(`${window.location.origin}${listPath(list.id)}`);
+    const copied = await copyText(`${window.location.origin}${listPath(list)}`);
     show(copied ? { message: listLabels.linkCopied } : { message: listLabels.shareFailed, tone: "error" });
   }
 
@@ -266,7 +266,7 @@ function Detail({ detail }: { detail: ListDetail }) {
     <>
       {owner && (
         <Link
-          href={profilePath(owner.id, userId)}
+          href={profilePath(owner, userId)}
           onPointerDown={() => warm(owner)}
           aria-label={own ? undefined : profileLabel(owner.name)}
           className={cn("inline-flex min-w-0 items-center gap-2 text-subhead", onScene ? "font-semibold hover:underline" : "text-label")}

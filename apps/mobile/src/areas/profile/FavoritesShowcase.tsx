@@ -1,13 +1,12 @@
 import { View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { DiaryGame } from '@clube-do-jogo/data';
-import { FAVORITE_FAN_MAX, FAVORITE_SLOTS, favoriteFan, favoriteFanOffset, favoriteHandOffset, openGameLabel, profileLabels } from '@clube-do-jogo/domain';
+import { FAVORITE_FAN_MAX, FAVORITE_SLOTS, favoriteFan, favoriteFanOffset, favoriteHandOffset, gameHref, openGameLabel, profileLabels } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { REM } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Poster, usePosterRadius } from '@/ui/media';
-import { gamePath } from './parts';
 import { bounded } from '@/ui/bounded';
 
 const GAP = 0.75 * REM;
@@ -32,7 +31,7 @@ function fan(index: number, count: number) {
 function Card({ game, width, titled }: { game: DiaryGame; width: number; titled: boolean }) {
   const radius = usePosterRadius();
   return (
-    <Press label={game.title} accessibilityHint={openGameLabel(game.title)} onPress={() => go(gamePath(game.id))} style={{ width }}>
+    <Press label={game.title} accessibilityHint={openGameLabel(game.title)} onPress={() => go(gameHref(game))} style={{ width }}>
       <View style={{ borderRadius: radius, boxShadow: DEPTH }}>
         <Poster src={game.image_url} title={game.title} radius={radius} className="border-white/10" />
       </View>

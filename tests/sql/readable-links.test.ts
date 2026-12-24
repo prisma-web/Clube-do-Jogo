@@ -41,7 +41,7 @@ after(() => teardown(db));
 step('the database slug rule matches the one the apps use', async () => {
   const titles = [
     'Hades II', 'Pokémon HeartGold Version', 'Pokémon: Edição Ouro', "Assassin's Creed IV: Black Flag", 'Baldur’s Gate 3',
-    'Ratchet & Clank: Rift Apart', 'NieR:Automata', 'ドラゴンクエスト', 'Ведьмак', 'Artur M. Melo', '  ...Ôrbita — São João!  ',
+    'Ratchet & Clank: Rift Apart', 'NieR:Automata', 'ドラゴンクエスト', 'Ведьмак', 'Lia M. Torres', '  ...Ôrbita — São João!  ',
     'Os RPGs que mudaram a minha vida quando eu tinha doze anos e jogava no PlayStation da casa da minha avó',
     'a'.repeat(80), `${'b'.repeat(59)} cd`, 'Ærø Ståle ŒUVRE', 'İstanbul', 'Ōkami HD',
   ];
@@ -50,18 +50,18 @@ step('the database slug rule matches the one the apps use', async () => {
 
 step('the migration backfill gives the earliest profile the clean slug and keeps updated_at', async () => {
   await asRoot();
-  await db.query("UPDATE profiles SET name = 'Artur Melo', created_at = $2 WHERE id = $1", [w.U.B, '2026-02-01']);
-  await db.query("UPDATE profiles SET name = 'Artur  Melo!', created_at = $2 WHERE id = $1", [w.U.A, '2026-03-01']);
-  await db.query("UPDATE profiles SET name = 'artur melo', created_at = $2 WHERE id = $1", [w.U.C, '2026-01-01']);
+  await db.query("UPDATE profiles SET name = 'Lia Torres', created_at = $2 WHERE id = $1", [w.U.B, '2026-02-01']);
+  await db.query("UPDATE profiles SET name = 'Lia  Torres!', created_at = $2 WHERE id = $1", [w.U.A, '2026-03-01']);
+  await db.query("UPDATE profiles SET name = 'lia torres', created_at = $2 WHERE id = $1", [w.U.C, '2026-01-01']);
   await db.query("UPDATE profiles SET name = 'Ведьмак' WHERE id = $1", [w.U.D]);
   await db.query('DELETE FROM link_slug_history');
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("UPDATE profiles SET slug = NULL, updated_at = '2001-01-01'");
   await db.query('SET LOCAL session_replication_role = origin');
   await db.query(backfill);
-  assert.equal(await slugOf('profiles', w.U.C), 'artur-melo');
-  assert.equal(await slugOf('profiles', w.U.B), 'artur-melo-2');
-  assert.equal(await slugOf('profiles', w.U.A), 'artur-melo-3');
+  assert.equal(await slugOf('profiles', w.U.C), 'lia-torres');
+  assert.equal(await slugOf('profiles', w.U.B), 'lia-torres-2');
+  assert.equal(await slugOf('profiles', w.U.A), 'lia-torres-3');
   assert.equal(await slugOf('profiles', w.U.D), `perfil-${w.U.D.replace(/-/g, '').slice(0, 8)}`);
   assert.deepEqual(await rows("SELECT DISTINCT updated_at::date::text AS day FROM profiles WHERE id = ANY($1)", [Object.values(w.U)]), [{ day: '2001-01-01' }]);
   assert.deepEqual(await history(w.U.A), [], 'a first slug leaves no history');
@@ -151,13 +151,13 @@ step('custom club games get a slug in their own namespace, seen only by the club
 });
 
 step('the public profile carries the slug only when the profile can be seen', async () => {
-  await rename(w.U.A, 'Artur Melo');
+  await rename(w.U.A, 'Lia Torres');
   await as(null);
   const profile = await call<{ slug: string | null }>('public_profile($1)', [w.U.A]);
   assert.equal(profile.slug, await slugOf('profiles', w.U.A));
 });
 
-step('catalog games: the earliest gets the clean slug, then the year, then a number; renames keep history', async () => {
+step('catalog games: the earliest (then the older release) gets the clean slug, then the year, then a number; renames keep history', async () => {
   await asRoot();
   const titles: Array<[number, string, number | null, string]> = [
     [3, 'Resident Evil 4', 2023, '2026-03-01'],
@@ -165,6 +165,8 @@ step('catalog games: the earliest gets the clean slug, then the year, then a num
     [2, 'Resident Evil 4', 2023, '2026-02-01'],
     [4, 'ドラゴンクエスト', 1986, '2026-04-01'],
     [5, 'Pokémon HeartGold Version', 2009, '2026-05-01'],
+    [7, 'The Legend of Zelda: Ocarina of Time', 2026, '2026-06-01'],
+    [8, 'The Legend of Zelda: Ocarina of Time', 1998, '2026-06-01'],
   ];
   for (const [n, title, , created] of titles)
     await db.query('INSERT INTO cgdb.catalog_index(id, title, created_at) VALUES ($1, $2, $3)', [CATALOG(10 + n), title, created]);
@@ -181,6 +183,8 @@ step('catalog games: the earliest gets the clean slug, then the year, then a num
     [CATALOG(13)]: 'resident-evil-4-2',
     [CATALOG(14)]: `jogo-${CATALOG(14).replace(/-/g, '').slice(0, 8)}`,
     [CATALOG(15)]: 'pokemon-heartgold-version',
+    [CATALOG(17)]: 'the-legend-of-zelda-ocarina-of-time-2026',
+    [CATALOG(18)]: 'the-legend-of-zelda-ocarina-of-time',
   });
   await db.query("UPDATE cgdb.published_games SET payload = payload || '{\"title\": \"Pokémon HeartGold\"}' WHERE id = $1", [CATALOG(15)]);
   assert.equal((await slugs())[CATALOG(15)], 'pokemon-heartgold');

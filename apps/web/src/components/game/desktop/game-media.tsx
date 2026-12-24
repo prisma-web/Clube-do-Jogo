@@ -28,6 +28,7 @@ function Player({ title, trailer, onStage }: { title: string; trailer: string; o
 
 export function GameMedia({
   gameId,
+  slug,
   title,
   images,
   trailer,
@@ -36,6 +37,7 @@ export function GameMedia({
   onStage,
 }: {
   gameId: string;
+  slug?: string | null;
   title: string;
   images: string[];
   trailer: string | null;
@@ -43,7 +45,7 @@ export function GameMedia({
   stage: TrailerStage;
   onStage: (stage: TrailerStage) => void;
 }) {
-  const { show, avatarButton, dialogs } = useGameGallery({ gameId, title, images });
+  const { show, avatarButton, dialogs } = useGameGallery({ gameId, slug, title, images });
   const { id, shot, guard } = useTrailerShot(trailer);
   if (!trailer && !images.length) return null;
   const playing = stage === "playing" && trailer !== null;

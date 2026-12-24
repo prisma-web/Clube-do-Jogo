@@ -149,6 +149,7 @@ const RankingRow = memo(function RankingRow({
           src={item.game.image_url}
           title={item.game.title}
           gameId={item.game.id}
+          gameSlug={item.game.slug}
           hiddenLink
           className="row-span-2 w-full self-start @2xl:row-span-1"
         />
@@ -678,7 +679,7 @@ export function VotingTab() {
                   return (
                     <li key={game.id} className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <Poster thumb src={game.image_url} title={game.title} gameId={game.id} className="w-12" />
+                        <Poster thumb src={game.image_url} title={game.title} gameId={game.id} gameSlug={game.slug} className="w-12" />
                         <div className="min-w-0">
                           <div className="line-clamp-2 text-headline text-label">{game.title}</div>
                           <CustomGameBadge compact game={game} className="mt-1" />

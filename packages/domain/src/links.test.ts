@@ -27,7 +27,7 @@ test('slugify keeps the readable part of a title', () => {
   assert.equal(slugify('Ratchet & Clank: Rift Apart'), 'ratchet-clank-rift-apart');
   assert.equal(slugify('Final Fantasy VII Remake'), 'final-fantasy-vii-remake');
   assert.equal(slugify('  ...Ôrbita — São João!  '), 'orbita-sao-joao');
-  assert.equal(slugify('Artur M. Melo'), 'artur-m-melo');
+  assert.equal(slugify('Lia M. Torres'), 'lia-m-torres');
   assert.equal(slugify('NieR:Automata'), 'nier-automata');
 });
 
@@ -65,6 +65,18 @@ test('the earliest record keeps the clean slug; games then use the year, then a 
     'c0000000-0000-4000-8000-000000000002': 'resident-evil-4-2023',
     'c0000000-0000-4000-8000-000000000003': 'resident-evil-4-2',
     'c0000000-0000-4000-8000-000000000004': 'resident-evil-4-3',
+  });
+});
+
+test('games imported together give the clean slug to the older release', () => {
+  const imported = '2026-09-22T14:00:00Z';
+  const games = [
+    { id: 'd7f3b24b-e0da-5ae8-812d-ee08963f6b30', title: 'The Legend of Zelda: Ocarina of Time', release_year: 2026, created_at: imported },
+    { id: 'e438adf2-f514-5a7e-a313-2795b7651ad8', title: 'The Legend of Zelda: Ocarina of Time', release_year: 1998, created_at: imported },
+  ];
+  assert.deepEqual(Object.fromEntries(assignLinkSlugs('jogo', games)), {
+    'e438adf2-f514-5a7e-a313-2795b7651ad8': 'the-legend-of-zelda-ocarina-of-time',
+    'd7f3b24b-e0da-5ae8-812d-ee08963f6b30': 'the-legend-of-zelda-ocarina-of-time-2026',
   });
 });
 
@@ -107,15 +119,15 @@ test('builders use the slug when there is one and the UUID otherwise', () => {
   assert.equal(notesHref({ id: HADES, slug: 'hades-ii' }), '/jogos/hades-ii/anotacoes');
   assert.equal(registrosHref({ id: HADES }), `/jogos/${HADES}/registros`);
   assert.equal(listPath({ id: HADES, slug: 'rpgs-que-mudaram-minha-vida' }), '/listas/rpgs-que-mudaram-minha-vida');
-  assert.equal(profilePath({ id: 'me', slug: 'artur-melo' }, 'me'), '/perfil');
+  assert.equal(profilePath({ id: 'me', slug: 'lia-torres' }, 'me'), '/perfil');
   assert.equal(profilePath({ id: 'ana souza' }, 'me'), '/perfil/ana%20souza');
-  assert.equal(profilePath({ id: 'p1', slug: 'artur-melo' }), '/perfil/artur-melo');
-  assert.equal(linkPath('perfil', { id: 'p1', slug: 'artur-melo' }, '/resenhas'), '/perfil/artur-melo/resenhas');
-  assert.equal(linkPath('perfil', { id: 'p1', slug: 'artur-melo' }, '//evil.example'), '/perfil/artur-melo');
+  assert.equal(profilePath({ id: 'p1', slug: 'lia-torres' }), '/perfil/lia-torres');
+  assert.equal(linkPath('perfil', { id: 'p1', slug: 'lia-torres' }, '/resenhas'), '/perfil/lia-torres/resenhas');
+  assert.equal(linkPath('perfil', { id: 'p1', slug: 'lia-torres' }, '//evil.example'), '/perfil/lia-torres');
 });
 
 test('the suffix after the record is kept only when it is a plain path', () => {
-  assert.equal(linkSuffix('perfil', '/perfil/artur-melo/resenhas'), '/resenhas');
+  assert.equal(linkSuffix('perfil', '/perfil/lia-torres/resenhas'), '/resenhas');
   assert.equal(linkSuffix('jogo', `/jogos/${HADES}`), '');
   assert.equal(linkSuffix('jogo', '/jogos/hades-ii/registros/'), '/registros');
   assert.equal(linkSuffix('jogo', '/listas/hades-ii'), null);

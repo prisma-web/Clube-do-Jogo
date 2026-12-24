@@ -410,7 +410,7 @@ function GameSheet({
       {current && (
         <div className="space-y-4 pb-2 pt-1">
           {pageId && (
-            <Link href={gameHref(pageId)} className="card flex items-center gap-3 p-3 transition-colors hover:bg-fill-4">
+            <Link href={gameHref({ id: pageId })} className="card flex items-center gap-3 p-3 transition-colors hover:bg-fill-4">
               <Poster thumb src={cover(current)} title={current.title} className="w-12" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-headline text-label">{current.title}</span>
