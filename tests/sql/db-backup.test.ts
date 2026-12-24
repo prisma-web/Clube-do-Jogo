@@ -71,13 +71,13 @@ after(async () => {
 test('pg_dump, encrypt, upload and prune; then download, decrypt and pg_restore into an empty database', async () => {
   const backup = await script('pg-backup-r2.mjs', { BACKUP_DB_URL: urlFor(SOURCE), BACKUP_RETENTION_DAYS: '30' });
   assert.equal(backup.code, 0, backup.output);
-  const report = JSON.parse(backup.stdout) as { key: string; pruned: string[]; encryptedBytes: number; database: { inStep: boolean } };
+  const report = JSON.parse(backup.stdout) as { key: string; pruned: string[]; sizes: Record<string, { encryptedBytes: number }>; database: { inStep: boolean } };
   assert.equal(report.database.inStep, true);
   assert.match(report.key, /^backups\/postgres\/\d{4}-\d{2}-\d{2}\/clube-\d{8}T\d{6}Z\.dump\.enc$/);
   assert.deepEqual(report.pruned, ['backups/postgres/2026-01-01/clube-20260101T040000Z.dump.enc']);
   assert.ok(s3.objects.has('notes/u/kept.webp'), 'pruning never leaves the backup prefix');
   const sealed = s3.objects.get(report.key)!.body;
-  assert.equal(sealed.length, report.encryptedBytes);
+  assert.equal(sealed.length, report.sizes[report.key].encryptedBytes);
   assert.equal(sealed.subarray(0, 8).toString(), 'CDJBAK01');
   assert.equal(sealed.includes(Buffer.from('PGDMP')), false, 'the dump never reaches the bucket in clear');
   assert.equal(sealed.includes(Buffer.from('anotação')), false);
@@ -176,7 +176,7 @@ exec ${binary} "$@"
     await root.query(`DROP ROLE IF EXISTS ${role}`);
     await root.query(`SET password_encryption = 'scram-sha-256'`);
     await root.query(`CREATE ROLE ${role} LOGIN SUPERUSER PASSWORD ${root.escapeLiteral(password)}`);
-    await root.query(`CREATE DATABASE ${restored}`);
+    await root.query(`CREATE DATABASE ${restored} OWNER ${role}`);
     const authUrl = (database: string, secret?: string) => {
       const url = new URL(urlFor(database));
       url.username = role;
@@ -204,7 +204,7 @@ exec ${binary} "$@"
     const calls = await readFile(log, 'utf8');
     assert.equal(calls.match(/^argv:/gm)?.length, 2, calls);
     assert.match(calls, /--file .*--dbname=postgresql:\/\/cdj_backup_auth@localhost/);
-    assert.match(calls, /--exit-on-error --dbname=postgresql:\/\/cdj_backup_auth@localhost/);
+    assert.match(calls, /--exit-on-error \S+ --dbname=postgresql:\/\/cdj_backup_auth@localhost/);
     for (const leak of [password, encodeURIComponent(password), 'p@ss']) assert.equal(calls.includes(leak), false, `argv or env shows ${leak}`);
     assert.equal(calls.match(/PGPASSWORD=unset PGPASSFILE_MODE=600/g)?.length, 2, calls);
     for (const output of [backup.output, restore.output]) assert.equal(output.includes('p@ss'), false);

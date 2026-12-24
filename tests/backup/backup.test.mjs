@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { decryptFile, encryptFile, HEADER_BYTES, MAGIC } from "../../scripts/backup/backup-crypto.mjs";
 import { createBackupStore } from "../../scripts/backup/r2.mjs";
-import { backupInstant, backupKey, expiredBackups, latestBackup, retentionDays } from "../../scripts/backup/retention.mjs";
+import { accessKey, backupInstant, backupKey, BACKUPS, expiredBackups, latestBackup, retentionDays } from "../../scripts/backup/retention.mjs";
 import { startFakeS3 } from "./fake-s3.mjs";
 
 const SECRET = "correct horse battery staple, but longer than 32";
@@ -97,12 +97,13 @@ test("a verified restore over an existing 0644 file replaces it with a 0600 file
 });
 
 test("backups are named by UTC day and time", () => {
-  assert.equal(backupKey(new Date("2026-12-14T04:03:07.123Z")), "backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc");
+  assert.equal(backupKey(BACKUPS.app, new Date("2026-12-14T04:03:07.123Z")), "backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc");
+  assert.equal(backupKey(BACKUPS.ops, new Date("2026-12-14T04:03:07.123Z")), "backups/ops/2026-12-14/ops-20261214T040307Z.sql.enc");
 });
 
 test("the instant of a backup comes from its key", () => {
-  assert.equal(backupInstant("backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc"), "2026-12-14T04:03:07Z");
-  assert.throws(() => backupInstant("notes/x/y.webp"), /não é de um backup/);
+  assert.equal(backupInstant(BACKUPS.app, "backups/postgres/2026-12-14/clube-20261214T040307Z.dump.enc"), "2026-12-14T04:03:07Z");
+  assert.throws(() => backupInstant(BACKUPS.app, "notes/x/y.webp"), /não é de um backup/);
 });
 
 test("retention keeps the window and always the newest backup", () => {
@@ -114,9 +115,10 @@ test("retention keeps the window and always the newest backup", () => {
     "backups/postgres/2026-10-01/notes.txt",
     "notes/x/y.webp",
   ];
-  assert.deepEqual(expiredBackups(keys, now, 30), ["backups/postgres/2026-11-13/clube-20261113T040000Z.dump.enc"]);
-  assert.deepEqual(expiredBackups(keys.slice(0, 1), now, 1), [], "the only backup is never pruned");
-  assert.equal(latestBackup(keys), "backups/postgres/2026-12-14/clube-20261214T040000Z.dump.enc");
+  keys.push(...keys.slice(0, 3).map(accessKey), "backups/ops/2026-10-01/ops-20261001T040000Z.sql.enc");
+  assert.deepEqual(expiredBackups(BACKUPS.app, keys, now, 30), ["backups/postgres/2026-11-13/clube-20261113T040000Z.access.json.enc", "backups/postgres/2026-11-13/clube-20261113T040000Z.dump.enc"]);
+  assert.deepEqual(expiredBackups(BACKUPS.app, [keys[0], accessKey(keys[0])], now, 1), [], "the only backup is never pruned");
+  assert.equal(latestBackup(BACKUPS.app, keys), "backups/postgres/2026-12-14/clube-20261214T040000Z.dump.enc");
   assert.equal(retentionDays(undefined), 30);
   assert.equal(retentionDays(""), 30);
   assert.equal(retentionDays("7"), 7);
