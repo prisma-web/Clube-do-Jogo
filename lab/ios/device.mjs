@@ -46,6 +46,8 @@ printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","sig
   return { ...app, entitlements: { ...signed, ...linked } };
 }
 
+export const xcodeVersion = (mac) => mac.read("xcodebuild -version").split("\n")[0];
+
 export function installedApp(lab, mac, udid) {
   return JSON.parse(
     mac.read(`
