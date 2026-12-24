@@ -35,12 +35,12 @@ The Supabase project is a live production database with real data that must be p
   `-- ci: destructive-approved <reason>` naming what the statement does and why it is safe on
   production data. Transaction control, psql meta-commands and unparsable files cannot be approved.
 - CI takes no dump. Before merging a migration with data risk, take the backup in
-  `docs/deploy-runbook.md` step 1.
+  `docs/deploy-runbook.md`, "Backup e restauração".
 
 ## Deploying
 
 Production changes (Supabase dashboard, Vercel settings, the backup before a migration merge) are
-collected in `docs/deploy-runbook.md`. Follow it in order when deploying, and add to it any new
+collected in `docs/deploy-runbook.md`. Follow its section when you do one of them, and add to it any new
 step that only production needs.
 
 ## Lab

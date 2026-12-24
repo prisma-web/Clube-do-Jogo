@@ -137,4 +137,4 @@ What changes against the Vercel worker above:
 `npm run db:supabase-to-neon -- --push-out <file>` writes the D1 seed of the existing subscriptions and phones.
 Outside Cloudflare mode nothing changes: the web and the app use `/api/push/*` on Vercel, and
 `.github/workflows/push-worker.yml` and `.github/workflows/trending.yml` keep running. Retiring them is a step in
-`docs/deploy-runbook.md` (section 8).
+`docs/deploy-runbook.md` ("Em alta: mover do GitHub para o Worker").

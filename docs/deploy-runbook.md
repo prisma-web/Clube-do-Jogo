@@ -12,8 +12,8 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 - [ ] `BACKUP_DB_URL` aponta para o `clube-app`, host direto, sem `-pooler`. Há forte indício de que sim: o secret mudou no
       corte, em 15/12/2026, e em 23/12 o dump encolheu logo depois de o CI e o workflow de capas escreverem no Neon. O log não
       mostra o host.
-- [ ] A restauração foi testada num branch **vazio** do Neon. O dump traz a extensão `pg_session_jwt`, que um Postgres comum
-      não tem.
+- [ ] A restauração foi testada (em "Backup e restauração"). O dump traz a extensão `pg_session_jwt`, que um Postgres comum não
+      tem.
 - [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
       --remote --output ops.sql`, com permissão 600.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
@@ -46,21 +46,14 @@ o projeto pede aprovação separada do dono.
 
 ## Backup e restauração
 
-- [ ] Crie o bucket `clubedojogo-private` no R2, **sem** domínio público e sem acesso `r2.dev`. Crie um token
-      de API R2 com leitura e escrita só nesse bucket.
-- [ ] Em GitHub → Settings → Secrets and variables → Actions, crie os secrets `BACKUP_DB_URL`
-      (URL do Postgres com um papel que lê tudo, `sslmode=require`), `BACKUP_ENCRYPTION_KEY` (gere com
-      `openssl rand -base64 48`; guarde uma cópia no 1Password: sem ela nenhum backup abre),
-      `MEDIA_S3_ENDPOINT`, `MEDIA_PRIVATE_ACCESS_KEY_ID`, `MEDIA_PRIVATE_SECRET_ACCESS_KEY` (ou as
-      `MEDIA_S3_ACCESS_KEY_ID`/`MEDIA_S3_SECRET_ACCESS_KEY`), e as variables
-      `MEDIA_PRIVATE_BUCKET=clubedojogo-private` e, se quiser outro prazo, `BACKUP_RETENTION_DAYS` (padrão 30).
-      Faltando qualquer um, o workflow avisa quais faltam e sai sem erro. A variable `MEDIA_PRIVATE_BUCKET` do
-      GitHub não liga nada na Vercel.
-- [ ] Rode **Database backup** (`.github/workflows/db-backup.yml`) à mão uma vez: GitHub → Actions → Database
+O bucket `clubedojogo-private` (R2), os secrets e a variable `MEDIA_PRIVATE_BUCKET` (GitHub) já existem. Sem a `BACKUP_ENCRYPTION_KEY`
+nenhum backup abre: confira que há uma cópia no 1Password.
+
+- Antes de um merge com risco de dados, rode **Database backup** (`.github/workflows/db-backup.yml`) à mão: GitHub → Actions → Database
       backup → Run workflow. O log mostra a chave `backups/postgres/<dia>/clube-<hora>.dump.enc` e os tamanhos,
       nunca URL, chave ou senha. Depois ele roda todo dia às 04:00 UTC e apaga os backups com mais de
       `BACKUP_RETENTION_DAYS` dias (sempre fica o mais novo).
-- [ ] Teste a restauração num Postgres descartável (nunca o de produção): com `BACKUP_ENCRYPTION_KEY` e as
+- [ ] Teste a restauração num branch **vazio** do Neon (nunca o de produção): com `BACKUP_ENCRYPTION_KEY` e as
       `MEDIA_*` no shell, `RESTORE_DB_URL=<banco vazio> npm run db:restore-backup -- --latest`. Para só baixar e
       decifrar, `npm run db:restore-backup -- --latest --out clube.dump` (permissão 600) e depois
       `pg_restore --no-owner --no-acl -d <banco> clube.dump`. `--list` mostra os backups; `--key <chave>` escolhe
@@ -248,6 +241,8 @@ until its cached JWKS expires.
 - [ ] Abra o Explorar numa janela anônima e confira se a aba Rede mostra `/v1/catalog/discover` no domínio do
       Worker. Com a conta logada, a mesma consulta deve ir apenas a `/api/discover`.
 - [ ] Buscas com mais de 120 caracteres vão direto ao site, sem corte do texto. Erro de rede, bloqueio por
+      CORS ou `5xx` da borda geram uma única tentativa no site. Se o `5xx` veio da origem, ela pode receber
+      duas chamadas no total. Cancelar o pedido impede a nova tentativa.
 - [ ] Para desligar, remova a variável e publique a web de novo.
 
 ### Ligar um membro que não consegue entrar
@@ -310,7 +305,6 @@ CATALOG_LOCAL_DIR=$D node --max-old-space-size=512 scripts/catalog-mvp/build.mjs
 node scripts/catalog-mvp/synopsis-i18n.mjs generate --dir $D --language pt-BR --ids-file <ids novos.json> --limit 50 --budget-usd 1 --execute
 npm run catalog:announcements -- report --dir $D
 ```
-```
 
 ### Publicar uma versão
 
@@ -330,20 +324,8 @@ npm run catalog:announcements -- report --dir $D
 
 ### Login do site no `clube-cgdb`
 
-1. Create the Neon project `clube-cgdb` (`aws-sa-east-1`, Postgres 17, scale to zero after 5 minutes). Create the
-   login role `catalog_web` with SQL on the owner connection, never in the Neon console or API: Neon makes every role
-   created there a member of `neon_superuser`, which reads and writes every table regardless of the grants below.
-
-   ```sql
-   CREATE ROLE catalog_web LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT
-     CONNECTION LIMIT 40 PASSWORD '<at least 60 bits of entropy>';
-   ```
-
-   If `--apply-schema` ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
-   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. If a role was already made in the Neon console, delete it in
-   the console and recreate it with the SQL above on the owner connection (the console assigns `neon_superuser`,
-   `BYPASSRLS` and `REPLICATION` under `cloud_admin`, which the owner role cannot alter or revoke). `--apply-schema`
-   refuses (and rolls back) while `catalog_web` is `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role
+Para recriar o projeto, o papel `catalog_web` ou as permissões, siga `infra/catalog-db/neon/README.md`, "Production". Crie o papel
+por SQL, nunca no console do Neon: o console o põe em `neon_superuser`, que ignora as permissões.
 
 ### Pedidos dos clubes
 
@@ -358,6 +340,8 @@ atualiza a projeção no app via `APP_DATABASE_URL`, remove o objeto e invalida 
 `CATALOG_CDN_MODE=none` somente sem CDN; caso contrário, configure webhook HTTPS autenticado com
 `CATALOG_CDN_PURGE_URL`/`CATALOG_CDN_PURGE_TOKEN`. O receptor aceita `{urls:[...]}` e só deve responder
 2xx após concluir a invalidação. É um contrato de integração, não um adapter Cloudflare já homologado.
+Falhas deixam auditoria e permitem repetir o mesmo comando; uma retirada ativa impede novo upload
+ou publicação daquele objeto. Downloads já salvos por terceiros não podem ser revogados.
 Falhas deixam auditoria e permitem repetir o mesmo comando; uma retirada ativa impede novo upload
 ou publicação daquele objeto. Downloads já salvos por terceiros não podem ser revogados.
 

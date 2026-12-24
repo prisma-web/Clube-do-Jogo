@@ -3,6 +3,11 @@
 A tag `vX.Y.Z` dispara os workflows do Android e do iOS, que listam o que falta quando um segredo não existe. O histórico está
 no Git, neste mesmo caminho, antes de 23/12/2026.
 
+## Pendente
+
+- [ ] Crie a variable `EXPO_PUBLIC_MEDIA_UPLOADS=1` no GitHub antes da próxima tag. Sem ela o app publicado não envia avatar e guarda
+      a foto do clube no banco, como data URL.
+
 ### Cortar uma versão
 
 A versão é o `X.Y.Z` da tag, com minor e patch abaixo de 100. O `versionCode` do Android vale `X*10000 + Y*100 + Z`. Escreva a mensagem da tag em português, porque ela vira o texto de novidades mostrado no modal.
@@ -58,7 +63,7 @@ Faça uma vez, com a conta do Apple Developer Program:
 | `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | secret | Senha do `.p12` |
 | `APPLE_TEAM_ID` | variable | Team ID |
 
-O workflow também lê `EXPO_APPLICATION_ID` e as quatro `EXPO_PUBLIC_*` do Android. Sem qualquer um desses valores, ele falha no primeiro passo e lista o que falta. Para cadastrar sem deixar os valores no histórico do shell:
+O workflow também lê `EXPO_APPLICATION_ID` e `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_SITE_URL`. Sem qualquer um desses valores, ele falha no primeiro passo e lista o que falta. Para cadastrar sem deixar os valores no histórico do shell:
 
 ```sh
 gh secret set APP_STORE_CONNECT_API_KEY_ID

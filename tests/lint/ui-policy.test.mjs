@@ -12,14 +12,14 @@ export const POLICIES = [
   {
     name: "colours come from the theme, not from the Tailwind palette",
     roots: [WEB, APP],
-    pattern: new RegExp(`\\b(bg|text|border|ring|from|to|via|fill|stroke)-(${PALETTE})-\\d{2,3}\\b`),
+    pattern: new RegExp(`\\b(bg|text|border(-[trblxyse])?|ring(-offset)?|divide|shadow|outline|accent|caret|decoration|placeholder|from|to|via|fill|stroke)-(${PALETTE})-\\d{2,3}\\b`),
     fix: "Use a theme token (packages/domain/src/theme-tokens.ts).",
   },
   {
     name: "pickers and expanding sections use the kit",
     roots: [WEB],
     ignore: [STUDIO],
-    pattern: /<(select|details)\b|<input\b[^>]*\btype="(date|time|month|datetime-local)"/,
+    pattern: /<(select|details)\b|<input\b(?:=>|[^>])*?\btype=\{?["'](date|time|month|datetime-local)["']/,
     fix: "Use Select, DatePicker or Disclosure from components/ui.",
   },
   {
@@ -27,7 +27,7 @@ export const POLICIES = [
     roots: [WEB],
     ignore: [`${WEB}components/ui/`],
     allow: [`${WEB}components/image-viewer.tsx`, `${WEB}components/quick-voting-deck.tsx`, `${WEB}components/conversation/message-bubble.tsx`],
-    pattern: /from ["'](@radix-ui\/react-(dialog|popover|dropdown-menu)|@base-ui\/react[^"']*)["']/,
+    pattern: /(?:from |import\()["'](@radix-ui\/react-(alert-dialog|context-menu|dialog|dropdown-menu|popover)|@base-ui\/react[^"']*)["']/,
     fix: "Use Sheet, Confirm, Menu or Popover from components/ui, or call useBackDismiss and add the file to allow.",
   },
   {
@@ -35,14 +35,14 @@ export const POLICIES = [
     roots: [WEB],
     ignore: [`${WEB}components/ui/horizontal-scroller.tsx`, `${WEB}styles/base.css`],
     allow: [`${WEB}components/conversation/emoji-picker.tsx`, `${WEB}components/image-viewer.tsx`],
-    pattern: /\boverflow-x-(auto|scroll)\b/,
+    pattern: /\boverflow-x-(auto|scroll)\b|\boverflowX: ?["'](auto|scroll)/,
     fix: "Use HorizontalScroller (components/ui/horizontal-scroller.tsx).",
   },
   {
     name: "page heights use svh or dvh, never vh",
     roots: [WEB],
     ignore: [STUDIO, `${WEB}styles/themes/`, `${WEB}components/theme-scene`, `${WEB}lib/maintenance.ts`],
-    pattern: /\b(min-|max-)?h-screen\b|(?<![\w.])\d+vh\b/,
+    pattern: /\b(min-|max-)?h-screen\b|(?<![\w.])\d+(\.\d+)?vh\b/,
     fix: "The phone's browser bar changes vh: use svh in the page and dvh in fixed layers.",
   },
   {
@@ -55,7 +55,7 @@ export const POLICIES = [
     name: "the app touches, animates, lists and overlays through its own stack, not through React Native's",
     roots: [APP],
     allow: [`${APP}areas/games/ImageViewer.tsx`, `${APP}shell/RootCrash.tsx`, `${APP}ui/hold-list.tsx`, `${APP}ui/overlays.tsx`],
-    pattern: /import \{[^}]*\b(Pressable|PanResponder|Animated|Modal|FlatList|SectionList|KeyboardAvoidingView)\b[^}]*\} from ["']react-native["']/,
+    pattern: /import \{[^}]*(?<!type )\b(Pressable|PanResponder|Animated|Modal|FlatList|SectionList|KeyboardAvoidingView)\b[^}]*\} from ["']react-native["']/,
     fix: "Use Touchable from Gesture Handler, Reanimated, FlashList, react-native-keyboard-controller, and the sheets and menus of @/ui. Modal is only for the full-screen photo viewer, which covers the status and tab bars.",
   },
   {
@@ -145,6 +145,15 @@ test("each policy catches its case", () => {
     "the app navigates with go() and goBack()": ["router.push('/inicio')", "go('/inicio')"],
     "an app route reads its params and renders one area component": ["import { View } from 'react-native';", "import { ListPage } from '@/areas/library/ListPage';"],
   };
+  const bypasses = {
+    "colours come from the theme, not from the Tailwind palette": ["border-t-red-500", "shadow-red-500/20", "divide-gray-200"],
+    "pickers and expanding sections use the kit": ["<input onChange={(event) => pick(event)} type='date' />", '<input\n  type={"time"}\n/>'],
+    "layers come from components/ui, so Back and Esc close the top one": ['import("@radix-ui/react-dialog")', 'import * as A from "@radix-ui/react-alert-dialog";'],
+    "sideways rows use HorizontalScroller": ['style={{ overflowX: "auto" }}'],
+    "page heights use svh or dvh, never vh": ["height: 92.5vh;"],
+  };
+  for (const [name, texts] of Object.entries(bypasses))
+    for (const text of texts) assert.equal(offences(POLICIES.find((policy) => policy.name === name), [{ name: `${WEB}components/x.tsx`, text }]).length, 1, text);
   for (const policy of POLICIES) {
     const [bad, good] = cases[policy.name];
     assert.equal(offences(policy, [{ name: `${WEB}components/x.tsx`, text: bad }]).length, 1, policy.name);

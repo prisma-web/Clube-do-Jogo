@@ -26,7 +26,7 @@ export function references(file, text) {
 
 export function dead({ paths, scripts }, files, known) {
   return [
-    ...paths.filter((path) => !files.some((file) => file.startsWith(path))),
+    ...paths.filter((path) => !files.some((file) => file === path || file.startsWith(`${path}/`) || (/\/\d{3}$/.test(path) && file.startsWith(`${path}_`)))),
     ...scripts.filter((name) => !known.has(name)).map((name) => `npm run ${name}`),
   ];
 }
@@ -42,6 +42,6 @@ test("every path, link and npm script a document names exists", () => {
 test("a dead path, link or script is reported, and a prefix, a line number or a web link is not", () => {
   const files = ["docs/a.md", "infra/neon-app/002_detach.sql", "apps/web/src/lib/x.ts"];
   const check = (text) => dead(references("docs/a.md", text), files, new Set(["lint"]));
-  assert.deepEqual(check("`apps/web/src/lib/gone.ts`, [b](b.md) and npm run gone."), ["apps/web/src/lib/gone.ts", "docs/b.md", "npm run gone"]);
+  assert.deepEqual(check("`apps/web/src/lib/gone.ts`, `apps/web/src/lib/x`, [b](b.md) and npm run gone."), ["apps/web/src/lib/gone.ts", "apps/web/src/lib/x", "docs/b.md", "npm run gone"]);
   assert.deepEqual(check("`infra/neon-app/002`, `apps/web/src/lib/x.ts:12`, `docs/`, [web](https://x.test/y) [top](#top) `@[Nome](uuid)` npm run -s lint."), []);
 });

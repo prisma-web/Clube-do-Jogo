@@ -2,8 +2,8 @@
 
 Decisão de 24/11/2026: todas as imagens públicas ficam num bucket S3-compatível, o Cloudflare R2 (saída
 gratuita). O banco guarda só URLs. Este documento descreve o código; os passos de conta e DNS estão em
-[r2-e-dominio.md](r2-e-dominio.md) e os de deploy em [deploy-runbook.md](deploy-runbook.md) (passo 4,
-subseção R2).
+[r2-e-dominio.md](r2-e-dominio.md) e os de deploy em [deploy-runbook.md](deploy-runbook.md) ("Backup
+e restauração").
 
 ## Configuração
 
@@ -26,7 +26,7 @@ antes do build.
 **Ordem de ativação.** O backup diário só usa secrets do GitHub Actions e pode ligar a qualquer hora. Já
 `MEDIA_PRIVATE_BUCKET` na Vercel e `media:migrate-notes --execute` esperam os membros ativos saírem do APK 3.8.1:
 ele não conhece `image_key`, então some com as notas só de imagem guardadas como chave e mostra as outras sem a
-imagem. Passo a passo no runbook (passo 4, "R2 privado").
+imagem. Passo a passo no runbook ("Backup e restauração" e "Imagens de anotação no R2").
 
 O bucket privado usa `MEDIA_S3_ENDPOINT` e `MEDIA_S3_REGION` e não depende de `MEDIA_PUBLIC_*`. Sem
 `MEDIA_PRIVATE_BUCKET` (ou sem endpoint e chaves), as rotas de anotação respondem 404 e as imagens continuam como
@@ -143,7 +143,7 @@ que faltam sem gravar, e com `-- --execute` cria só essas (`--limit N`, `--conc
   --no-owner --no-acl` de `BACKUP_DB_URL`, cifrado com AES-256-GCM (chave derivada de `BACKUP_ENCRYPTION_KEY`
   por scrypt, sal e IV aleatórios, cabeçalho `CDJBAK01` autenticado), enviado ao bucket privado e podado depois
   de `BACKUP_RETENTION_DAYS` (30). A restauração confere a autenticação antes de entregar o arquivo ao
-  `pg_restore`. Passo a passo no runbook (passo 4, "R2 privado").
+  `pg_restore`. Passo a passo no runbook ("Backup e restauração" e "Imagens de anotação no R2").
 
 ## Testar localmente
 
