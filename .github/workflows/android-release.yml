@@ -77,6 +77,9 @@ jobs:
             echo "::error::EXPO_PUBLIC_CF_API_URL e EXPO_PUBLIC_NEON_DATA_API_URL precisam estar as duas vazias ou as duas com URLs https válidas, a segunda terminando em /rest/v1. Veja docs/deploy-runbook.md."
             exit 1
           fi
+          if [[ "$EXPO_PUBLIC_MEDIA_UPLOADS" != 1 ]]; then
+            echo "::warning::A variable EXPO_PUBLIC_MEDIA_UPLOADS não vale 1. Este app sai sem envio de avatar e guarda a foto do clube no banco. Veja docs/mobile-release.md."
+          fi
           echo "APP_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
