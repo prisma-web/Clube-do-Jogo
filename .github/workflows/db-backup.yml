@@ -40,7 +40,7 @@ jobs:
           [[ "$HAS_SECRET_ACCESS_KEY" == true ]] || missing+=("secret MEDIA_PRIVATE_SECRET_ACCESS_KEY (or MEDIA_S3_SECRET_ACCESS_KEY)")
           if (( ${#missing[@]} )); then
             list=$(IFS=,; echo "${missing[*]}")
-            echo "::notice::Backup off. Missing: ${list//,/, }. See docs/deploy-runbook.md, step 4, \"R2 privado\"."
+            echo "::notice::Backup off. Missing: ${list//,/, }. See docs/deploy-runbook.md, \"Backup e restauração\"."
             echo "configured=false" >> "$GITHUB_OUTPUT"
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"

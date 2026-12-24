@@ -19,7 +19,7 @@ test("only the shared scroll policy moves the page", () => {
         .split("\n")
         .flatMap((line, index) => (movesPage(line) ? [`${name}:${index + 1}`] : [])),
     );
-  assert.deepEqual(found, [], "Use the helpers of lib/scroll-restoration.ts (docs/design-system.md, Posição da rolagem)");
+  assert.deepEqual(found, [], "Use the helpers of lib/scroll-restoration.ts");
 });
 
 test("the guard catches the bypasses and lets the helpers through", () => {

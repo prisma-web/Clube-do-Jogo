@@ -75,7 +75,7 @@ jobs:
           neon_data_api_url="$origin"'(/[A-Za-z0-9._~/-]*)?/rest/v1/*$'
           if [[ -n "$EXPO_PUBLIC_CF_API_URL$EXPO_PUBLIC_NEON_DATA_API_URL" ]] &&
             ! [[ "$EXPO_PUBLIC_CF_API_URL" =~ $cf_api_url && "$EXPO_PUBLIC_NEON_DATA_API_URL" =~ $neon_data_api_url ]]; then
-            echo "::error::EXPO_PUBLIC_CF_API_URL e EXPO_PUBLIC_NEON_DATA_API_URL precisam estar as duas vazias ou as duas com URLs https válidas, a segunda terminando em /rest/v1. Veja docs/deploy-runbook.md, passo 8."
+            echo "::error::EXPO_PUBLIC_CF_API_URL e EXPO_PUBLIC_NEON_DATA_API_URL precisam estar as duas vazias ou as duas com URLs https válidas, a segunda terminando em /rest/v1. Veja docs/deploy-runbook.md."
             exit 1
           fi
           echo "APP_VERSION=${TAG#v}" >> "$GITHUB_ENV"

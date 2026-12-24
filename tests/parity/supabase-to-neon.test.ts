@@ -188,6 +188,19 @@ test('the guards refuse Supabase-shaped targets, a target equal to the source an
   assert.equal(sourceProfiles, PEOPLE.length + 4);
 });
 
+test('--truncate-target refuses a target that CI already migrates, because that is the live database', async () => {
+  const before = await counts(target, ['public.profiles', 'public.theme_catalog']);
+  await target.query('CREATE SCHEMA app_migrations; CREATE TABLE app_migrations.history (version text PRIMARY KEY)');
+  try {
+    const run = migrate(['--execute', '--truncate-target']);
+    assert.equal(run.status, 2, run.stdout + run.stderr);
+    assert.match(run.stderr, /live database/);
+    assert.deepEqual(await counts(target, ['public.profiles', 'public.theme_catalog']), before);
+  } finally {
+    await target.query('DROP SCHEMA app_migrations CASCADE');
+  }
+});
+
 async function refusedMap(content: string) {
   const map = join(URLS.work, `refused-map-${randomUUID()}.json`);
   const out = join(URLS.work, `refused-identities-${randomUUID()}.sql`);

@@ -96,7 +96,7 @@ Só lê. Mostra três resultados:
 
 Troca a mensagem para "O clube mudou de casa. Atualize o app". Recusa se alguma parte do congelamento faltar. Rode depois
 do go/no-go e **antes de abrir o site novo**: enquanto ele não roda, o `unfreeze.sql` reabre o Supabase sem pedir
-confirmação, e o Neon já pode estar recebendo escritas. A ordem do dia está em `docs/deploy-runbook.md`, seção 11.
+confirmação, e o Neon já pode estar recebendo escritas. A ordem do dia do corte está em `docs/deploy-runbook.md` no commit `ba777d00`, seção 11.
 
 ## `unfreeze.sql`
 

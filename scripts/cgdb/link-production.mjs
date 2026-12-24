@@ -83,7 +83,7 @@ try {
     report.mapping = { links: plan.links.length, held: plan.held.length, problems: plan.problems.length };
     if (plan.problems.length) {
       for (const problem of plan.problems) console.error(`- ${problem}`);
-      throw new Error("Mapeamento recusado: resolva as linhas acima (docs/catalog-enrichment.md, Reconciliação).");
+      throw new Error("Mapeamento recusado: resolva as linhas acima.");
     }
     const pairs = JSON.stringify(plan.links.map(({ gameId, catalogId }) => ({ game_id: gameId, catalog_id: catalogId })));
     const { rows: [conflicts] } = await client.query(

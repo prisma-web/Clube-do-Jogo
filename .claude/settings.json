@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(supabase db reset*)",
+      "Bash(npx supabase db reset*)",
+      "Bash(npx * supabase db reset*)",
+      "Bash(npm exec supabase db reset*)",
+      "Bash(npm exec * supabase db reset*)",
+      "Bash(*/supabase db reset*)",
+      "Bash(supabase db push*)",
+      "Bash(npx supabase db push*)",
+      "Bash(npx * supabase db push*)",
+      "Bash(npm exec supabase db push*)",
+      "Bash(npm exec * supabase db push*)",
+      "Bash(*/supabase db push*)",
+      "Bash(supabase migration repair*)",
+      "Bash(npx supabase migration repair*)",
+      "Bash(npx * supabase migration repair*)",
+      "Bash(npm exec supabase migration repair*)",
+      "Bash(npm exec * supabase migration repair*)",
+      "Bash(*/supabase migration repair*)",
+      "Bash(supabase * db reset*)",
+      "Bash(supabase * db push*)",
+      "Bash(supabase * migration repair*)"
+    ]
+  }
+}

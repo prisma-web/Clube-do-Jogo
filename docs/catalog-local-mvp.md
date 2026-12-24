@@ -423,7 +423,7 @@ npm run catalog:announcements -- report --dir $D
 ```
 
 `refresh --upcoming` cobre os jogos com lançamento não assentado e os anunciados no último ano. Depois, publique
-como em `docs/deploy-runbook.md` (§5, "Anúncios e Futuros"). Sem arte vertical, a capa horizontal ou o logotipo
+como em `docs/deploy-runbook.md` ("Publicar uma versão"). Sem arte vertical, a capa horizontal ou o logotipo
 servem: a ficha fica pronta com qualquer imagem, e a interface mostra a proporção da URL (`ar`) com `contain`.
 
 ## Histórico: piloto leve anterior de 100 jogos

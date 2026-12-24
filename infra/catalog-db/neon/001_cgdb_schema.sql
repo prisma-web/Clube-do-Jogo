@@ -285,7 +285,7 @@ DECLARE
 BEGIN
   SELECT * INTO STRICT web FROM pg_roles WHERE rolname = 'catalog_web';
   IF web.rolsuper OR web.rolreplication OR web.rolbypassrls THEN
-    RAISE EXCEPTION 'catalog_web must be NOSUPERUSER NOREPLICATION NOBYPASSRLS: create it with the SQL in infra/catalog-db/neon/README.md, never in the Neon console';
+    RAISE EXCEPTION 'catalog_web must be NOSUPERUSER NOREPLICATION NOBYPASSRLS: create it with CREATE ROLE in SQL, never in the Neon console, which adds neon_superuser';
   END IF;
   SELECT string_agg(r.rolname, ', ' ORDER BY r.rolname) INTO memberships
   FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid

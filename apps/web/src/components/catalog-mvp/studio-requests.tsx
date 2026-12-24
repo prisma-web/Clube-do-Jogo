@@ -62,7 +62,7 @@ export async function StudioRequests() {
         <p className={styles.small}>
           Jogos personalizados que os clubes criaram porque o catálogo não tinha. Mais clubes, ciclos e pessoas
           = mais prioridade. Quando a ficha oficial existir, o merge troca o jogo personalizado por ela em
-          votos, ciclos e diários (docs/custom-games.md).
+          votos, ciclos e diários.
           {file.exportedAt
             ? ` Exportado em ${formatDate(file.exportedAt)}: ${formatNumber(file.requests.length)} títulos, ${formatNumber(total)} jogos personalizados.`
             : ""}

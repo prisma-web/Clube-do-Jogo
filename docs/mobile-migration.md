@@ -6,7 +6,7 @@ O Next continua sendo a aplicação web e a camada de APIs. O app Expo em `apps/
 
 1. **Prova de conceito.** Uma casca Capacitor sobre a web (`src/mobile`, `src/lib/navigation.tsx`, `src/lib/mobile-cors.ts`). Foi removida; a web voltou a usar `next/link`, `next/navigation` e `next/image` diretamente.
 2. **Primeiro app Expo** (`apps/mobile`). Telas próprias em StyleSheet, com paleta mantida à mão. Publicou todos os APKs e builds de TestFlight até a troca.
-3. **App refeito** (dezembro de 2026, em `apps/mobile-next`). Mesmas rotas que a web, kit de UI próprio, temas gerados da mesma fonte que a web e mecanismos nativos no lugar das imitações da web. As decisões e armadilhas estão em [app-nativo.md](./app-nativo.md).
+3. **App refeito** (dezembro de 2026, em `apps/mobile`). Mesmas rotas que a web, kit de UI próprio, temas gerados da mesma fonte que a web e mecanismos nativos no lugar das imitações da web. As decisões e armadilhas estão em [app-nativo.md](./app-nativo.md).
 4. **Troca** (10 de dezembro de 2026). O app refeito passou a ser `apps/mobile` e o primeiro app saiu do repositório. O release continua igual: mesmo `applicationId` de produção, mesma keystore, esquema `clubedojogo`, canal de atualização do APK pelo GitHub Release e `versionCode` derivado da tag, que segue subindo. Os testes do primeiro app que cobriam módulos mantidos pelo app novo (transporte da API, push, fila e cache de notas, sessão do clube, plugins de assinatura e de timeouts, configuração do app) ficaram em `tests/mobile`; os demais saíram com ele.
 
 O app de desenvolvimento usa outra identidade (`com.clubedojogo.mobile.next`, "Clube do Jogo Next", esquema `clubedojogo-next`) para ficar instalado ao lado do app de produção.

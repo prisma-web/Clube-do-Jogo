@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -408,6 +408,12 @@ test('touched tables cover every table a statement writes or alters', () => {
   assert.deepEqual(touchedTables(sql), ['public.club_comments', 'public.club_rewards', 'public.games', 'public.goty_events', 'public.goty_votes', 'public.votes']);
 });
 
+test('every marker the gate asks for is accepted by the comment lint', () => {
+  const asked = [...readFileSync(gate, 'utf8').matchAll(/`-- ci: ([\w-]+) </g)].map(match => match[1]);
+  assert.deepEqual([...new Set(asked)].sort(), ['catalog-neon-updated', 'destructive-approved', 'neon-layer-updated']);
+  for (const marker of asked) assert.equal(isNecessaryComment(scanSqlComments(`-- ci: ${marker} what changed\n`)[0], 'sql'), true, marker);
+});
+
 test('the approval marker is accepted by the comment lint and read by the gate', () => {
   const sql = '-- ci: destructive-approved backup em 2026-11-29\nDROP TABLE x;\n';
   assert.equal(approvalReason(sql), 'backup em 2026-11-29');
@@ -466,4 +472,19 @@ test('a migration that changes an object the Neon layer owns is refused unless i
     'ALTER TABLE public.club_comments ADD COLUMN deleted_at timestamptz;',
     'CREATE TRIGGER own_guard BEFORE INSERT ON public.votes FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor();',
   ]) assert.equal(check(sql).ok, true, sql);
+});
+
+test('a migration that names the catalog schema is refused unless it says clube-cgdb was updated', () => {
+  const file = '20270101000000_change.sql';
+  const check = sql => checkMigrations({ files: [{ file, sql }], candidates: [file] });
+  for (const sql of ['ALTER TABLE cgdb.games ADD COLUMN mood text;', 'CREATE INDEX ON "cgdb"."games" (title);', 'SET search_path = cgdb; ALTER TABLE games ADD COLUMN mood text;',
+    'GRANT USAGE ON SCHEMA cgdb TO anon;', "COMMENT ON TABLE public.t IS '--'; ALTER TABLE cgdb.games ADD COLUMN mood text;",
+    'CREATE FUNCTION public.f() RETURNS bigint LANGUAGE sql AS $$ SELECT count(*) FROM cgdb.games $$;']) {
+    const refused = check(sql);
+    assert.equal(refused.ok, false, sql);
+    assert.match(refused.refusals.join('\n'), /infra\/catalog-db\/neon/, sql);
+    assert.equal(check(`-- ci: catalog-neon-updated 004 adds the same column\n${sql}`).ok, true, sql);
+  }
+  for (const sql of ['-- cgdb.games stays as it is\nCREATE TABLE public.t (id int);', 'CREATE TABLE public.cgdb_links (id int);',
+    '/* cgdb.games */ CREATE TABLE public.t (id int);', "COMMENT ON TABLE public.t IS 'copied from cgdb.games';"]) assert.equal(check(sql).ok, true, sql);
 });

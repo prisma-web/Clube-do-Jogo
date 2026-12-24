@@ -21,7 +21,7 @@ const { values: args } = parseArgs({
 const APP_WARNING = `Atenção: o app 3.8.1 (APK instalado) não conhece image_key. Depois de mover, ele some com as notas só de imagem
 e mostra as outras sem a imagem. Só rode --execute (e só ligue MEDIA_PRIVATE_BUCKET na Vercel) quando os membros
 ativos já tiverem atualizado para a primeira versão do app depois da 3.8.1, a que lê image_key. O backup diário não
-depende disso. Ordem completa: docs/deploy-runbook.md, "R2 privado".`;
+depende disso. Ordem completa: docs/deploy-runbook.md, "Imagens de anotação no R2".`;
 
 if (args.help) {
   console.log(`Uso: npm run media:migrate-notes [-- --execute --confirm-apps-updated] [--local] [--batch 25]

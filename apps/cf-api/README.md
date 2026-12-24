@@ -429,12 +429,12 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
    | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, each instance of the site counts signed-out visitors in memory, a looser limit |
-   | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
+   | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (`docs/deploy-runbook.md`, "Em alta: mover do GitHub para o Worker") |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
    `npx wrangler d1 migrations apply OPS_DB --remote`, and only then `npx wrangler deploy --config wrangler.prod.jsonc`.
    `wrangler.jsonc` is public and holds neither the domain nor the D1 id, so the deploy uses a generated, git-ignored
-   `wrangler.prod.jsonc` (runbook section 8 has the command); `d1` and `secret` commands find the Worker and the D1 by
+   `wrangler.prod.jsonc` (`docs/deploy-runbook.md`, "Worker `apps/cf-api`", has the command); `d1` and `secret` commands find the Worker and the D1 by
    name. The code needs its tables even while a feature is off: without
    `0005_expo_receipts.sql` every tick that sends anything, web included, fails to record it, so the push is leased
    again and goes out five times in all; without

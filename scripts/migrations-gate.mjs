@@ -18,7 +18,10 @@ const MULTI_CLUB_RELEASE = [
 export const LATE_MIGRATIONS = new Set(['20260910143000', '20261027090000', ...MULTI_CLUB_RELEASE]);
 export const APPROVAL_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*destructive-approved[ \t]+(\S.*?)[ \t]*$/m;
 const NEON_LAYER_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*neon-layer-updated[ \t]+\S/m;
+const CATALOG_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*catalog-neon-updated[ \t]+\S/m;
 const NEON_CUTOVER = '20261214050100';
+const CATALOG_MIRRORED = '20261215120000';
+const CATALOG_NAME = /(?<![\w.$])CGDB\s*\.|\bSCHEMA\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?CGDB\b|\bSEARCH_PATH\b[^;]*\bCGDB\b/;
 const NEON_LAYER = ['002_detach_auth_users_fks.sql', '003_neon_profile_lifecycle.sql', '004_live_schema.sql'];
 const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
@@ -581,12 +584,36 @@ function scanNeonLayer(migrations) {
   });
 }
 
+function namesCatalog(sql) {
+  let parsed;
+  try {
+    parsed = parseSql(sql);
+  } catch {
+    return false;
+  }
+  const { statements, routines, ctx } = parsed;
+  return [...statements, ...routines.flatMap(routine => routine.statements)]
+    .some(statement => CATALOG_NAME.test(statement.sql.replace(/"Q(\d+)"/g, (_, index) => ctx.quoted[index].toUpperCase())));
+}
+
+function scanCatalogSchema(migrations) {
+  return migrations
+    .filter(m => m.version > CATALOG_MIRRORED && !CATALOG_MARKER.test(m.sql) && namesCatalog(m.sql))
+    .map(m =>
+      [
+        `${m.file} names the cgdb schema, but CI applies migrations to clube-app only and the site reads the catalog from clube-cgdb.`,
+        'Make the same change in infra/catalog-db/neon/, apply it there by hand (docs/deploy-runbook.md),',
+        'and add a line `-- ci: catalog-neon-updated <what changed>` to the migration.',
+      ].join('\n'),
+    );
+}
+
 export function checkMigrations({ files, candidates }) {
   const parsed = parseFiles(files);
   const wanted = new Set(candidates);
   const checked = parsed.migrations.filter(m => wanted.has(m.file));
   const scan = scanDestructive(checked);
-  const refusals = [...parsed.refusals, ...scan.refusals, ...scanNeonLayer(checked)];
+  const refusals = [...parsed.refusals, ...scan.refusals, ...scanNeonLayer(checked), ...scanCatalogSchema(checked)];
   return { ok: refusals.length === 0, refusals, notes: scan.notes };
 }
 
@@ -625,7 +652,7 @@ export function planMigrations({ files, applied }) {
   }
 
   const scan = scanDestructive(pending);
-  refusals.push(...scan.refusals, ...scanNeonLayer(pending));
+  refusals.push(...scan.refusals, ...scanNeonLayer(pending), ...scanCatalogSchema(pending));
   notes.push(...scan.notes);
   return { ok: refusals.length === 0, pending: refusals.length === 0 ? pending : [], refusals, notes };
 }
