@@ -41,6 +41,9 @@ curl -s "$SUPABASE_URL/rest/v1/games?select=id&limit=1" -H "apikey: $SUPABASE_AN
 Tem que responder `clube_frozen` (ou `clube_moved`). `permission denied` quer dizer protegido, mas sem a mensagem: rode
 `freeze.sql` de novo. Uma lista de jogos, mesmo vazia, quer dizer que **não** está congelado: pare.
 
+`freeze.sql` roda como `postgres`, só pela conexão direta, nunca pelo pooler: `psql -X -f infra/app-db/cutover/freeze.sql
+"$SUPABASE_DIRECT_URL"`. Repetir é seguro. Nunca rode `unfreeze.sql`: o Neon já recebe escritas, e os dois bancos divergiriam.
+
 Depois do corte a resposta certa é `clube_moved`. No dia 14/01/2027, faça o dump final e teste a restauração. Pausar ou apagar
 o projeto pede aprovação separada do dono.
 
@@ -324,8 +327,66 @@ npm run catalog:announcements -- report --dir $D
 
 ### Login do site no `clube-cgdb`
 
-Para recriar o projeto, o papel `catalog_web` ou as permissões, siga `infra/catalog-db/neon/README.md`, "Production". Crie o papel
-por SQL, nunca no console do Neon: o console o põe em `neon_superuser`, que ignora as permissões.
+Só para recriar o projeto, o papel ou as permissões. A cópia é `npm run db:cgdb-to-neon`.
+
+1. Create the Neon project `clube-cgdb` (`aws-sa-east-1`, Postgres 17, scale to zero after 5 minutes). Create the
+   login role `catalog_web` with SQL on the owner connection, never in the Neon console or API: Neon makes every role
+   created there a member of `neon_superuser`, which reads and writes every table regardless of the grants below.
+
+   ```sql
+   CREATE ROLE catalog_web LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT
+     CONNECTION LIMIT 40 PASSWORD '<at least 60 bits of entropy>';
+   ```
+
+   If `--apply-schema` ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
+   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. If a role was already made in the Neon console, delete it in
+   the console and recreate it with the SQL above on the owner connection (the console assigns `neon_superuser`,
+   `BYPASSRLS` and `REPLICATION` under `cloud_admin`, which the owner role cannot alter or revoke). `--apply-schema`
+   refuses (and rolls back) while `catalog_web` is `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role
+   but `catalog_app`; it resets `CREATEDB`, `CREATEROLE`, `NOINHERIT` and the connection limit, grants it `catalog_app`
+   and sets its `search_path` (`cgdb, extensions`), `statement_timeout` (5 s) and `idle_in_transaction_session_timeout`
+   (10 s).
+
+   `catalog_web` then reads `catalog_index`, `published_games`, `external_game_ids`, `catalog_jobs` and
+   `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and
+   `UPDATE (demand)` on `catalog_index`. It also reads four columns of `production_game_links`, which give signed-out
+   visitors the club's ids for the old games. Every other `cgdb` table, column and write answers `42501`.
+2. Dry run, then `--execute --apply-schema` as above, during a quiet hour (the copy is a snapshot: catalog writes
+   after it starts stay in Supabase).
+3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
+   (`ep-…-pooler.<region>.aws.neon.tech`, `sslmode=verify-full`) and redeploy.
+
+   The Neon pooler rejects the `-c role=catalog_app` startup option that `apps/web/src/lib/catalog-pool.ts` sends
+   elsewhere (`08P01 unsupported startup parameter in options: role`). On that host the site sends no `options` and
+   keeps the session as `catalog_web`: its grants come from `INHERIT` membership in `catalog_app`, and its
+   `search_path` and `statement_timeout` from the role settings above. `statement_timeout` (5 s) still travels in
+   the startup packet, which the pooler accepts. The site refuses any other login on the pooler host before
+   connecting, so the owner never serves the catalog there. The host is the one `pg` resolves from the URL, a
+   `?host=` parameter included; Supabase, local and direct Neon hosts keep the role option.
+
+   After the redeploy, a catalog search answers, and `SELECT current_user, session_user, current_setting('search_path')`
+   through the pooler as `catalog_web` returns `catalog_web`, `catalog_web`, `cgdb, extensions`.
+4. Before Cloudflare mode goes on, a target created before that grant existed needs it once, as the owner:
+
+   ```sql
+   GRANT SELECT (catalog_id, game_id, previous_game, reverted_at) ON cgdb.production_game_links TO catalog_app;
+   ```
+
+   Without it signed-out catalog pages answer `503`, and `npm run catalog:check-cgdb` fails until it is granted.
+   The links must also be the ones members use. Both queries return the same row, the first on the club's database and
+   the second on `clube-cgdb`:
+
+   ```sql
+   SELECT count(*), md5(string_agg(catalog_id || '>' || game_id, ',' ORDER BY catalog_id))
+   FROM public.catalog_game_links WHERE catalog_id <> game_id;
+
+   SELECT count(*), md5(string_agg(catalog_id || '>' || game_id, ',' ORDER BY catalog_id))
+   FROM cgdb.production_game_links WHERE reverted_at IS NULL AND catalog_id <> game_id;
+   ```
+
+   `apps/operations-worker/src/map-catalog.ts` writes both sides of a new link: the club's first, then, once that is
+   committed, `clube-cgdb`'s. It refuses a pair that either side already maps elsewhere and, run again, completes a
+   missing half.
 
 ### Pedidos dos clubes
 

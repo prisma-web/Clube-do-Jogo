@@ -212,12 +212,7 @@ const noUnnecessaryCommentsConfigs = [
     },
   },
   {
-    files: [
-      "**/*.sh",
-      ".agents/skills/verify-clube-do-jogo-mobile/scripts/verify-mobile",
-      ".agents/skills/verify-clube-do-jogo-mobile/scripts/test-verify-mobile",
-      ".agents/skills/verify-clube-do-jogo-web/scripts/verify-clube-do-jogo-web",
-    ],
+    files: ["**/*.sh"],
     plugins: { local: noUnnecessaryCommentsPlugin },
     language: "local/shell",
     rules: {
@@ -225,7 +220,7 @@ const noUnnecessaryCommentsConfigs = [
     },
   },
   {
-    files: ["**/*.tla", ".agents/skills/formal-verify-pending-notes-mobile/model/*.cfg"],
+    files: ["**/*.tla"],
     plugins: { local: noUnnecessaryCommentsPlugin },
     language: "local/tla",
     rules: {
@@ -282,7 +277,6 @@ const eslintConfig = defineConfig([
     "supabase/.temp/**",
     ".vercel/**",
     ".claude/**",
-    ".agents/**/.cache/**",
     "**/next-env.d.ts",
     ".local/**",
     "apps/mobile/expo-env.d.ts",
