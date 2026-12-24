@@ -1,4 +1,4 @@
-import { gamesOrderLabels, listSortLabels, type GamesOrder, type ListSortOrder } from "./labels";
+import { exploreOrder, gamesOrderLabels, listSortLabels, type GamesOrder, type ListSortOrder } from "./labels";
 import { genreLabels } from "./game-facts";
 import type { Game } from "./types";
 
@@ -284,6 +284,21 @@ export interface FilterOption<T extends string = string> {
 
 export const SEARCH_KINDS = ["jogos", "tudo", "listas", "pessoas"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+export interface SearchLink {
+  readonly kind: SearchKind;
+  readonly ordem: string;
+}
+
+export function searchLink(params: { readonly em?: string | null; readonly ordem?: string | null }): SearchLink {
+  const kind = SEARCH_KINDS.find((value) => value === params.em) ?? "jogos";
+  const ordem = params.ordem ?? "";
+  if (kind === "jogos") {
+    const order = exploreOrder(ordem);
+    return { kind, ordem: order === "recent" ? "" : order };
+  }
+  return { kind, ordem: kind === "listas" && ordem === "size" ? ordem : "" };
+}
 
 export type ListOrder = ListSortOrder;
 
