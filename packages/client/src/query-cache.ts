@@ -11,12 +11,21 @@ export const QUERY_TIMES = {
 } as const;
 
 const SESSION_TIMEOUT = /cf-api auth 0: timeout/;
-const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|\b(429|5\d\d)\b/i;
+const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|(?:\b|_)(429|5\d\d)\b/i;
+const ACCESS_REFUSED = /(?:\b|_)(42501|P0001|P0002|403|404)\b/;
 
 function errorText(error: unknown): string {
-  if (!error || typeof error !== 'object') return String(error ?? '');
-  const { code, status, message } = error as { code?: unknown; status?: unknown; message?: unknown };
-  return [code, status, message].filter(part => part !== undefined && part !== null).join(' ');
+  const parts: unknown[] = [];
+  const seen = new Set<unknown>();
+  let at = error;
+  while (at && typeof at === 'object' && !seen.has(at)) {
+    seen.add(at);
+    const { code, status, message, cause } = at as { code?: unknown; status?: unknown; message?: unknown; cause?: unknown };
+    parts.push(code, status, message);
+    at = cause;
+  }
+  if (typeof at !== 'object') parts.push(at);
+  return parts.filter(part => part !== undefined && part !== null).join(' ');
 }
 
 const sessionTimedOut = (error: unknown) => SESSION_TIMEOUT.test(errorText(error));
@@ -130,19 +139,14 @@ function persistedKind(key: QueryKey): boolean {
   return !(head === 'club' && UNPERSISTED_CLUB_PARTS.has(key[4]));
 }
 
-function isCycles(key: QueryKey): boolean {
-  return key[0] === 'club' && key[4] === 'cycles';
-}
+const refusedCopies = new WeakMap<object, number>();
 
-function emptyCycles(key: QueryKey, data: unknown): boolean {
-  if (!isCycles(key)) return false;
-  const cycles = (data as { cycles?: unknown } | undefined)?.cycles;
-  return Array.isArray(cycles) && cycles.length === 0;
-}
+const isRefused = ({ status, error }: Query['state']) => status === 'error' && ACCESS_REFUSED.test(errorText(error));
 
-function worthSaving({ queryKey, state }: Pick<Query, 'queryKey' | 'state'>): boolean {
-  if (!persistedKind(queryKey) || emptyCycles(queryKey, state.data)) return false;
-  return state.status === 'success' || (state.status === 'error' && state.data !== undefined && isCycles(queryKey));
+function worthSaving(query: Pick<Query, 'queryKey' | 'state'>): boolean {
+  const { queryKey, state } = query;
+  if (!persistedKind(queryKey) || state.data === undefined) return false;
+  return !isRefused(state) && refusedCopies.get(query) !== state.dataUpdatedAt;
 }
 
 export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>): boolean {
@@ -171,11 +175,16 @@ export function selectPersisted(queries: readonly Pick<Query, 'queryKey' | 'quer
 export function rescope(client: PersistedClient, scope: Scope): PersistedClient {
   const queries = client.clientState.queries.flatMap((query) => {
     const key = query.queryKey;
-    if (scope.isDemo || !scope.userId || key[2] !== scope.userId || !persistedKind(key) || emptyCycles(key, query.state.data)) return [];
+    if (scope.isDemo || !scope.userId || key[2] !== scope.userId || !persistedKind(key)) return [];
     const queryKey = [key[0], scope.sessionEpoch, ...key.slice(2)];
-    return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, status: 'success' as const, error: null, fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true } }];
+    return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, isInvalidated: true } }];
   });
   return { ...client, clientState: { mutations: [], queries } };
+}
+
+function withoutFailures(client: PersistedClient): PersistedClient {
+  const queries = client.clientState.queries.map((query) => ({ ...query, state: { ...query.state, status: 'success' as const, error: null, fetchFailureCount: 0, fetchFailureReason: null } }));
+  return { ...client, clientState: { ...client.clientState, queries } };
 }
 
 export interface CacheStorage {
@@ -225,6 +234,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
     },
     key: persistedCacheKey(scope.userId),
     throttleTime: 0,
+    serialize: (client) => JSON.stringify(withoutFailures(client)),
     deserialize: (text) => rescope(JSON.parse(text) as PersistedClient, scope),
     retry: removeOldestQuery,
   });
@@ -265,6 +275,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
       if (stopped) return;
       unsubscribe = queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== 'added' && event.type !== 'removed' && event.type !== 'updated') return;
+        if (isRefused(event.query.state)) refusedCopies.set(event.query, event.query.state.dataUpdatedAt);
         dirty = true;
         if (timer === null && cancelIdle === null) timer = setTimeout(later, PERSISTED_CACHE.throttle);
       });
@@ -290,6 +301,13 @@ export function patchQuery<T>(queryClient: QueryClient, queryKey: QueryKey, upda
   if (queryClient.getQueryData<T>(queryKey) === undefined) return false;
   writeQuery<T>(queryClient, queryKey, (current) => update(current as T));
   return true;
+}
+
+export function failQuery(queryClient: QueryClient, queryKey: QueryKey, error: unknown, startedAt: number): void {
+  const query = queryClient.getQueryCache().build(queryClient, { queryKey });
+  const { dataUpdatedAt, fetchStatus, errorUpdateCount } = query.state;
+  if (dataUpdatedAt >= startedAt || fetchStatus === 'fetching') return;
+  query.setState({ status: 'error', error: error as Error, errorUpdatedAt: Date.now(), errorUpdateCount: errorUpdateCount + 1 });
 }
 
 export interface QueryCacheKeeper {

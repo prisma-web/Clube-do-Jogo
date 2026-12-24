@@ -802,7 +802,7 @@ function ClubStateProvider({
     return snapshot && clubId ? { ...snapshot, month: pickMonth(clubId, snapshot.cycles, null, null) } : null;
   });
   const [cycles, setCycles] = useState<ClubCycle[]>(cached?.cycles ?? []);
-  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached?.cycles.length));
+  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached));
   const [readFailed, setReadFailed] = useState(false);
   const [selectedMonth, setSelectedMonthState] = useState<string | null>(cached?.month ?? null);
   const [clubRevision, setClubRevision] = useState(0);

@@ -32,7 +32,7 @@ export function archiveClub(supabase: DatabasePort, clubId: string): Promise<nul
 
 export async function readClubSettings(supabase: DatabasePort, clubId: string): Promise<ClubSettingsForm> {
   const { data, error } = await supabase.from('club_settings').select('*').eq('club_id', clubId).single();
-  if (error) throw new ClubRpcError('Não foi possível carregar as configurações do clube.');
+  if (error) throw new ClubRpcError('Não foi possível carregar as configurações do clube.', null, error);
   return clubSettingsFromRow(data as ClubSettingsRow);
 }
 

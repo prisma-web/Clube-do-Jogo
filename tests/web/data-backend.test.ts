@@ -464,6 +464,21 @@ for (const [screen, viewport] of [['phone', { width: 390, height: 844 }], ['desk
       await expect(page.getByText(FIRST_GAME)).toHaveCount(0);
     });
 
+    test('a club known to have no cycles opens from its saved copy while the read is on its way', async ({ page, net }) => {
+      net.tables.club_cycles = [];
+      await page.goto(CLUB_PAGE);
+      await expect(page.getByText(FIRST_GAME)).toBeVisible();
+      let asked = false;
+      await page.route(/\/club_cycles\?/, () => {
+        asked = true;
+        return new Promise(() => undefined);
+      });
+      await page.reload();
+      await expect(page.getByText(FIRST_GAME)).toBeVisible({ timeout: 10_000 });
+      await expect.poll(() => asked).toBe(true);
+      await expect(page.getByText(FIRST_GAME)).toBeVisible();
+    });
+
     test('an empty copy saved on this device does not stand in for a failed read', async ({ page, net }) => {
       net.tables.club_cycles = [];
       await page.goto(CLUB_PAGE);
