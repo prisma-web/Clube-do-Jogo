@@ -143,7 +143,8 @@ que faltam sem gravar, e com `-- --execute` cria só essas (`--limit N`, `--conc
   --no-owner --no-acl` de `BACKUP_DB_URL`, cifrado com AES-256-GCM (chave derivada de `BACKUP_ENCRYPTION_KEY`
   por scrypt, sal e IV aleatórios, cabeçalho `CDJBAK01` autenticado), enviado ao bucket privado e podado depois
   de `BACKUP_RETENTION_DAYS` (30). A restauração confere a autenticação antes de entregar o arquivo ao
-  `pg_restore`. Passo a passo no runbook ("Backup e restauração" e "Imagens de anotação no R2").
+  `pg_restore`. Antes do dump, o script confere que o banco é o Neon `clube-app` vivo
+  (`scripts/backup/identity.mjs`). Passo a passo no runbook ("Backup e restauração" e "Imagens de anotação no R2").
 
 ## Testar localmente
 

@@ -29,7 +29,6 @@ jobs:
       HAS_SECRET_ACCESS_KEY: ${{ secrets.MEDIA_PRIVATE_SECRET_ACCESS_KEY != '' || secrets.MEDIA_S3_SECRET_ACCESS_KEY != '' }}
     steps:
       - name: Check the backup configuration
-        id: config
         run: |
           missing=()
           [[ "$HAS_BACKUP_DB_URL" == true ]] || missing+=("secret BACKUP_DB_URL")
@@ -40,21 +39,16 @@ jobs:
           [[ "$HAS_SECRET_ACCESS_KEY" == true ]] || missing+=("secret MEDIA_PRIVATE_SECRET_ACCESS_KEY (or MEDIA_S3_SECRET_ACCESS_KEY)")
           if (( ${#missing[@]} )); then
             list=$(IFS=,; echo "${missing[*]}")
-            echo "::notice::Backup off. Missing: ${list//,/, }. See docs/deploy-runbook.md, \"Backup e restauração\"."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "::error::No backup was made. Missing: ${list//,/, }. See docs/deploy-runbook.md, \"Backup e restauração\"."
+            exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.config.outputs.configured == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.config.outputs.configured == 'true'
         with:
           node-version: '24'
       - name: Install the Postgres 17 client
-        if: steps.config.outputs.configured == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common
@@ -62,13 +56,11 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Install the S3 signer
-        if: steps.config.outputs.configured == 'true'
         run: |
           npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/backup-deps" aws4fetch@1.0.20
           mkdir -p node_modules
           ln -s "$RUNNER_TEMP/backup-deps/node_modules/aws4fetch" node_modules/aws4fetch
       - name: Dump, encrypt and upload
-        if: steps.config.outputs.configured == 'true'
         env:
           BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}

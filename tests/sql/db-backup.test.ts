@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -53,6 +53,11 @@ before(async () => {
   await source.query(`CREATE TABLE game_notes(id int PRIMARY KEY, body text NOT NULL, image_key text, picture bytea)`);
   await source.query(`INSERT INTO game_notes SELECT n, 'anotação ' || n || ' ✓', CASE WHEN n % 2 = 0 THEN 'notes/x/' || n END, decode(md5(n::text), 'hex') FROM generate_series(1, 500) n`);
   await source.query(`CREATE VIEW long_notes AS SELECT id FROM game_notes WHERE length(body) > 12`);
+  await source.query(`CREATE SCHEMA private; CREATE SCHEMA app_migrations;
+    CREATE TABLE private.deleted_accounts(id int); CREATE FUNCTION private.assured_uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
+    CREATE TABLE app_migrations.history(version text PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
+  const versions = (await readdir('supabase/migrations')).map((file) => file.slice(0, 14));
+  await source.query(`INSERT INTO app_migrations.history SELECT v, 'm' FROM unnest($1::text[]) v`, [versions]);
   await source.end();
   s3.objects.set('backups/postgres/2026-01-01/clube-20260101T040000Z.dump.enc', { body: Buffer.from('old'), headers: {} });
   s3.objects.set('notes/u/kept.webp', { body: Buffer.from('note'), headers: {} });
@@ -66,7 +71,8 @@ after(async () => {
 test('pg_dump, encrypt, upload and prune; then download, decrypt and pg_restore into an empty database', async () => {
   const backup = await script('pg-backup-r2.mjs', { BACKUP_DB_URL: urlFor(SOURCE), BACKUP_RETENTION_DAYS: '30' });
   assert.equal(backup.code, 0, backup.output);
-  const report = JSON.parse(backup.stdout) as { key: string; pruned: string[]; encryptedBytes: number };
+  const report = JSON.parse(backup.stdout) as { key: string; pruned: string[]; encryptedBytes: number; database: { inStep: boolean } };
+  assert.equal(report.database.inStep, true);
   assert.match(report.key, /^backups\/postgres\/\d{4}-\d{2}-\d{2}\/clube-\d{8}T\d{6}Z\.dump\.enc$/);
   assert.deepEqual(report.pruned, ['backups/postgres/2026-01-01/clube-20260101T040000Z.dump.enc']);
   assert.ok(s3.objects.has('notes/u/kept.webp'), 'pruning never leaves the backup prefix');
@@ -115,11 +121,37 @@ test('a tampered backup is refused before pg_restore touches the database', asyn
   }
 });
 
-test('a failing dump reports without leaking the database URL', async () => {
+test('the real identity query refuses the frozen Supabase, another database and one without history', async () => {
+  const other = 'cdj_backup_other';
+  await root.query(`DROP DATABASE IF EXISTS ${other}`);
+  await root.query(`CREATE DATABASE ${other}`);
+  const client = new pg.Client({ connectionString: urlFor(other) });
+  await client.connect();
+  const stored = s3.objects.size;
+  const refused = async (message: RegExp) => {
+    const backup = await script('pg-backup-r2.mjs', { BACKUP_DB_URL: urlFor(other) });
+    assert.equal(backup.code, 1);
+    assert.match(backup.output, message);
+    assert.equal(s3.objects.size, stored);
+  };
+  try {
+    await refused(/não é o Neon clube-app preparado/);
+    await client.query(`CREATE SCHEMA private; CREATE TABLE private.deleted_accounts(id int);
+      CREATE FUNCTION private.assured_uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid'`);
+    await refused(/não tem app_migrations\.history/);
+    await client.query('CREATE SCHEMA cutover');
+    await refused(/Supabase congelado/);
+  } finally {
+    await client.end();
+    await root.query(`DROP DATABASE ${other}`);
+  }
+});
+
+test('a failing connection reports without leaking the database URL', async () => {
   const wrong = urlFor('cdj_missing_database');
   const backup = await script('pg-backup-r2.mjs', { BACKUP_DB_URL: wrong });
   assert.notEqual(backup.code, 0);
-  assert.match(backup.output, /Backup falhou: pg_dump saiu com/);
+  assert.match(backup.output, /Backup falhou: psql saiu com/);
   assert.equal(backup.output.includes(wrong), false);
 });
 

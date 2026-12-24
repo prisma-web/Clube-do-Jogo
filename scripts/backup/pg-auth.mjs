@@ -63,3 +63,27 @@ export function pgPassword(databaseUrl) {
     return null;
   }
 }
+
+export function redactConnection(text, databaseUrl) {
+  const withoutAddresses = text.replace(/\((?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:.]+)\)/gi, "(***)");
+  let url;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    return withoutAddresses;
+  }
+  const { values } = parseLibpqQuery(url.search);
+  const hosts = [url.hostname, values.get("host"), values.get("hostaddr")].filter(Boolean);
+  const endpoints = hosts.map((host) => host.split(".")[0]);
+  const users = [decodeURIComponent(url.username), values.get("user")];
+  return [...hosts, ...endpoints, ...endpoints.map((name) => name.replace(/-pooler$/, "")), ...users]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .reduce((clean, part) => clean.split(part).join("***"), withoutAddresses);
+}
+
+export function isPooled(databaseUrl) {
+  const url = new URL(databaseUrl);
+  const host = parseLibpqQuery(url.search).values.get("host") ?? url.hostname;
+  return host.split(".")[0].endsWith("-pooler");
+}
