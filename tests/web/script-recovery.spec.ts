@@ -192,7 +192,7 @@ test('a stuck page keeps what the member typed and loads again once the field is
   test.setTimeout(150_000);
   const seen = await holdOneScript(page);
   await page.goto('/sobre', { waitUntil: 'commit' });
-  await page.evaluate(() => document.body.append(Object.assign(document.createElement('input'), { id: 'typed' })));
+  await page.locator('body').evaluate(body => body.append(Object.assign(document.createElement('input'), { id: 'typed' })));
   await page.locator('#typed').fill('ana@example.com');
   await expect.poll(() => seen.copies, { timeout: 60_000 }).toBe(1);
   await page.waitForTimeout(12_000);
