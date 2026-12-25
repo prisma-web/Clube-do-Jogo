@@ -15,6 +15,7 @@ import {
   type ProfileStats,
 } from '@clube-do-jogo/domain';
 import { fetchAccountPreferences } from './account-preferences';
+import { isAbsentFunction } from './errors';
 import type { TablesInsert } from './supabase';
 import type { DatabasePort } from './port';
 
@@ -191,6 +192,13 @@ export function listSummary({ items, ...list }: ListSummaryRow): ListSummary {
 }
 
 export async function fetchLists(supabase: DatabasePort, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
+  const { data, error } = await supabase.rpc("list_summaries", { target_owner: ownerId, ...(audience ? { as_follower: audience.follower } : {}) });
+  if (isAbsentFunction(error)) return fetchListsWithItems(supabase, ownerId, audience);
+  if (error) fail(error);
+  return (data ?? []) as unknown as ListSummary[];
+}
+
+async function fetchListsWithItems(supabase: DatabasePort, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(LIST_SUMMARY_COLUMNS)
     : supabase.from("game_lists").select(LIST_SUMMARY_COLUMNS).eq("owner_id", ownerId)

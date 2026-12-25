@@ -67,9 +67,23 @@ test('shelves carry the current and latest rating of each game', async () => {
   assert.deepEqual([shelves[0].rating, shelves[0].latestRating], [4, 4]);
 });
 
-test('lists show the first five covers in order, and favorites drop rows without a game', async () => {
+test('list cards come counted from the server, without the games they do not show', async () => {
+  const summary = { id: 'l', title: 'Lista', item_count: 80, covers: [game('g1')] };
+  const { supabase, calls } = fake({ list_summaries: [{ data: [summary] }, { data: [] }] });
+  assert.deepEqual(await fetchLists(supabase, 'u'), [summary]);
+  await fetchLists(supabase, 'u', { follower: true });
+  assert.deepEqual(calls, [
+    ['list_summaries', { target_owner: 'u' }],
+    ['list_summaries', { target_owner: 'u', as_follower: true }],
+  ]);
+  const error = { code: '42501' };
+  await assert.rejects(fetchLists(fake({ list_summaries: [{ error }] }).supabase, 'u'), (thrown) => thrown === error);
+});
+
+test('before the server counts lists, they show the first five covers in order, and favorites drop rows without a game', async () => {
   const items = [6, 5, 4, 3, 2, 1].map((position) => ({ position, game: game(`g${position}`) }));
-  const lists = await fetchLists(fake({ game_lists: [{ data: [{ id: 'l', items: [...items, { position: 0, game: null }] }] }] }).supabase, 'u');
+  const absent = { error: { code: 'PGRST202' } };
+  const lists = await fetchLists(fake({ list_summaries: [absent], game_lists: [{ data: [{ id: 'l', items: [...items, { position: 0, game: null }] }] }] }).supabase, 'u');
   assert.equal(lists[0].item_count, 6);
   assert.deepEqual(lists[0].covers.map((cover) => cover.id), ['g1', 'g2', 'g3', 'g4', 'g5']);
   const favorites = await fetchFavorites(
