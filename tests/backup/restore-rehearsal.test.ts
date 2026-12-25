@@ -9,6 +9,7 @@ import { startFakeS3 } from './fake-s3.mjs';
 
 const run = promisify(execFile);
 const LIVE = process.env.RESTORE_LIVE_URL!;
+const CATALOG_SERVER = process.env.RESTORE_CATALOG_URL!;
 const EMPTY = process.env.RESTORE_EMPTY_URL!;
 const APP_ROLES = ['anon', 'anonymous', 'authenticated', 'authenticator', 'service_role'];
 const CATALOG_ROLES = ['catalog_app', 'catalog_publisher', 'catalog_reader', 'catalog_web'];
@@ -83,7 +84,7 @@ const reach = (url: string, roles: string[]) => connected(url, async (client) =>
 const fingerprints = async (url: string) => (await run('psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-f', 'scripts/backup/table-fingerprints.sql', `--dbname=${url}`])).stdout;
 
 const LIVE_CLUB = urlFor(LIVE, 'club');
-const LIVE_CATALOG = urlFor(LIVE, 'catalog');
+const LIVE_CATALOG = urlFor(CATALOG_SERVER, 'catalog');
 const CLUB = urlFor(EMPTY, 'club_restored');
 const OLDER = urlFor(EMPTY, 'club_older');
 const CATALOG = urlFor(EMPTY, 'catalog_restored');
@@ -171,22 +172,30 @@ test('access that drifted after the restore converges back, and running it again
     REVOKE SELECT ON public.games FROM authenticated; GRANT UPDATE (bio) ON public.profiles TO anon;
     ALTER DEFAULT PRIVILEGES IN SCHEMA private GRANT SELECT ON TABLES TO anon; ALTER DATABASE club_restored RESET search_path`);
   assert.notDeepEqual(await reach(CLUB, APP_ROLES), await reach(LIVE_CLUB, APP_ROLES));
-  const again = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+  const drifted = [await reach(CLUB, APP_ROLES), await roleDefinitions(EMPTY, APP_ROLES)];
+  const preview = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+  assert.equal(preview.code, 0, preview.output);
+  assert.match(preview.output, /O que mudaria no banco club_restored:[^]*Nada foi mudado/);
+  const cautious = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply'], { RESTORE_DB_URL: CLUB });
+  assert.equal(cautious.code, 1);
+  assert.match(cautious.output, /participação de service_role em anon: a mais[^]*--change-roles/);
+  assert.deepEqual([await reach(CLUB, APP_ROLES), await roleDefinitions(EMPTY, APP_ROLES)], drifted);
+  const again = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply', '--change-roles'], { RESTORE_DB_URL: CLUB });
   assert.equal(again.code, 0, again.output);
   assert.deepEqual(await schemaWithGrants(CLUB), await schemaWithGrants(LIVE_CLUB));
   assert.deepEqual(await roleDefinitions(EMPTY, APP_ROLES), await roleDefinitions(LIVE, APP_ROLES));
-  const settled = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+  const settled = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply'], { RESTORE_DB_URL: CLUB });
   assert.match(settled.output, /Permissões refeitas \(0 mudanças\)/);
 });
 
 test('a database whose objects or policies differ from the copy gets no grant at all', async () => {
   await sql(CLUB, `CREATE TABLE public.stray(id int); GRANT SELECT ON public.stray TO anon; ALTER TABLE public.games DISABLE ROW LEVEL SECURITY; REVOKE SELECT ON public.games FROM authenticated`);
-  const refused = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+  const refused = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply'], { RESTORE_DB_URL: CLUB });
   assert.equal(refused.code, 1);
   assert.match(refused.output, /TABLE public\.stray: não existia no banco copiado/);
   assert.match(refused.output, /RLS de public\.games: difere/);
   assert.equal((await sql(CLUB, `SELECT has_table_privilege('authenticated', 'public.games', 'SELECT') AS ok`))[0].ok, false);
-  const accepted = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--accept-differences'], { RESTORE_DB_URL: CLUB });
+  const accepted = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply', '--accept-differences'], { RESTORE_DB_URL: CLUB });
   assert.equal(accepted.code, 0, accepted.output);
   assert.equal((await sql(CLUB, `SELECT has_table_privilege('authenticated', 'public.games', 'SELECT') AS ok`))[0].ok, true);
 });
@@ -200,20 +209,24 @@ test('a backup without the snapshot restores no grants and says so; a later snap
   assert.match(restore.output, /ATENÇÃO: este backup não traz o retrato das permissões/);
   const canRead = async () => (await sql(OLDER, `SELECT has_table_privilege('authenticated', 'public.games', 'SELECT') AS ok`))[0].ok;
   assert.equal(await canRead(), false);
-  const access = await script('restore-r2-backup.mjs', ['--key', older, '--access-only', '--access-from', snapshot], { RESTORE_DB_URL: OLDER });
+  const access = await script('restore-r2-backup.mjs', ['--key', older, '--access-only', '--access-from', snapshot, '--apply'], { RESTORE_DB_URL: OLDER });
   assert.equal(access.code, 0, access.output);
   assert.equal(await canRead(), true);
   assert.deepEqual(await schemaWithGrants(OLDER), await schemaWithGrants(LIVE_CLUB));
 });
 
 test('the catalog comes back with its login role locked until it gets a password', async () => {
-  await sql(urlFor(LIVE, 'catalog', 'cloud_admin'), 'CREATE ROLE catalog_backup LOGIN; GRANT pg_read_all_data TO catalog_backup');
-  await backUp('catalog', { CATALOG_BACKUP_DB_URL: urlFor(LIVE, 'catalog', 'catalog_backup') });
+  await sql(urlFor(CATALOG_SERVER, 'catalog', 'cloud_admin'), 'CREATE ROLE catalog_backup LOGIN; GRANT pg_read_all_data TO catalog_backup');
+  await backUp('catalog', { CATALOG_BACKUP_DB_URL: urlFor(CATALOG_SERVER, 'catalog', 'catalog_backup') });
+  await sql(urlFor(EMPTY, 'postgres', 'cloud_admin'), 'CREATE ROLE newcomer; GRANT service_role TO newcomer');
+  const everyRole = ['newcomer', ...APP_ROLES];
+  const club = [await roleDefinitions(EMPTY, everyRole), await reach(CLUB, everyRole)];
   const restore = await script('restore-r2-backup.mjs', ['--source', 'catalog', '--latest'], { RESTORE_DB_URL: CATALOG });
   assert.equal(restore.code, 0, restore.output);
+  assert.deepEqual([await roleDefinitions(EMPTY, everyRole), await reach(CLUB, everyRole)], club, 'the club on the same server keeps its access');
   assert.match(restore.output, /da plataforma[^]*participação de catalog_backup em pg_read_all_data/);
   assert.deepEqual(await schemaWithGrants(CATALOG), await schemaWithGrants(LIVE_CATALOG));
-  assert.deepEqual(await roleDefinitions(EMPTY, CATALOG_ROLES), await roleDefinitions(LIVE, CATALOG_ROLES));
+  assert.deepEqual(await roleDefinitions(EMPTY, CATALOG_ROLES), await roleDefinitions(CATALOG_SERVER, CATALOG_ROLES));
   assert.deepEqual(await reach(CATALOG, CATALOG_ROLES), await reach(LIVE_CATALOG, CATALOG_ROLES));
   assert.equal(await fingerprints(CATALOG), await fingerprints(LIVE_CATALOG));
   await assert.rejects(sql(urlFor(EMPTY, 'catalog_restored', 'catalog_web'), 'SELECT 1'), /not permitted to log in/);
@@ -224,6 +237,19 @@ test('the catalog comes back with its login role locked until it gets a password
     await assert.rejects(client.query('DELETE FROM published_games'), { code: '42501' });
     await assert.rejects(client.query('SELECT * FROM catalog_versions'), { code: '42501' });
   });
+});
+
+test('pointing the restore at the live club changes nothing, not even its roles', async () => {
+  await sql(urlFor(LIVE, 'postgres', 'cloud_admin'), `CREATE ROLE newcomer; GRANT service_role TO newcomer; ALTER ROLE anon SET statement_timeout = '3s'`);
+  const everyRole = ['newcomer', ...APP_ROLES];
+  const state = async () => [await roleDefinitions(LIVE, everyRole), await schemaWithGrants(LIVE_CLUB), await fingerprints(LIVE_CLUB)];
+  const before = await state();
+  for (const flags of [[], ['--change-roles', '--accept-differences', '--apply']]) {
+    const restore = await script('restore-r2-backup.mjs', ['--latest', ...flags], { RESTORE_DB_URL: LIVE_CLUB });
+    assert.equal(restore.code, 1);
+    assert.match(restore.output, /não está vazio .*Nada foi mudado/);
+  }
+  assert.deepEqual(await state(), before);
 });
 
 test('each backup refuses the other database', async () => {

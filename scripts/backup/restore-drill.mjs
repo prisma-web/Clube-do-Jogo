@@ -39,7 +39,7 @@ const fingerprints = async (url) => new Map((await withPgAuth(url, (dbname, env)
 async function drill(key) {
   const [source, target] = [await connection("neondb"), await connection(database)];
   if (new URL(target).pathname !== `/${database}`) throw new Error("O destino não é o banco do ensaio.");
-  await run("restauração", process.execPath, [here("restore-r2-backup.mjs"), "--key", key], { ...process.env, RESTORE_DB_URL: target }, "inherit");
+  await run("restauração", process.execPath, [here("restore-r2-backup.mjs"), "--key", key, "--change-roles"], { ...process.env, RESTORE_DB_URL: target }, "inherit");
   const [before, after] = [await fingerprints(source), await fingerprints(target)];
   const tables = [...new Set([...before.keys(), ...after.keys()])].sort();
   const different = tables.filter((table) => before.get(table)?.hash !== after.get(table)?.hash);

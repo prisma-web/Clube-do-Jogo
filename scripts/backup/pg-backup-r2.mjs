@@ -29,14 +29,14 @@ async function main() {
     const dump = join(work, "clube.dump");
     await pg.dump(dump);
     await checkDump(dump);
-    const access = await pg.access().catch((error) => ({ error }));
-    const files = [{ key, path: dump }];
-    if (!access.error) {
+    const sizes = await storeFiles(store, [{ key, path: dump }]);
+    const access = await (async () => {
+      const snapshot = await pg.access();
       const path = join(work, "access.json");
-      await writeFile(path, JSON.stringify(access), { mode: 0o600 });
-      files.unshift({ key: accessKey(key), path });
-    }
-    const sizes = await storeFiles(store, files);
+      await writeFile(path, JSON.stringify(snapshot), { mode: 0o600 });
+      Object.assign(sizes, await storeFiles(store, [{ key: accessKey(key), path }]));
+      return snapshot;
+    })().catch((error) => ({ error }));
     const complete = database.inStep && !access.error;
     const pruned = complete ? await prune(store, BACKUPS[name], now) : [];
     console.log(JSON.stringify({ source: name, database, key, sizes, access: access.error ? null : accessSummary(access), retentionDays: retentionDays(process.env.BACKUP_RETENTION_DAYS), pruned }, null, 2));

@@ -24,14 +24,14 @@ export function parseAccess(text) {
 const attempt = (sql, label) =>
   `DO $attempt$ BEGIN ${sql} EXCEPTION WHEN insufficient_privilege OR undefined_object THEN RAISE WARNING 'sem permissão: %', ${literal(label)}; END $attempt$;`;
 
-function settingChanges(label, target, wanted, current) {
+function settingChanges(label, target, wanted, current, serverRoles) {
   return [...new Set([...Object.keys(wanted), ...Object.keys(current)])].sort().flatMap((key) => {
     if (wanted[key] === current[key]) return [];
     const name = key.split(".").map(ident).join(".");
     const change = key in wanted
       ? `DECLARE previous text := current_setting(${literal(key)}, true); BEGIN PERFORM set_config(${literal(key)}, ${literal(wanted[key])}, true); EXECUTE format(${literal(`${target} SET ${name.replaceAll("%", "%%")} FROM CURRENT`)}, current_database()); PERFORM set_config(${literal(key)}, coalesce(previous, ''), true); END;`
       : `EXECUTE format(${literal(`${target} RESET ${name.replaceAll("%", "%%")}`)}, current_database());`;
-    return [{ label: `${label}: configuração ${key}`, sql: attempt(change, `${label} ${key}`) }];
+    return [{ label: `${label}: configuração ${key}`, sql: attempt(change, `${label} ${key}`), serverRoles }];
   });
 }
 
@@ -49,16 +49,17 @@ function planRoles(wanted, current) {
   for (const [name, role] of Object.entries(wanted.roles)) {
     if (role.platform) continue;
     const existing = current.roles[name];
+    const serverRoles = [name];
     if (!existing) {
       const words = attributesSql(role.attributes).filter((word) => word !== "NOSUPERUSER").join(" ");
-      changes.push({ label: `papel ${name}: falta`, sql: attempt(`CREATE ROLE ${ident(name)} NOLOGIN ${words};`, `criar ${name}`) });
+      changes.push({ label: `papel ${name}: falta`, sql: attempt(`CREATE ROLE ${ident(name)} NOLOGIN ${words};`, `criar ${name}`), serverRoles });
     } else {
       const words = changedAttributes(role.attributes, existing.attributes);
-      if (words) changes.push({ label: `papel ${name}: ${words}`, sql: attempt(`ALTER ROLE ${ident(name)} ${words};`, `alterar ${name}`) });
-      if (existing.login && !role.login) changes.push({ label: `papel ${name}: tem LOGIN a mais`, sql: attempt(`ALTER ROLE ${ident(name)} NOLOGIN;`, `alterar ${name}`) });
+      if (words) changes.push({ label: `papel ${name}: ${words}`, sql: attempt(`ALTER ROLE ${ident(name)} ${words};`, `alterar ${name}`), serverRoles });
+      if (existing.login && !role.login) changes.push({ label: `papel ${name}: tem LOGIN a mais`, sql: attempt(`ALTER ROLE ${ident(name)} NOLOGIN;`, `alterar ${name}`), serverRoles });
     }
     const quoted = ident(name).replaceAll("%", "%%");
-    changes.push(...settingChanges(`papel ${name}`, `ALTER ROLE ${quoted}`, role.settings, existing?.settings ?? {}));
+    changes.push(...settingChanges(`papel ${name}`, `ALTER ROLE ${quoted}`, role.settings, existing?.settings ?? {}, serverRoles));
     changes.push(...settingChanges(`papel ${name} neste banco`, `ALTER ROLE ${quoted} IN DATABASE %1$I`, role.databaseSettings, existing?.databaseSettings ?? {}));
   }
   return changes;
@@ -70,11 +71,14 @@ function planMemberships(wanted, current) {
     const { role, member } = want ?? have;
     if (equal(want ?? null, have ?? null) || (!want && member === "@db")) return [];
     const label = `participação de ${member} em ${role}`;
+    if (!want && (!wanted.roles[role] || !wanted.roles[member])) {
+      return wanted.roles[role] && !wanted.roles[role].platform ? [{ label: `${label}: ${member} não está no retrato, confira`, platform: true }] : [];
+    }
     const revoke = have ? `REVOKE ${ident(role)} FROM ${roleSql(member)};` : "";
     const options = want && `${want.admin ? "ADMIN TRUE, " : ""}INHERIT ${want.inherit}, SET ${want.set}`;
     const grant = want ? `GRANT ${ident(role)} TO ${roleSql(member)} WITH ${options};` : "";
     const platform = Boolean(want && !have && wanted.roles[role]?.platform);
-    return [{ label: `${label}: ${want ? "difere" : "a mais"}`, sql: attempt(revoke + grant, label), platform }];
+    return [{ label: `${label}: ${want ? "difere" : "a mais"}`, sql: attempt(revoke + grant, label), platform, serverRoles: member === "@db" ? undefined : [role, member] }];
   });
 }
 
@@ -154,14 +158,20 @@ function planRowSecurity(wanted, current) {
     .map((table) => ({ label: `RLS de ${table}: difere` }));
 }
 
-export function planRoleAccess(wanted, current) {
-  return [...planRoles(wanted, current), ...planMemberships(wanted, current)];
-}
+export const missingRoles = (wanted, current) => Object.keys(wanted.roles).filter((name) => !wanted.roles[name].platform && !current.roles[name]);
+
+export const planMissingRoles = (wanted, current) => {
+  const missing = missingRoles(wanted, current);
+  return planRoles(wanted, current).filter((change) => change.serverRoles?.some((name) => missing.includes(name)));
+};
+
+export const foreignObjects = (access) => access.objects.filter(({ kind, name }) => kind !== "DATABASE" && !(kind === "SCHEMA" && name === "public"));
 
 export function planAccess(wanted, current) {
   const missingRole = (name) => Boolean(wanted.roles[name]?.platform && !current.roles[name]);
   return [
-    ...planRoleAccess(wanted, current),
+    ...planRoles(wanted, current),
+    ...planMemberships(wanted, current),
     ...settingChanges("banco", "ALTER DATABASE %1$I", wanted.databaseSettings, current.databaseSettings),
     ...planObjects(wanted, current, missingRole),
     ...planDefaults(wanted, current, missingRole),

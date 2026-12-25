@@ -96,14 +96,16 @@ Nunca restaure sobre o banco vivo: crie um banco vazio e só depois aponte o ser
 2. **Crie o banco vazio**, como `neondb_owner`. No mesmo projeto do Neon os papéis já existem. Num projeto novo, ligue antes a Data API no
    `neondb`: é o Neon que cria `authenticator`, `anonymous` e `authenticated`.
 3. **Restaure o clube**, pelo host direto e como dono. O comando cria os papéis que faltam, carrega os dados, refaz as permissões
-   e compara com o retrato. Se algo não ficar igual, ele lista a diferença e não muda permissão nenhuma:
+   e compara com o retrato. Um banco que não está vazio é recusado sem mudar nada. Se algo não ficar igual, ele lista a diferença e não muda
+   permissão nenhuma (os dados e os papéis novos ficam):
 
    ```sh
    RESTORE_DB_URL='<url do banco vazio>' npm run db:restore-backup -- --latest
    ```
 
-   `--access-only` refaz só as permissões. `--accept-differences` aceita a lista que apareceu: leia antes. Os papéis valem para todos os bancos do
-   projeto, e o comando mostra os que vai mudar. Um backup anterior ao retrato pede `--access-from <chave .access.json.enc>` de um mais novo.
+   `--access-only` mostra o que mudaria só nas permissões; com `--apply`, muda. Ele aceita um banco com dados: confira o destino antes.
+   Os papéis valem para todos os bancos do projeto, então os que já existiam só mudam com `--change-roles`. `--accept-differences` aceita a lista
+   que apareceu: leia antes. Um backup anterior ao retrato pede `--access-from <chave .access.json.enc>` de um mais novo.
 4. **Restaure o catálogo** do mesmo jeito, com `--source catalog`. O `catalog_web` volta sem login:
    `ALTER ROLE catalog_web LOGIN PASSWORD '<…>'`, como dono. Senhas nunca estão no backup.
 5. **Restaure o D1** num banco novo, em `apps/cf-api`, com o token de deploy no ambiente:

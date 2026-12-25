@@ -44,6 +44,7 @@ export async function withPgAuth(databaseUrl, run) {
   const env = { ...process.env };
   delete env.PGPASSWORD;
   delete env.BACKUP_DB_URL;
+  delete env.CATALOG_BACKUP_DB_URL;
   delete env.RESTORE_DB_URL;
   if (!pgpass) return run(dbname, env);
   const dir = await mkdtemp(join(tmpdir(), "cdj-pgpass-"));

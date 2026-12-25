@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: db-backup
+  group: db-backup-${{ github.event.schedule || 'manual' }}
   cancel-in-progress: false
 
 defaults:

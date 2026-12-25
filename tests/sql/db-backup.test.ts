@@ -53,6 +53,7 @@ before(async () => {
   await source.query(`CREATE TABLE game_notes(id int PRIMARY KEY, body text NOT NULL, image_key text, picture bytea)`);
   await source.query(`INSERT INTO game_notes SELECT n, 'anotação ' || n || ' ✓', CASE WHEN n % 2 = 0 THEN 'notes/x/' || n END, decode(md5(n::text), 'hex') FROM generate_series(1, 500) n`);
   await source.query(`CREATE VIEW long_notes AS SELECT id FROM game_notes WHERE length(body) > 12`);
+  await source.query('CREATE TABLE public.profiles(id int); INSERT INTO public.profiles VALUES (1)');
   await source.query(`CREATE SCHEMA private; CREATE SCHEMA app_migrations;
     CREATE TABLE private.deleted_accounts(id int); CREATE FUNCTION private.assured_uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
     CREATE TABLE app_migrations.history(version text PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);

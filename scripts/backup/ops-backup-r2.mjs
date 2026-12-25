@@ -19,7 +19,7 @@ async function main() {
     await writeFile(path, sql, { mode: 0o600 });
     const sizes = await storeFiles(store, [{ key, path }]);
     const pruned = history.unknown.length ? [] : await prune(store, BACKUPS.ops, now);
-    console.log(JSON.stringify({ source: "ops", database: { name, ...history }, key, sizes, rows, pruned }, null, 2));
+    console.log(JSON.stringify({ source: "ops", database: { name, ...history }, key, sizes, tables: Object.keys(rows).length, pruned }, null, 2));
     if (history.pending.length) console.log(`::warning::O D1 ainda não tem ${history.pending.join(", ")}. Aplique antes de publicar o Worker.`);
     if (history.unknown.length) throw new Error(`A cópia foi salva e nenhum backup antigo foi apagado, mas o D1 tem migrações que o repositório não tem: ${history.unknown.join(", ")}.`);
   });

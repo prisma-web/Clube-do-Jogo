@@ -30,6 +30,7 @@ before(async () => {
 if [ -n "$FAKE_PSQL_ERROR" ]; then echo "$FAKE_PSQL_ERROR" >&2; exit 2; fi
 case "$*" in
   *"-f -"*) cat > /dev/null; if [ -n "$FAKE_ACCESS_ERROR" ]; then echo "$FAKE_ACCESS_ERROR" >&2; exit 3; fi; printf '%s\\n' "$FAKE_ACCESS" ;;
+  *"FROM public.profiles"*) echo "\${FAKE_MEMBERS:-t}" ;;
   *"SELECT version"*) printf '%s\\n' "$FAKE_VERSIONS" ;;
   *) printf '%s\\n' "$FAKE_FACTS" ;;
 esac
@@ -107,7 +108,7 @@ test("a live database is dumped and the log proves which one it was", async () =
   assert.equal(report.database.newestInRepo, repoVersions.at(-1));
   assert.equal(report.database.inStep, true);
   assert.equal(report.database.pooled, false);
-  assert.deepEqual(result.uploaded, [accessKey(report.key), report.key]);
+  assert.deepEqual(result.uploaded, [report.key, accessKey(report.key)]);
   assert.deepEqual(report.pruned, [OLD_BACKUP]);
   for (const leak of [HOST, "ep-quiet-river", "backup_owner", "s3cret-pw"]) assert.equal(result.output.includes(leak), false, leak);
 });
@@ -148,6 +149,27 @@ test("a history out of step still saves the dump, prunes nothing and fails", asy
   assert.ok(s3.objects.has(OLD_BACKUP));
   assert.match(result.output, new RegExp(`faltam no banco: ${repoVersions.at(-1)}`));
   assert.equal(JSON.parse(result.stdout).database.inStep, false);
+});
+
+test("a club without a single profile fails before the dump", async () => {
+  const result = await backup({ FAKE_MEMBERS: "f" });
+  assert.equal(result.code, 1);
+  assert.match(result.output, /sem nenhum perfil/);
+  assert.equal(result.dumped, false);
+});
+
+test("a snapshot the bucket refuses does not cost the dump", async () => {
+  s3.refuse = /access\.json/;
+  try {
+    const result = await backup();
+    assert.equal(result.code, 1);
+    assert.match(result.output, /dump foi salvo sem o retrato das permissões/);
+    assert.equal(result.uploaded.length, 1);
+    assert.match(result.uploaded[0], /\.dump\.enc$/);
+    assert.ok(s3.objects.has(OLD_BACKUP));
+  } finally {
+    s3.refuse = null;
+  }
 });
 
 test("a cut dump is not uploaded", async () => {

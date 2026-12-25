@@ -98,7 +98,8 @@ test("OPS_DB is copied, encrypted and restored into an empty local D1 with the s
   const report = JSON.parse(backup.stdout);
   assert.match(report.key, /^backups\/ops\/\d{4}-\d{2}-\d{2}\/ops-\d{8}T\d{6}Z\.sql\.enc$/);
   assert.equal(report.database.inStep, true);
-  assert.deepEqual([report.rows.auth_identities, report.rows.auth_sessions, report.rows.push_outbox], [300, 300, 40]);
+  assert.equal(report.tables, 13);
+  assert.equal(backup.stdout.includes("auth_identities"), false);
   for (const leak of ["example.test", "hash-user", TOKEN, ACCOUNT]) assert.equal(backup.output.includes(leak), false, leak);
   assert.equal(s3.objects.get(report.key).body.includes("example.test"), false);
 
@@ -110,6 +111,7 @@ test("OPS_DB is copied, encrypted and restored into an empty local D1 with the s
   try {
     const [before, now] = [contents(live), contents(restored)];
     assert.deepEqual(now, before);
+    assert.deepEqual([now.rows.auth_identities.length, now.rows.auth_sessions.length, now.rows.push_outbox.length], [300, 300, 40]);
     assert.equal(now.rows.auth_identities[0].display_name, TRICKY);
     assert.deepEqual(restored.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(restored.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
@@ -124,10 +126,24 @@ test("a cut, empty or foreign D1 copy is never uploaded", async () => {
     if (rows) rows.results = rows.results.slice(0, 299);
     return results;
   };
+  const changedSchema = (results) => {
+    if (results.length > 20) results[0].results = [...results[0].results, { type: "table", name: "late", sql: "CREATE TABLE late(id)" }];
+    return results;
+  };
+  const noIdentities = (results) => {
+    const index = results.findIndex((result) => result.results.length === 300 && String(result.results[0].c0).startsWith("'user-"));
+    if (index > 0) {
+      results[index].results = [];
+      results[index - 1].results = [{ total: 0 }];
+    }
+    return results;
+  };
   for (const [alter, message] of [
     [{ results: cut }, /veio cortada: 299 de 300/],
     [{ results: (results) => results.slice(0, -1) }, /menos consultas/],
     [{ results: (results) => results.map((result) => ({ ...result, results: result.results.filter((row) => row.name !== "auth_identities") })) }, /não é o OPS_DB/],
+    [{ results: changedSchema }, /schema do D1 mudou/],
+    [{ results: noIdentities }, /auth_identities está vazia/],
     [{ results: (results) => results, noDatabase: true }, /0 bancos D1/],
   ]) {
     change = alter;
