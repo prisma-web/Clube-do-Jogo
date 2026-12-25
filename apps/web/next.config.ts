@@ -68,6 +68,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     staleTimes: { dynamic: 180 },
+    turbopackSeedCacheFromWorktree: true,
     optimizePackageImports: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
     webpackMemoryOptimizations:
       process.env.LOCAL_CATALOG_MVP === "true" ||
