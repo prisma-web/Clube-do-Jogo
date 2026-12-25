@@ -70,8 +70,10 @@ jobs:
             run: npm run test:web:main -- --grep "script-recovery|scroll-positions"
           - part: other pages
             run: npm run test:web:main -- --grep-invert "script-recovery|scroll-positions"
-          - part: data backend
-            run: npm run test:web:data
+          - part: data backend 1 of 2
+            run: npm run test:web:data -- --shard=1/2
+          - part: data backend 2 of 2
+            run: npm run test:web:data -- --shard=2/2
           - part: navigation
             run: npm run test:web:notes && npm run test:web:navigation
     steps:
