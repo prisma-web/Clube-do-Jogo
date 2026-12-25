@@ -83,7 +83,7 @@ test('a registro is edited, and deleting one with a review asks first and can be
   await latest(page).getByRole('button').tap();
   await sheet.getByRole('button', { name: 'Apagar registro' }).tap();
   const question = page.getByRole('alertdialog', { name: 'Apagar registro?' });
-  await expect(question).toContainText('A resenha também será apagada.');
+  await expect(question).toContainText('A análise também será apagada.');
   await question.getByRole('button', { name: 'Apagar' }).tap();
   await expect(latest(page)).toHaveCount(0);
   await expect(moment(page).getByRole('button')).toHaveText(['Já joguei', 'Comecei a jogar']);
