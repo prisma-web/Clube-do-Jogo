@@ -17,8 +17,13 @@ concurrency:
 
 jobs:
   contracts:
+    name: contracts (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [static, tests]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,21 +33,27 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run test:lint
-      - run: npm run typecheck
-      - run: npm run typecheck:mobile
-      - run: npm run test:domain
-      - run: npm run test:data
-      - run: npm run test:api
-      - run: npm run test --workspace @clube-do-jogo/cf-api
-      - run: npm run test:mobile
-      - run: npm run test:release-notes
-      - run: npm run test:migrations
-      - run: npm run test:backup
-      - run: npm run test:media-cli
-      - run: npm run test:media-scripts
-      - run: npm run lab:quality
+      - if: matrix.part == 'static'
+        run: >-
+          scripts/parallel.sh
+          'npm run lint'
+          'npm run typecheck'
+          'npm run typecheck:mobile'
+          'npm run test:lint'
+          'npm run lab:quality'
+      - if: matrix.part == 'tests'
+        run: >-
+          scripts/parallel.sh
+          'npm run test:api'
+          'npm run test --workspace @clube-do-jogo/cf-api'
+          'npm run test:mobile'
+          'npm run test:domain'
+          'npm run test:data'
+          'npm run test:release-notes'
+          'npm run test:migrations'
+          'npm run test:backup'
+          'npm run test:media-cli'
+          'npm run test:media-scripts'
 
   parity:
     runs-on: ubuntu-latest
