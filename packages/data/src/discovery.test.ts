@@ -94,12 +94,12 @@ test('real discovery turns HTTP failures into a data error', async () => {
   );
 });
 
-test('readDiscovery returns the items of the page', async () => {
+test('array discovery responses remain compatible with the original client method', async () => {
   const client = createDataClient({
     api: {
       request: async () => ({
         ok: true,
-        json: async () => ({ items: [{ game: demoGames[1] }], hasMore: false }),
+        json: async () => [{ game: demoGames[1] }],
       } as Response),
     },
   });
