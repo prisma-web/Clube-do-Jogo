@@ -48,6 +48,7 @@ export interface CatalogCredit {
 export interface Game {
   catalog_credits?: CatalogCredit[];
   id: string;
+  slug?: string | null;
   igdb_id?: number | null;
   title: string;
   duration_hours: number | null;

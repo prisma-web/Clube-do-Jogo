@@ -328,6 +328,7 @@ export async function fetchDiaryVisibility(supabase: DatabasePort, userId: strin
 
 export interface PublicProfile {
   id: string;
+  slug?: string | null;
   name: string | null;
   avatar_url: string | null;
   avatar_crop: PersonCard["avatar_crop"];
@@ -351,7 +352,9 @@ export async function fetchPublicProfile(supabase: DatabasePort, userId: string)
   return (data as PublicProfile | null) ?? null;
 }
 
-const personCard = ({ id, name, avatar_url, avatar_crop }: PublicProfile): PersonCard => ({ id, name: name || "Membro", avatar_url, avatar_crop: avatar_crop ?? null });
+const personCard = ({ id, name, avatar_url, avatar_crop, slug }: PublicProfile): PersonCard => ({
+  id, name: name || "Membro", avatar_url, avatar_crop: avatar_crop ?? null, ...(slug ? { slug } : {}),
+});
 
 export async function fetchPersonCard(supabase: DatabasePort, userId: string): Promise<PersonCard | null> {
   const profile = await fetchPublicProfile(supabase, userId);

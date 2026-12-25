@@ -9,7 +9,6 @@ import {
   dayParts,
   formatRegistroDay,
   formatShortDay,
-  listPath,
   formatAgo,
   groupEntriesByMonth,
   logSetsStatus,
@@ -100,10 +99,9 @@ test('the day column shows number and weekday only for exact days', () => {
   assert.deepEqual(dayParts(registro({ played_on: '1900-01-01' })), { day: '–', weekday: '' });
 });
 
-test('counting, list paths and audience codes', () => {
+test('counting and audience codes', () => {
   assert.equal(countGames(0), '0 jogos');
   assert.equal(countGames(2), '2 jogos');
-  assert.equal(listPath('abc'), '/listas/abc');
   assert.equal(audienceCode({ follower: true }), 'seguidor');
   assert.equal(audienceCode({ follower: false }), 'publico');
 });

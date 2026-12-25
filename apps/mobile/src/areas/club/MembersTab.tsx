@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { keys, useClassProgress, useClientSession, useClubMembers } from '@clube-do-jogo/client';
 import { isClubManager, type ClubMember } from '@clube-do-jogo/data';
-import { clubErrorMessage, clubMemberRoleTags, progressRank, type GameProgress } from '@clube-do-jogo/domain';
+import { clubErrorMessage, clubMemberRoleTags, progressRank, type GameProgress, linkPath } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
@@ -67,7 +67,7 @@ const MemberRow = memo(function MemberRow({ member, self, row, onManage }: { mem
         </>
       }
       chevron={false}
-      onPress={() => go(`/perfil/${member.user_id}`)}
+      onPress={() => go(linkPath('perfil', { id: member.user_id }))}
       menu={manageMenu}
     />
   );

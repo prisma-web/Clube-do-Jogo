@@ -167,7 +167,7 @@ function EmptyProfile({ own }: { own: boolean }) {
   );
 }
 
-export const ProfileSections = personal(function ProfileSections({ profileId, name, linked }: { profileId: string; name: string; linked: boolean }) {
+export const ProfileSections = personal(function ProfileSections({ profileId, profileSlug, name, linked }: { profileId: string; profileSlug?: string | null; name: string; linked: boolean }) {
   const diary = useDiaryLogs(profileId);
   const lists = useLists(profileId);
   const detail = useLogDetailUrl(diary.data?.entries);
@@ -177,7 +177,7 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
   const settled = (query: { data: unknown; error: Error | null }) => query.data !== undefined || query.error !== null;
   if (!settled(diary) || !settled(lists)) return <Skeleton className="h-64 w-full rounded-card" />;
   const { games, reviews, lists: shared } = profileSections(diary.data?.entries || [], Boolean(diary.data?.hasMore), lists.data || []);
-  const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean) => linked && hasMore && profileSubPath(profileId, page);
+  const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean) => linked && hasMore && profileSubPath({ id: profileId, slug: profileSlug }, page);
 
   return (
     <div className="space-y-8 min-[900px]:space-y-12">

@@ -2,10 +2,10 @@ import { memo, startTransition, useCallback, useEffect, useRef, useState, type R
 import { View } from 'react-native';
 import type PagerView from 'react-native-pager-view';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SEARCH_ALL_GAMES, useAnnouncedGames, useCatalogGames, useDebouncedValue, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
 import { announcedEntry, exploreOrder, searchKindLabels, userErrorMessage, type AnnouncedGame, type CommunityList, type CommunityPerson, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
-import { platformCatalog, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_KINDS, SEARCH_LIST_ORDERS, SEARCH_YEARS, type SearchKind } from '@clube-do-jogo/domain/catalog-taxonomy';
+import { platformCatalog, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_KINDS, SEARCH_LIST_ORDERS, SEARCH_YEARS, searchLink, type SearchKind, type SearchLink } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { useApp } from '@/boot/app-provider';
 import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
@@ -348,12 +348,12 @@ function PeoplePanel({ search }: { search: string }) {
 }
 
 export function JogosPage() {
-  const params = useLocalSearchParams<{ em?: string; q?: string }>();
-  const initialKind = SEARCH_KINDS.find((k) => k === params.em) ?? 'jogos';
-  const [kind, setKind] = useState<SearchKind>(initialKind);
+  const params = useLocalSearchParams<{ em?: string; ordem?: string; q?: string }>();
+  const [initialLink] = useState(() => searchLink(params));
+  const [kind, setKind] = useState<SearchKind>(initialLink.kind);
   const [initialText] = useState(params.q ?? '');
   const [search, setSearch] = useState(initialText.trim());
-  const [filters, setAllFilters] = useState<Filters>(NO_FILTERS);
+  const [filters, setAllFilters] = useState<Filters>({ ...NO_FILTERS, ordem: initialLink.ordem });
   const [view, setView] = usePref<View_>('explorar-view', 'grid');
   const pager = useRef<PagerView>(null);
   const index = SEARCH_KINDS.indexOf(kind);
@@ -376,6 +376,24 @@ export function JogosPage() {
     pager.current?.setPage(at);
     showKind(next);
   };
+  const openLink = useCallback(({ kind: next, ordem }: SearchLink) => {
+    const at = SEARCH_KINDS.indexOf(next);
+    if (at !== target.current) {
+      target.current = at;
+      pager.current?.setPage(at);
+    }
+    wanted.current = next;
+    startTransition(() => {
+      setKind(next);
+      setAllFilters({ ...NO_FILTERS, ordem });
+    });
+  }, [target, wanted]);
+  const { em: linkedKind, ordem: linkedOrder } = params;
+  useEffect(() => {
+    if (!linkedKind && !linkedOrder) return;
+    openLink(searchLink({ em: linkedKind, ordem: linkedOrder }));
+    router.setParams({ em: undefined, ordem: undefined });
+  }, [linkedKind, linkedOrder, openLink]);
   const setFilters = (next: Partial<Filters>) => setAllFilters((current) => ({ ...current, ...next }));
   const grid = view === 'grid';
   const { field, placeholder } = searchKindLabels[kind];

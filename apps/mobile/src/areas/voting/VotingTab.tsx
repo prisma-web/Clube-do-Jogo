@@ -5,6 +5,7 @@ import { useClientSession, useCustomGameIds, useRanking, useVoteActions, useVote
 import {
   allVoted,
   ballotProgress,
+  gameHref,
   justFinishedVoting,
   pendingVotesMessage,
   quickDeckCards,
@@ -134,11 +135,11 @@ const RankingRow = memo(function RankingRow({ item, custom, showPoints, historic
   const busiest = () => voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? 'would_play';
   return (
     <View className="flex-row gap-3 p-3">
-      <Poster thumb src={item.game.image_url} title={item.game.title} width={72} onPress={() => go(`/jogos/${item.game.id}`)} />
+      <Poster thumb src={item.game.image_url} title={item.game.title} width={72} onPress={() => go(gameHref(item.game))} />
       <View className="min-w-0 flex-1 justify-between gap-2">
         <View className="min-w-0 flex-row items-start gap-1">
           <View className="min-w-0 flex-1">
-            <Press feedback="none" label={item.game.title} onPress={() => go(`/jogos/${item.game.id}`)}>
+            <Press feedback="none" label={item.game.title} onPress={() => go(gameHref(item.game))}>
               <Text numberOfLines={2} className="text-headline">
                 {item.game.title}
               </Text>

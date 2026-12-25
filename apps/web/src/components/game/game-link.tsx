@@ -17,7 +17,7 @@ export function GameLink({ game, onPointerDown, ...props }: Omit<ComponentProps<
   return (
     <Link
       {...props}
-      href={gameHref(game.id)}
+      href={gameHref(game)}
       onPointerDown={(event) => {
         warm(game);
         onPointerDown?.(event);

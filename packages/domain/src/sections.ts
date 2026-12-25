@@ -5,10 +5,6 @@ export type ClubDesktopTab = (typeof CLUB_DESKTOP_TABS)[number];
 
 export type AppSection = 'inicio' | 'clube' | 'buscar' | 'biblioteca';
 
-export function gameHref(gameId: string) {
-  return `/jogos/${gameId}`;
-}
-
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
 }

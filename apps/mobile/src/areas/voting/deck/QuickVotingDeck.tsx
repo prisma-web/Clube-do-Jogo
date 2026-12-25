@@ -39,6 +39,7 @@ import {
   QUICK_DECK_HOLD_X,
   QUICK_DECK_PRELOAD,
   QUICK_DECK_TILT,
+  quickCardPassAudible,
   quickCardSeed,
   quickDeckCardRotation,
   quickDeckCards,
@@ -69,6 +70,7 @@ import {
   type RankingItem,
   type VoteChoice,
   type VoteReason,
+  gameHref,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { useReduceMotion } from '@/lib/motion';
@@ -264,15 +266,19 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   );
 
   const release = useCallback(
-    (choice: VoteChoice | null, sent: boolean) => {
+    (choice: VoteChoice | null, sent: boolean, vx: number, vy: number) => {
       threw.current = sent;
-      if (onRelease(gameId, choice) || !sent) return;
+      if (onRelease(gameId, choice)) {
+        if (sent && !reduced && quickCardPassAudible(vx, vy)) playDeckSound('pass');
+        return;
+      }
+      if (!sent) return;
       threw.current = false;
       thrown.set(false);
       x.set(withSpring(0, SETTLE));
       y.set(withSpring(0, SETTLE));
     },
-    [gameId, onRelease, thrown, x, y],
+    [gameId, onRelease, reduced, thrown, x, y],
   );
 
   const pan = usePanGesture({
@@ -312,12 +318,12 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
           'worklet';
           if (finished !== false) scheduleOnRN(onGone, gameId);
         };
-        scheduleOnRN(release, choice, true);
+        scheduleOnRN(release, choice, true, event.velocityX, event.velocityY);
         x.set(withTiming(path.x, { duration: path.duration, easing: Easing.bezier(...path.easeX) }, direction === 'right' ? done : undefined));
         y.set(withTiming(path.y, { duration: path.duration, easing: Easing.bezier(...path.easeY) }, direction === 'down' ? done : undefined));
         return;
       }
-      scheduleOnRN(release, choice, false);
+      scheduleOnRN(release, choice, false, event.velocityX, event.velocityY);
     },
   });
   const tap = useTapGesture({
@@ -494,7 +500,6 @@ export function QuickVotingDeck() {
     const gameId = item.game.id;
     const usedBefore = used;
     haptic.lift();
-    if (!reduced) playDeckSound('pass');
     setFlights((current) => [...current, { item, choice }]);
     setRound((current) => answerInRound(roundForKey(current, roundKey), gameId));
     setReturning((current) => (current?.gameId === gameId ? null : current));
@@ -541,7 +546,7 @@ export function QuickVotingDeck() {
   const onRelease = useCallback((gameId: string, choice: VoteChoice | null) => (choice ? chooseRef.current(gameId, choice) : false), []);
   const onTap = useCallback((gameId: string) => {
     const step = dispatchRef.current({ type: 'open', gameId });
-    if (step.open) go(`/jogos/${step.open}`);
+    if (step.open) go(gameHref({ id: step.open }));
   }, []);
   const onGone = useCallback((gameId: string) => {
     setFlights((current) => current.filter((entry) => entry.item.game.id !== gameId));

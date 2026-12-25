@@ -3,9 +3,11 @@ import { hostedSupabase, localDevelopment } from "./local-preview";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { assignLinkSlugs, isLinkSlug, type LinkSegment } from "@clube-do-jogo/domain";
+import type { LinkResolution } from "@clube-do-jogo/data";
 import { cfBackend } from "./cf-backend";
 import { createFileCatalog } from "./file-catalog";
-import { localCatalogDirectory } from "./local-catalog";
+import { localCatalogDirectory, readLocalCatalog } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";
 import { catalogSearchSql } from "./catalog-search-sql";
 import { serverSecret } from "./server-secret";
@@ -105,4 +107,36 @@ export function requestCatalogGame(id: string, requester: string) {
   return catalog === postgresCatalog
     ? requestPostgresCatalogGame(id, requester)
     : catalog.request(id);
+}
+
+const SLUG_SCHEMA_MISSING = new Set(["42703", "42P01"]);
+const SLUG_BY_NAME = `SELECT p.id, p.slug FROM published_games p WHERE p.slug = $1
+  UNION ALL SELECT p.id, p.slug FROM game_slug_history h JOIN published_games p ON p.id = h.game_id WHERE h.slug = $1 LIMIT 1`;
+const SLUG_BY_ID = "SELECT p.id, to_jsonb(p)->>'slug' AS slug FROM published_games p WHERE p.id = $1";
+let fileSlugs: Promise<Map<string, string>> | undefined;
+
+async function catalogSlugRow(segment: LinkSegment): Promise<{ id: string; slug: string | null } | null> {
+  if (catalog !== postgresCatalog) {
+    fileSlugs ||= readLocalCatalog().then(({ games }) => assignLinkSlugs("jogo", games));
+    const slugs = await fileSlugs;
+    if ("id" in segment) return slugs.has(segment.id) ? { id: segment.id, slug: slugs.get(segment.id) ?? null } : null;
+    const id = [...slugs].find(([, slug]) => slug === segment.slug)?.[0];
+    return id ? { id, slug: segment.slug } : null;
+  }
+  const db = await catalogDatabase();
+  try {
+    if ("slug" in segment) return (await db.query(SLUG_BY_NAME, [segment.slug])).rows[0] ?? null;
+    const linked = (await productionLinks([segment.id])).find(({ game_id }) => game_id === segment.id);
+    return (await db.query(SLUG_BY_ID, [linked?.catalog_id ?? segment.id])).rows[0] ?? null;
+  } catch (error) {
+    if (SLUG_SCHEMA_MISSING.has((error as { code?: string }).code ?? "")) return null;
+    throw error;
+  }
+}
+
+export async function catalogGameLink(segment: LinkSegment): Promise<LinkResolution | null> {
+  const row = await catalogSlugRow(segment);
+  if (!row) return null;
+  const link = (await productionLinks([row.id])).find(({ catalog_id }) => catalog_id === row.id);
+  return { id: link?.game_id ?? row.id, slug: row.slug && isLinkSlug(row.slug) ? row.slug : null };
 }

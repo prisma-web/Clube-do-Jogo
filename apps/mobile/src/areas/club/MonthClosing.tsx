@@ -14,6 +14,7 @@ import {
   type MonthClosing,
   type MonthStoryMilestone,
   type MonthStoryMilestoneKind,
+  gameHref,
 } from '@clube-do-jogo/domain';
 import { useMonthClosing } from '@clube-do-jogo/client';
 import { go } from '@/lib/nav';
@@ -33,7 +34,7 @@ const milestoneIcon: Readonly<Record<MonthStoryMilestoneKind, IconName>> = {
 };
 
 function Cover({ closing, width }: { closing: Pick<MonthClosing, 'game'>; width: number }) {
-  return <Poster src={closing.game.image_url} title={closing.game.title} width={width} onPress={() => go(`/jogos/${closing.game.id}`)} />;
+  return <Poster src={closing.game.image_url} title={closing.game.title} width={width} onPress={() => go(gameHref(closing.game))} />;
 }
 
 export function MonthClosingPost({ month, slug }: { month: string; slug: string }) {

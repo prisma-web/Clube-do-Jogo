@@ -15,10 +15,11 @@ import {
   type ExploreFriends,
   type FriendMoment,
   type PlayingNow,
+  linkPath,
+  profileSubPath,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
-import { profileHref } from "@/components/diary/parts";
 import { Stars } from "@/components/diary/stars";
 import { GameLink } from "@/components/game/game-link";
 import { usePersonWarmup } from "@/components/person-link";
@@ -37,7 +38,7 @@ export function momentTile({ key, game, user, action, rating, more }: FriendMome
     game,
     meta: <span className="truncate">{action}</span>,
     extra: more ? (
-      <Link href={`${profileHref(user.id)}/diario`} className="relative z-[1] text-footnote text-label-2 underline-offset-2 hover:text-label hover:underline">
+      <Link href={profileSubPath(user, "diario")} className="relative z-[1] text-footnote text-label-2 underline-offset-2 hover:text-label hover:underline">
         e mais {countGames(more)}
       </Link>
     ) : (
@@ -72,11 +73,11 @@ function PlayingList({ playing }: { playing: readonly PlayingNow[] }) {
       <ul>
         {playingPeople(playing).map(({ user, game, more }) => (
           <li key={user.id} className="flex items-center gap-3 py-2">
-            <Link href={profileHref(user.id)} onPointerDown={() => warm(user)} aria-hidden tabIndex={-1} className="shrink-0">
+            <Link href={linkPath("perfil", user)} onPointerDown={() => warm(user)} aria-hidden tabIndex={-1} className="shrink-0">
               <Avatar src={user.avatar_url} crop={user.avatar_crop} name={user.name} className="size-9" />
             </Link>
             <span className="min-w-0">
-              <Link href={profileHref(user.id)} onPointerDown={() => warm(user)} className="block truncate text-subhead font-semibold text-label hover:underline">
+              <Link href={linkPath("perfil", user)} onPointerDown={() => warm(user)} className="block truncate text-subhead font-semibold text-label hover:underline">
                 {user.name}
               </Link>
               <span className="flex min-w-0 gap-1 text-footnote text-label-2">

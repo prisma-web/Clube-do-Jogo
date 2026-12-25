@@ -2,7 +2,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useFollowPeople, useProfileCard, useProfileDiary, useProfileLists, usePublicProfile } from '@clube-do-jogo/client';
 import type { DiaryEntry, FollowDirection, FollowPerson, ListSummary, PublicProfile } from '@clube-do-jogo/data';
-import { groupEntriesByMonth, hiddenPeopleNote, lockedProfileLabels, peopleEmptyTitle, profileLabels, profileSectionTitles, resolveTheme, sectionsAudience, shouldHideReview } from '@clube-do-jogo/domain';
+import { groupEntriesByMonth, hiddenPeopleNote, lockedProfileLabels, peopleEmptyTitle, profileLabels, profilePath, profileSectionTitles, resolveTheme, sectionsAudience, shouldHideReview } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { usePaintTheme } from '@/theme';
@@ -16,9 +16,9 @@ import { ListScreen, PageList, Screen, type HeaderProps } from '@/ui/screen';
 import { FollowButton } from '@/components/FollowButton';
 import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
 import { ListCard, ListCardSkeleton } from '@/components/ListCard';
-import { DiaryMonthTitle, DiaryRow, profilePath, ReviewEntry } from './parts';
+import { DiaryMonthTitle, DiaryRow, ReviewEntry } from './parts';
 
-type Person = Pick<PublicProfile, 'id' | 'name'> & Partial<Pick<PublicProfile, 'can_view' | 'profile_locked' | 'profile_theme'>>;
+type Person = Pick<PublicProfile, 'id' | 'slug' | 'name'> & Partial<Pick<PublicProfile, 'can_view' | 'profile_locked' | 'profile_theme'>>;
 
 function usePerson(profileId: string): { data: Person | null | undefined } {
   const { isDemo } = useApp();
@@ -40,7 +40,7 @@ function usePageFrame(profileId: string, title: string, person: Person | null | 
       ) : (
         <EmptyState icon="user-round" title={lockedProfileLabels.unavailableTitle} message={lockedProfileLabels.unavailable} />
       );
-  return { bar: { title, subtitle, back: profilePath(profileId, userId) }, blocked };
+  return { bar: { title, subtitle, back: profilePath({ id: profileId, slug: person?.slug }, userId) }, blocked };
 }
 
 function ListPage({ profileId, title, person, children }: { profileId: string; title: string; person: Person | null | undefined; children: ReactNode }) {
@@ -67,7 +67,7 @@ function PersonRow({ person }: { person: FollowPerson }) {
   const name = person.is_self ? profileLabels.you : person.name;
   return (
     <View className="min-h-[4rem] flex-row items-center gap-3 px-4 py-2">
-      <Press feedback="none" label={person.name} onPress={() => go(profilePath(person.id, userId))} className="min-w-0 flex-1 flex-row items-center gap-3">
+      <Press feedback="none" label={person.name} onPress={() => go(profilePath(person, userId))} className="min-w-0 flex-1 flex-row items-center gap-3">
         <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={40} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-body text-label">

@@ -68,7 +68,7 @@ export function GameReviews({ gameId }: { gameId: string }) {
 function ListCard({ item: { list, user } }: { item: CommunityList }) {
   return (
     <li className="min-w-0">
-      <Link href={listPath(list.id)} className="group block rounded-card">
+      <Link href={listPath(list)} className="group block rounded-card">
         <CoverRow covers={list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))} />
         <span className="mt-2.5 block truncate text-callout font-semibold text-label">{list.title}</span>
         <span className="mt-0.5 block truncate text-footnote text-label-2">

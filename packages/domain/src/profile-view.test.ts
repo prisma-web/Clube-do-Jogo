@@ -88,7 +88,8 @@ test('diary numbers pair each count with its label and leave zeros out', () => {
 const entry = (id: string, gameId: string, review: string | null = null) => ({ id, game: { id: gameId }, review });
 
 test('profile sub-pages are addressed by the encoded profile id', () => {
-  assert.equal(profileSubPath('ana souza', 'resenhas'), '/perfil/ana%20souza/resenhas');
+  assert.equal(profileSubPath({ id: 'ana souza' }, 'resenhas'), '/perfil/ana%20souza/resenhas');
+  assert.equal(profileSubPath({ id: 'ana souza', slug: 'ana-souza' }, 'resenhas'), '/perfil/ana-souza/resenhas');
 });
 
 test('latest per game keeps the first (newest) registro of each game', () => {

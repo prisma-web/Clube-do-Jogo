@@ -1,7 +1,7 @@
 "use client";
 
+import { useRouteLink } from "@/components/link-target";
 import { ChevronLeft } from "lucide-react";
-import { useParams } from "next/navigation";
 import { gamePreview, useClientSession } from "@clube-do-jogo/client";
 import { GameCover } from "@/components/game-cover";
 import { GameHero, overMediaButton } from "@/components/game-hero";
@@ -111,9 +111,9 @@ function PreviewSkeleton({ game }: { game: LinkedGame }) {
 }
 
 export function GameSkeleton({ known }: { known?: LinkedGame | null }) {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteLink("jogo");
   const desktop = useDesktop();
-  const game = known ?? gamePreview(id);
+  const game = known ?? (id ? gamePreview(id) : null);
   if (game) return desktop ? <DesktopSkeleton game={game} /> : <PreviewSkeleton game={game} />;
   return (
     <>

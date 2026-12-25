@@ -8,10 +8,12 @@ import {
   SEARCH_KINDS,
   SEARCH_LIST_ORDERS,
   SEARCH_YEARS,
+  searchLink,
   searchYearOptions,
   similarGames,
   type FilterOption,
 } from './catalog-taxonomy';
+import { homeSectionLinks } from './explore';
 
 function assertWellFormed(options: readonly FilterOption[]) {
   assert.ok(options.length > 0);
@@ -75,4 +77,33 @@ test('similarGames leaves the game out and puts the ones that share more genres 
   ];
   assert.deepEqual(similarGames(game, candidates, 3).map(({ id }) => id), ['both', 'one', 'two']);
   assert.deepEqual(similarGames(game, candidates, 1).map(({ id }) => id), ['both']);
+});
+
+const linkOf = (href: string) => {
+  const params = new URL(href, 'https://clube.test').searchParams;
+  return searchLink({ em: params.get('em'), ordem: params.get('ordem') });
+};
+
+test('every home section link opens its tab with its order selected', () => {
+  assert.deepEqual(linkOf(homeSectionLinks.announced), { kind: 'jogos', ordem: 'announced' });
+  assert.deepEqual(linkOf(homeSectionLinks.upcoming), { kind: 'jogos', ordem: 'anticipated' });
+  assert.deepEqual(linkOf(homeSectionLinks.lists), { kind: 'listas', ordem: '' });
+  assert.deepEqual(linkOf(homeSectionLinks.people), { kind: 'pessoas', ordem: '' });
+  assert.deepEqual(linkOf(homeSectionLinks.recent), { kind: 'jogos', ordem: '' });
+  for (const link of Object.values(homeSectionLinks)) {
+    const { kind, ordem } = linkOf(link);
+    const order = [...SEARCH_GAME_ORDERS, ...SEARCH_LIST_ORDERS].find(option => option.value === ordem);
+    assert.ok(ordem === '' || (kind !== 'pessoas' && order), link);
+  }
+});
+
+test('a search link keeps only the orders its tab has', () => {
+  assert.deepEqual(searchLink({}), { kind: 'jogos', ordem: '' });
+  assert.deepEqual(searchLink({ em: 'jogos', ordem: 'recent' }), { kind: 'jogos', ordem: '' });
+  assert.deepEqual(searchLink({ em: 'jogos', ordem: 'rated' }), { kind: 'jogos', ordem: 'rated' });
+  assert.deepEqual(searchLink({ em: 'jogos', ordem: 'size' }), { kind: 'jogos', ordem: '' });
+  assert.deepEqual(searchLink({ em: 'listas', ordem: 'size' }), { kind: 'listas', ordem: 'size' });
+  assert.deepEqual(searchLink({ em: 'listas', ordem: 'announced' }), { kind: 'listas', ordem: '' });
+  assert.deepEqual(searchLink({ em: 'tudo', ordem: 'announced' }), { kind: 'tudo', ordem: '' });
+  assert.deepEqual(searchLink({ em: 'nada', ordem: 'nada' }), { kind: 'jogos', ordem: '' });
 });

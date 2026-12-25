@@ -208,6 +208,8 @@ export const ROUTE_CASES: RouteCase[] = [
     calls: uses('member', 'POST rpc/accept_club_invite', 'GET clubs'),
     onCloudflare: ['worker club-memberships join', ...uses('member', 'GET clubs')],
   },
+  { route: 'api/links/[kind]/[segment]', as: 'visitor', params: { kind: 'perfil', segment: OTHER }, status: 200, calls: uses('visitor', 'POST rpc/resolve_link'), onCloudflare: uses('service', 'POST rpc/resolve_link') },
+  { route: 'api/links/[kind]/[segment]', as: 'member', params: { kind: 'perfil', segment: OTHER }, status: 200, calls: uses('member', 'POST rpc/resolve_link') },
   ...(['visitor', 'member'] as const).map((as): RouteCase => ({
     route: 'api/lists/[id]', as, params: { id: ROW }, status: 200, rows: { game_lists: [{ id: ROW, owner_id: OTHER, items: [] }] },
     calls: uses(as, 'GET game_lists', 'POST rpc/public_profile'),

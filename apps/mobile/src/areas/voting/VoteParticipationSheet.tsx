@@ -11,6 +11,7 @@ import {
   votingProgressLabels,
   type ParticipationGame,
   type ParticipationMember,
+  gameHref,
 } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
@@ -109,7 +110,7 @@ export function VoteParticipationSheet({ open, onClose }: { open: boolean; onClo
           <Participation
             onOpenGame={(id) => {
               onClose();
-              go(`/jogos/${id}`);
+              go(gameHref({ id }));
             }}
           />
         ) : null}

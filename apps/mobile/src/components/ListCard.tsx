@@ -45,7 +45,7 @@ function CoverStrip({ covers }: { covers: readonly DiaryGame[] }) {
 
 export function ListCard({ list, owner }: { list: ListSummary; owner?: string | null }) {
   return (
-    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list.id))}>
+    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list))}>
       <Card className="p-3">
       <CoverStrip covers={list.covers} />
       <Text numberOfLines={1} className="mt-3 text-headline text-label">

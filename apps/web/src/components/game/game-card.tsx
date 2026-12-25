@@ -53,7 +53,7 @@ type ItemProps = {
 
 function useItem({ entry, status, favorite, menu }: ItemProps) {
   const { game } = entry;
-  const page = useNavTarget(gameHref(game.id), { eager: false });
+  const page = useNavTarget(gameHref(game), { eager: false });
   const actions: readonly ExtraGameAction[] | undefined = entry.href
     ? [
         ...(entry.actions ?? []),
@@ -73,7 +73,7 @@ function useItem({ entry, status, favorite, menu }: ItemProps) {
   return {
     coverHold: menu ? { ...coverQuick, "aria-keyshortcuts": "Shift+F10" } : undefined,
     link: {
-      href: entry.href ?? gameHref(game.id),
+      href: entry.href ?? gameHref(game),
       draggable: false,
       ...hold,
       onPointerDown: (event: React.PointerEvent<HTMLElement>) => {

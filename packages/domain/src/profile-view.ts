@@ -2,6 +2,7 @@ import type { DiaryVisibility, ProfileStats } from './diary';
 import { audienceCode, type ProfileAudience } from './diary-view';
 import { profileNumberLabels, profileTotalLabels } from './labels';
 import type { GameStatus } from './diary';
+import { linkPath, type LinkTarget } from './links';
 
 type VisibleProfileStats = Extract<ProfileStats, { visible: true }>;
 
@@ -59,8 +60,8 @@ export function profileDiarySummary(stats: DiaryStats, year: number): string {
 
 export type ProfileSubPage = 'seguidores' | 'seguindo' | 'diario' | 'resenhas' | 'listas';
 
-export function profileSubPath(profileId: string, page: ProfileSubPage): string {
-  return `/perfil/${encodeURIComponent(profileId)}/${page}`;
+export function profileSubPath(person: LinkTarget, page: ProfileSubPage): string {
+  return linkPath('perfil', person, `/${page}`);
 }
 
 export const PROFILE_RECENT = { games: 10, reviews: 3, lists: 4 } as const;

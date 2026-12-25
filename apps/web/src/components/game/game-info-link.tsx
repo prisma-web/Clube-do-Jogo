@@ -7,12 +7,14 @@ import { gameHref } from "@/lib/sections";
 
 export function GameInfoLink({
   gameId,
+  slug,
   title,
   variant,
   size,
   className,
 }: {
   gameId: string;
+  slug?: string | null;
   title: string;
   variant?: "plain" | "glass";
   size?: "sm" | "md";
@@ -20,7 +22,7 @@ export function GameInfoLink({
 }) {
   return (
     <IconLink
-      href={gameHref(gameId)}
+      href={gameHref({ id: gameId, slug })}
       label={openGameLabel(title)}
       hint={openGameShortLabel}
       variant={variant}

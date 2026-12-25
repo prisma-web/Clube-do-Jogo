@@ -11,6 +11,7 @@ import {
   gotyPhase,
   gotyTiming,
   type StaffPostCard,
+  gameHref,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
@@ -71,7 +72,7 @@ function GotyCard({
           {covers.slice(0, COVER_ROW).map((cover) => {
             const gameId = gotyGamePageId(cover.game_id);
             return gameId ? (
-              <Link key={cover.id} href={`/jogos/${gameId}`} aria-label={cover.title} className="relative">
+              <Link key={cover.id} href={gameHref({ id: gameId })} aria-label={cover.title} className="relative">
                 <EdgeCover game={cover} className="size-full" />
               </Link>
             ) : (

@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { MESSAGE_MAX_LENGTH, parseMentions } from '@clube-do-jogo/domain/mentions';
-import { formatLocalClock, isPendingMessage, maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type SpoilerVisibility, type ThreadMessage } from '@clube-do-jogo/domain';
+import { formatLocalClock, isPendingMessage, maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type SpoilerVisibility, type ThreadMessage, linkPath } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { REM, useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
@@ -35,7 +35,7 @@ function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
           <Text
             key={index}
             accessibilityRole="link"
-            onPress={() => go(`/perfil/${segment.id}`)}
+            onPress={() => go(linkPath('perfil', segment))}
             className="font-medium text-accent-text"
             style={{ backgroundColor: segment.id === myId ? alpha(accent, 0.34) : soft }}
           >
@@ -97,7 +97,7 @@ export function MessageFrame({ mine, first, inCard = false, author, time, timeLa
       style={[{ backgroundColor: mine ? bubbleMine : inCard ? quote : theirs, borderCurve: 'continuous' }, corner, highlighted ? { boxShadow: `inset 0 0 0 2px ${accent}` } : null]}
     >
       {first && !mine ? (
-        <Text numberOfLines={1} onPress={() => go(`/perfil/${author.id}`)} className="text-footnote font-semibold text-accent-text">
+        <Text numberOfLines={1} onPress={() => go(linkPath('perfil', author))} className="text-footnote font-semibold text-accent-text">
           {author.name}
         </Text>
       ) : null}

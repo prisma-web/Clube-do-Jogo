@@ -11,12 +11,14 @@ import type {
   GameMugshot,
   GameReview,
   GotySearchGameResult,
+  LinkKind,
   ListSortOrder,
   PremiumOffer,
   ProductUpdate,
   ProductUpdateHistory,
 } from '@clube-do-jogo/domain';
 import type { DiaryPage, FollowDirection, FollowPeople, ListDetail } from './diary';
+import type { LinkResolution } from './links';
 import type { PublicProfilePage } from './visitor-profile';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
@@ -327,6 +329,7 @@ export interface ApiContracts {
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   game: RouteTypes<never, never, Game, 400 | 404>;
   catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;
+  link: RouteTypes<never, never, LinkResolution, 404 | 429 | 503>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
   gameReviews: RouteTypes<GameCommunityRequestQuery, never, ExplorePage<GameReview>, 400 | 503>;
@@ -417,6 +420,7 @@ export const apiRoutes = {
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   game: { method: 'GET', path: (gameId: string) => `/api/games/${encodeURIComponent(gameId)}` },
   catalogGame: { method: 'GET', path: (gameId: string) => `/api/catalog/games/${encodeURIComponent(gameId)}` },
+  link: { method: 'GET', path: (kind: LinkKind, segment: string) => `/api/links/${kind}/${encodeURIComponent(segment)}` },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
   gameReviews: { method: 'GET', path: (gameId: string, query: GameCommunityRequestQuery) => withQuery(gamePath(gameId, 'reviews'), query) },

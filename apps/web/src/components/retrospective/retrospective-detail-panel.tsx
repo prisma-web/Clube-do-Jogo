@@ -215,7 +215,7 @@ function StageHero({ stage }: { stage: RetrospectiveStage }) {
       <div className="min-w-0 flex-1">
         <p className="text-footnote text-label-2">{stage.label}{stage.status === 'active' && <span className="text-accent-text">{retrospectiveCopy.inProgressSuffix}</span>}</p>
         <h2 className="font-display mt-0.5 line-clamp-2 text-title2 text-label">{stage.game.title}</h2>
-        <ButtonLink href={gameHref(stage.game.id)} variant="gray" size="sm" className="mt-3">{retrospectiveCopy.viewGame}</ButtonLink>
+        <ButtonLink href={gameHref(stage.game)} variant="gray" size="sm" className="mt-3">{retrospectiveCopy.viewGame}</ButtonLink>
       </div>
     </div>
   );

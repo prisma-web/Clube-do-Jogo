@@ -139,7 +139,7 @@ export function RegistroFormFields({
   const [confirming, setConfirming] = useState(false);
   const [readingNotes, setReadingNotes] = useState(false);
   const [today] = useState(() => todayISO());
-  const onGamePage = usePathname().startsWith(gameHref(game.id));
+  const onGamePage = usePathname().startsWith(gameHref(game));
   const noteTimes = useNoteTimes(game.id).data;
   const registro = before.registros.find(({ id }) => id === form.id);
   const notes = registro && noteTimes ? notesOfRegistro(noteTimes, registro, before.registros) : [];
@@ -172,7 +172,7 @@ export function RegistroFormFields({
         {onGamePage || dirty ? (
           <div className="flex min-w-0 flex-1 items-center gap-3">{heading}</div>
         ) : (
-          <Link href={gameHref(game.id)} onClick={closeRegistroSheet} className="flex min-w-0 flex-1 items-center gap-3 rounded-control">
+          <Link href={gameHref(game)} onClick={closeRegistroSheet} className="flex min-w-0 flex-1 items-center gap-3 rounded-control">
             {heading}
           </Link>
         )}
