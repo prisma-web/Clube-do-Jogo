@@ -2,25 +2,24 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { mediaPrivateConfig } from "../../apps/web/src/lib/media-config.ts";
 import { withPgAuth } from "./pg-auth.mjs";
-import { createBackupStore } from "./r2.mjs";
-import { BACKUP_PREFIX, backupInstant, latestBackup } from "./retention.mjs";
+import { backupInstant, BACKUPS, latestBackup } from "./retention.mjs";
+import { privateStore, requireSettings } from "./store-backup.mjs";
 
 const { values: args } = parseArgs({ options: { key: { type: "string" }, "from-now": { type: "boolean", default: false } } });
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
 const branch = `restore-drill-${new Date().toISOString().replace(/[-:]|\.\d{3}/g, "").toLowerCase()}`;
 const database = "restore_drill";
 
-function run(label, command, argv, env = process.env) {
+function run(label, command, argv, env = process.env, stderr = "pipe") {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, argv, { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, argv, { env, stdio: ["ignore", "pipe", stderr] });
     let output = "";
     let errors = "";
     child.stdout.on("data", (chunk) => {
       output += chunk;
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk) => {
       errors += chunk;
     });
     child.on("error", (error) => reject(new Error(`${label} não iniciou: ${error.code || "erro"}`)));
@@ -40,7 +39,7 @@ const fingerprints = async (url) => new Map((await withPgAuth(url, (dbname, env)
 async function drill(key) {
   const [source, target] = [await connection("neondb"), await connection(database)];
   if (new URL(target).pathname !== `/${database}`) throw new Error("O destino não é o banco do ensaio.");
-  await run("restauração", process.execPath, [here("restore-r2-backup.mjs"), "--key", key], { ...process.env, RESTORE_DB_URL: target });
+  await run("restauração", process.execPath, [here("restore-r2-backup.mjs"), "--key", key, "--change-roles"], { ...process.env, RESTORE_DB_URL: target }, "inherit");
   const [before, after] = [await fingerprints(source), await fingerprints(target)];
   const tables = [...new Set([...before.keys(), ...after.keys()])].sort();
   const different = tables.filter((table) => before.get(table)?.hash !== after.get(table)?.hash);
@@ -50,12 +49,10 @@ async function drill(key) {
 }
 
 async function main() {
-  for (const name of ["NEON_API_KEY", "NEON_PROJECT_ID", "BACKUP_ENCRYPTION_KEY"]) if (!process.env[name]) throw new Error(`Defina ${name}.`);
-  const config = mediaPrivateConfig(process.env);
-  if (!config) throw new Error("Defina MEDIA_S3_ENDPOINT, MEDIA_PRIVATE_BUCKET e as chaves do bucket privado.");
-  const key = args.key || latestBackup((await createBackupStore(config).list(BACKUP_PREFIX)).map((object) => object.key));
+  requireSettings("NEON_API_KEY", "NEON_PROJECT_ID", "BACKUP_ENCRYPTION_KEY");
+  const key = args.key || latestBackup(BACKUPS.app, (await privateStore().list(BACKUPS.app.prefix)).map((object) => object.key));
   if (!key) throw new Error("Nenhum backup encontrado.");
-  const at = args["from-now"] ? [] : ["--parent", backupInstant(key)];
+  const at = args["from-now"] ? [] : ["--parent", backupInstant(BACKUPS.app, key)];
   console.log(`Backup ${key}; branch descartável ${branch}`);
   const expires = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d{3}/, "");
   try {

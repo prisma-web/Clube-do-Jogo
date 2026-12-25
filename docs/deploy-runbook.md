@@ -5,16 +5,17 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 
 - O site e o app rodam em Cloudflare e Neon. Nunca apague `NEXT_PUBLIC_CF_API_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL` nem as
   `EXPO_PUBLIC_` equivalentes: sem elas o site e o app voltam calados ao Supabase congelado.
-- Antes de um merge com risco de dados, rode **Database backup** e confirme o arquivo novo no R2.
+- Antes de um merge com risco de dados, rode **Database backup** e confirme o job `backup (app)` verde e o arquivo novo no R2.
 
 ## Conferir: o repositório não mostra se foi feito
 
 - [x] `BACKUP_DB_URL` aponta para o `clube-app`, host direto. Provado em 24/12/2026: o log trouxe as 110 migrações do repositório e
       `pooled: false`, e o conteúdo do dump é igual ao do `clube-app` no mesmo instante.
 - [x] A restauração foi testada em 24/12/2026 com `npm run db:restore-drill`: 107 de 107 tabelas iguais em linhas e conteúdo, num banco
-      vazio do Neon, com a extensão `pg_session_jwt`. Não provado: o site funcionando sobre um banco restaurado.
-- [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
-      --remote --output ops.sql`, com permissão 600.
+      vazio do Neon, com a extensão `pg_session_jwt`. As permissões voltaram iguais em Postgres descartável, com dados sintéticos. Não
+      provado: as permissões no Neon de verdade e o site funcionando sobre um banco restaurado.
+- [ ] Segredo do repositório `OPS_DB_BACKUP_TOKEN`: sem ele o job `backup (ops)` fica vermelho todo dia (veja **Backup e restauração**).
+- [ ] Segredo do repositório `CATALOG_BACKUP_DB_URL`: sem ele o job `backup (catalog)` fica vermelho toda segunda.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
 - [ ] `infra/catalog-db/neon/004_game_slugs.sql` foi aplicado no `clube-cgdb` (links legíveis dos jogos do catálogo).
 - [ ] O Worker não guarda mais `POSTGREST_SERVICE_ROLE_KEY` (`npx wrangler secret list`): apague, porque ignora o RLS.
@@ -52,23 +53,90 @@ o projeto pede aprovação separada do dono.
 O bucket `clubedojogo-private` (R2), os secrets e a variable `MEDIA_PRIVATE_BUCKET` (GitHub) já existem. Sem a `BACKUP_ENCRYPTION_KEY`
 nenhum backup abre: confira que há uma cópia no 1Password.
 
+| Job | O que copia | Quando | Onde fica no R2 | Segredo do GitHub (repositório) |
+| --- | --- | --- | --- | --- |
+| `backup (app)` | Neon `clube-app` | todo dia, 04:00 UTC | `backups/postgres/` | `BACKUP_DB_URL` |
+| `backup (ops)` | D1 `OPS_DB`: logins, sessões e push | todo dia, 04:00 UTC | `backups/ops/` | `OPS_DB_BACKUP_TOKEN` |
+| `backup (catalog)` | Neon `clube-cgdb` | segunda, 04:30 UTC | `backups/catalog/` | `CATALOG_BACKUP_DB_URL` |
+
+- Cada job fica verde ou vermelho sozinho: um segredo que falta num deles não impede os outros. Tudo sai cifrado do runner, para o bucket
+      privado, e nada vira artefato do GitHub.
+- `OPS_DB_BACKUP_TOKEN`: token de API da Cloudflare, só com **D1 Read** na conta do Worker. Não reaproveite o token de deploy, que escreve.
+      Se a conta do R2 (`MEDIA_S3_ENDPOINT`) não for a do D1, crie também a variable `CLOUDFLARE_ACCOUNT_ID`.
+- `CATALOG_BACKUP_DB_URL`: host direto (sem `-pooler`) do `clube-cgdb`, com um papel só de leitura, criado por SQL como dono:
+      `CREATE ROLE catalog_backup LOGIN PASSWORD '<…>'; GRANT pg_read_all_data TO catalog_backup;`.
+- O catálogo é copiado uma vez por semana, porque só muda nas cargas. As fichas se refazem com `npm run catalog:load-cgdb`, mas os vínculos com
+      os jogos do clube, os pedidos e a demanda não.
+- Fora do backup: as imagens no R2, o estado dos Durable Objects e os segredos da Vercel, do Worker e do GitHub.
 - Antes de um merge com risco de dados, rode **Database backup** (`.github/workflows/db-backup.yml`) à mão: GitHub → Actions → Database
-      backup → Run workflow. O log mostra a chave `backups/postgres/<dia>/clube-<hora>.dump.enc` e os tamanhos,
-      nunca URL, chave ou senha. Depois ele roda todo dia às 04:00 UTC e apaga os backups com mais de
-      `BACKUP_RETENTION_DAYS` dias (sempre fica o mais novo).
-- O workflow confere o banco antes do dump. Fica vermelho, sem copiar nada, se faltar secret, ou se o banco for o Supabase
+      backup → Run workflow (marque `catalog` para levar o catálogo junto). O log mostra a chave do arquivo e os tamanhos, nunca URL, chave ou
+      senha. Cada job apaga as cópias dele com mais de `BACKUP_RETENTION_DAYS` dias (sempre fica a mais nova).
+- Ao lado de cada dump do Neon vai um `.access.json.enc`: o retrato das permissões, lido do próprio banco (donos, papéis, participações,
+      `GRANT`s, permissões padrão, RLS e configurações; nunca senhas). Se ele falhar, o dump é salvo mesmo assim, nada antigo é apagado e o
+      job fica vermelho.
+- O job `app` confere o banco antes do dump. Fica vermelho, sem copiar nada, se faltar secret, ou se o banco for o Supabase
       congelado, não for o `clube-app` ou não tiver `app_migrations.history`. No log, `database` traz a migração mais nova do banco e a do
       repositório (`newestInDatabase`, `newestInRepo`), `inStep` e `pooled` (tem que ser `false`). Com `inStep: false` o dump é salvo, nada
       antigo é apagado e o workflow fica vermelho: veja se o **Database migrations** falhou ou se o secret aponta para uma cópia parada.
       Esse dump vira o mais novo: enquanto a causa não estiver clara, restaure com `--key`, não com `--latest`.
 - `inStep: true` descarta o Supabase e qualquer cópia anterior à última migração. Um branch do Neon criado depois dela ainda passaria,
       até a migração seguinte.
-- Outras formas de restaurar: `npm run db:restore-backup -- --list` mostra os backups, `--key <chave>` escolhe um e
+- O job `ops` acha o banco pelo nome do `wrangler.jsonc`, lê tudo numa consulta só, sem travar o login, e compara as linhas que vieram com a
+      contagem de cada tabela. Uma migração do D1 ainda não aplicada só gera aviso; uma que o repositório não conhece deixa o job vermelho.
+- `npm run db:restore-backup -- --list` mostra os backups (`--source app`, `catalog` ou `ops`; `app` é o padrão), `--key <chave>` escolhe um e
       `--latest --out clube.dump` só baixa e decifra (permissão 600). Um arquivo alterado ou a chave errada param antes do
       `pg_restore`, e um `--out` que já existe fica como estava. A senha do banco vai ao `pg_dump`/`pg_restore` por um
       `PGPASSFILE` temporário, nunca na linha de comando.
-- O dump não leva permissões (`--no-acl`), papéis nem configurações do banco. Um banco novo restaurado dele tem os dados, mas o
-      site só funciona depois de refazer os `GRANT`s. Para um erro recente, prefira a restauração por instante do próprio Neon.
+
+### Restaurar o serviço
+
+Para um erro recente no Neon, prefira a restauração por instante do próprio Neon. Para o D1, o Time Travel (`npx wrangler d1 time-travel`).
+Nunca restaure sobre o banco vivo: crie um banco vazio e só depois aponte o serviço para ele. Use as variáveis do ensaio abaixo, menos as do Neon.
+
+1. **Pare as escritas.** Dispare **Database backup** do que ainda existir e anote as chaves.
+2. **Crie o banco vazio**, como `neondb_owner`. No mesmo projeto do Neon os papéis já existem. Num projeto novo, ligue antes a Data API no
+   `neondb`: é o Neon que cria `authenticator`, `anonymous` e `authenticated`.
+3. **Restaure o clube**, pelo host direto e como dono. O comando cria os papéis que faltam, carrega os dados, refaz as permissões
+   e compara com o retrato. Um banco que não está vazio é recusado sem mudar nada. Se algo não ficar igual, ele lista a diferença e não muda
+   permissão nenhuma (os dados e os papéis novos ficam):
+
+   ```sh
+   RESTORE_DB_URL='<url do banco vazio>' npm run db:restore-backup -- --latest
+   ```
+
+   `--access-only` mostra o que mudaria só nas permissões; com `--apply`, muda. Ele aceita um banco com dados: confira o destino antes.
+   Os papéis valem para todos os bancos do projeto, então os que já existiam só mudam com `--change-roles`. `--accept-differences` aceita a lista
+   que apareceu: leia antes.
+
+   Se ele recusou por diferença, os dados já entraram: não repita o comando inteiro, que recusa um banco com dados. Continue só com as permissões,
+   usando em `--key` a chave que apareceu em "Baixando". Rode primeiro sem `--apply` e confira o host e o banco:
+
+   ```sh
+   RESTORE_DB_URL='<a mesma url>' npm run db:restore-backup -- --key <chave .dump.enc> --access-only --apply
+   ```
+
+   Some `--change-roles` se a diferença for num papel que já existia e nenhum outro banco do projeto depender dele como está. Some
+   `--accept-differences` se a lista que sobrou for aceitável. Um backup anterior ao retrato pede `--access-from <chave .access.json.enc>` de um mais novo.
+4. **Restaure o catálogo** do mesmo jeito, com `--source catalog`. O `catalog_web` volta sem login:
+   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>'`, como dono. Senhas nunca estão no backup.
+5. **Restaure o D1** num banco novo, em `apps/cf-api`, com o token de deploy no ambiente:
+
+   ```sh
+   npm run db:restore-backup -- --source ops --latest --out /tmp/ops.sql   # na raiz do repositório
+   npx wrangler d1 create clube-do-jogo-ops-2
+   npx wrangler d1 execute clube-do-jogo-ops-2 --remote --file /tmp/ops.sql
+   npx wrangler d1 execute clube-do-jogo-ops-2 --remote --command "DELETE FROM auth_sessions; DELETE FROM auth_exchange_codes;
+     DELETE FROM auth_oauth_states; DELETE FROM auth_email_codes;
+     UPDATE push_outbox SET status = 'canceled' WHERE status IN ('pending', 'leased')"
+   rm /tmp/ops.sql
+   ```
+
+   A limpeza encerra as sessões, inclusive as revogadas depois da cópia, e não repete notificações: todos entram de novo, na mesma conta.
+   Troque `database_name` no `wrangler.jsonc`, num PR, e use o id novo como `D1_ID`: o backup também acha o banco por esse nome.
+6. **Religue.** Data API do banco novo no console do Neon, com o JWKS do Worker; `CATALOG_DATABASE_URL` e a URL da Data API na Vercel, no Worker
+   e no app; `BACKUP_DB_URL`, `CATALOG_BACKUP_DB_URL` e `NEON_DB_URL` no GitHub. Publique o Worker e o site e limpe o cache `catalog` da Vercel.
+7. **Contas excluídas depois da cópia** voltam com ela: exclua de novo as de `private.deleted_accounts` do banco antigo, se ele ainda abrir.
+8. **Confira:** entrar com uma conta, abrir um clube, gravar uma nota, buscar no catálogo e receber um push. Rode **Database backup**.
 
 ### Ensaio de restauração
 
@@ -81,7 +149,7 @@ npm run db:restore-drill
 ```
 
 O script cria um branch do Neon no instante do backup mais novo (`--key <chave>` escolhe outro), restaura num banco novo e vazio dentro
-dele, compara cada tabela com a cópia do `neondb` que o branch traz e apaga o branch, também quando algo falha. Se o processo for morto, o
+dele, refaz as permissões, compara cada tabela com a cópia do `neondb` que o branch traz e apaga o branch, também quando algo falha. Se o processo for morto, o
 branch expira em 24 h. A saída só tem nomes de tabela e contagens. A janela de histórico do projeto é de 6 horas: rode logo depois
 de um backup, ou use `--from-now` e aceite diferenças só nas tabelas que mudaram depois dele. A chave do Neon, restrita ao `clube-app`, e as
 outras estão no vault "Clube do Jogo" do 1Password.
@@ -407,8 +475,8 @@ no `clube-cgdb`. Aplique o schema como dono, pelo host direto (não o `-pooler`)
    rm -f "$DUMP"
    ```
 
-   The daily backup does not cover `clube-cgdb`. If it is gone, the only full recovery is Neon's own restore, within
-   the project's history window. `npm run catalog:load-cgdb` alone rebuilds only `catalog_index`, `published_games` and
+   If `clube-cgdb` is gone, restore the weekly backup ("Restaurar o serviço") or use Neon's own restore, within the
+   project's history window. `npm run catalog:load-cgdb` alone rebuilds only `catalog_index`, `published_games` and
    `external_game_ids`, without the club's links.
 3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
    (`ep-…-pooler.<region>.aws.neon.tech`, `sslmode=verify-full`) and redeploy.
