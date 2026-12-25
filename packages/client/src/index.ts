@@ -10,6 +10,7 @@ export * from './votes';
 export * from './threads';
 export * from './library';
 export * from './lists';
+export * from './library-order';
 export * from './follows';
 export * from './club-shelf';
 export * from './account';

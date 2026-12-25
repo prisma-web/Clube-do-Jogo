@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Share, View } from 'react-native';
-import { useListActions, useListDetail } from '@clube-do-jogo/client';
+import { useLibraryOrderActions, useListActions, useListDetail, useListOrder } from '@clube-do-jogo/client';
 import type { ListDetail, ListEntry } from '@clube-do-jogo/data';
-import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel, linkPath } from '@clube-do-jogo/domain';
+import { countGames, freeOrderLabels, LIST_ITEM_NOTE_MAX_LENGTH, LIST_ORDER_HINTS, LIST_ORDER_LABELS, listDeleteMessage, listLabels, listNoteCountLabel, linkPath, sortListEntries, type ListOrder } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { GameCollectionList, GameDisplayMenu, GameRowBody, type GameEntry } from '@/components/GameCollection';
+import { SortSheetButton } from '@/components/SortSheet';
 import { toRegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
@@ -25,6 +26,29 @@ import { siteLink } from '@/components/route-link';
 
 const LISTS_HREF = '/biblioteca/listas';
 const COMMUNITY_LISTS_HREF = '/jogos?em=listas';
+const LIST_ORDERS = Object.keys(LIST_ORDER_LABELS) as ListOrder[];
+
+function ListSortRow({ own, ownerName, title, order, onChange }: { own: boolean; ownerName: string; title: string; order: ListOrder; onChange: (order: ListOrder) => void }) {
+  const changed = !own && order !== 'free';
+  return (
+    <View className="gap-2">
+      <View className="min-h-9 flex-row flex-wrap items-center gap-2">
+        <SortSheetButton
+          value={order}
+          options={LIST_ORDERS}
+          labels={own ? LIST_ORDER_LABELS : { ...LIST_ORDER_LABELS, free: freeOrderLabels.creatorOrder(ownerName) }}
+          hints={own ? LIST_ORDER_HINTS : { recent: LIST_ORDER_HINTS.recent }}
+          title={freeOrderLabels.sortTitle(title)}
+          footnote={own ? freeOrderLabels.saved(title) : freeOrderLabels.temporary(ownerName)}
+          variant={changed ? 'filled' : 'gray'}
+          onChange={onChange}
+        />
+        {changed ? <Button variant="plain" size="sm" title={freeOrderLabels.creatorOrder(ownerName)} onPress={() => onChange('free')} /> : null}
+      </View>
+      {changed ? <Text className="text-footnote text-label-2">{freeOrderLabels.temporary(ownerName)}</Text> : null}
+    </View>
+  );
+}
 
 function ListSkeleton() {
   return (
@@ -95,6 +119,11 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
   const { userId } = useApp();
   const actions = useListActions();
   const own = !!userId && list.owner_id === userId;
+  const savedOrder = useListOrder(list.id, own);
+  const { setListSort } = useLibraryOrderActions();
+  const [viewerOrder, setViewerOrder] = useState<ListOrder>('free');
+  const order = own ? savedOrder : viewerOrder;
+  const setOrder = (next: ListOrder) => (own ? void setListSort(list.id, next) : setViewerOrder(next));
   const [ordering, setOrdering] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -102,21 +131,20 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
   const editMode = own && ordering && items.length > 0;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
   const byId = useMemo(() => new Map(items.map((item) => [item.game.id, item])), [items]);
-  const entries = useMemo(
-    () =>
-      items.map<GameEntry>((entry, index) => ({
+  const entries = useMemo(() => {
+    const rankOf = new Map(items.map((entry, index) => [entry.game.id, index + 1]));
+    return sortListEntries(items, order).map<GameEntry>((entry) => ({
         game: toRegistroGame(entry.game),
         note: entry.note,
-        rank: list.ranked ? index + 1 : undefined,
+        rank: list.ranked ? rankOf.get(entry.game.id) : undefined,
         extra: own
           ? [
               { key: 'note', label: entry.note ? listLabels.editNote : listLabels.addNote, short: listLabels.noteShort, icon: 'sticky-note', onPick: () => setNoteFor(entry) },
               { key: 'remove-item', label: listLabels.removeItem, short: listLabels.removeItemShort, icon: 'trash-2', onPick: () => void actions.removeListItem(list, entry) },
             ]
           : undefined,
-      })),
-    [items, list, own, actions],
-  );
+      }));
+  }, [items, list, own, actions, order]);
 
   const share = async () => {
     const url = siteLink('lista', list);
@@ -178,6 +206,7 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
                   variant="gray"
                   title={listLabels.reorder}
                   onPress={() => {
+                    if (order !== 'free') setOrder('free');
                     setOrdering(true);
                     AccessibilityInfo.announceForAccessibility(listLabels.reorderHint);
                   }}
@@ -193,6 +222,7 @@ function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string;
         </View>
         {!editMode && items.length > 0 ? <GameDisplayMenu /> : null}
       </View>
+      {!editMode && items.length > 1 ? <ListSortRow own={own} ownerName={owner?.name ?? freeOrderLabels.creatorFallback} title={list.title} order={order} onChange={setOrder} /> : null}
       {editMode ? <EditRows detail={detail} onRemove={(entry) => void actions.removeListItem(list, entry)} onReorder={(next) => void actions.setListOrder(list, next, items)} /> : null}
     </>
   );

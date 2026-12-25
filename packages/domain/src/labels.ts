@@ -748,9 +748,9 @@ export const listLabels = {
   deleteConfirm: 'Excluir',
   addGame: 'Adicionar jogo',
   addSheet: 'Adicionar à lista',
-  reorder: 'Editar',
-  reorderDone: 'OK',
-  reorderHint: 'Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.',
+  reorder: 'Organizar',
+  reorderDone: 'Concluir',
+  reorderHint: 'Organizando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em Concluir.',
   you: 'Você',
   empty: 'Lista vazia',
   emptyOwn: 'Adicione o primeiro jogo.',
@@ -1124,6 +1124,26 @@ export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
 };
 
 export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;
+export const freeOrderLabels = {
+  free: 'Ordem livre',
+  freeHint: 'A sua ordem. Jogos novos entram no topo.',
+  recent: 'Adicionados por último',
+  recentHint: 'Quando o jogo entrou nesta prateleira',
+  listRecentHint: 'Quando o jogo entrou nesta lista',
+  sortBy: 'Ordenar',
+  sortTitle: (title: string) => `Ordenar ${title}`,
+  saved: (title: string) => `A escolha fica salva para ${title} até você mudar.`,
+  organize: 'Organizar',
+  done: 'Concluir',
+  organizing: (title: string) => `Organizando ${title}`,
+  organizeHint: 'Arraste um jogo pela alça ou use as setas para mudar a ordem.',
+  holdNote: 'Fora deste modo, segurar um jogo continua abrindo a roda de opções.',
+  organizeNarrowed: 'Limpe a busca e os filtros para organizar.',
+  saveFailed: 'Não foi possível salvar a ordem.',
+  creatorFallback: 'quem criou',
+  creatorOrder: (name: string) => `Ordem de ${name}`,
+  temporary: (name: string) => `Só para você. Ao sair da lista, ela volta à ordem de ${name}.`,
+} as const;
 export const sortLabels = {
   hint: 'Arraste ou use ↑ ↓ para mover',
   handle: 'alça de arrastar',

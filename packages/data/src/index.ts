@@ -20,6 +20,7 @@ export * from './invites';
 export * from './meetings';
 export * from './diary';
 export * from './latest-save';
+export * from './library-order';
 export * from './demo';
 export * from './errors';
 export * from './explore';

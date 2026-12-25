@@ -7,16 +7,21 @@ import {
   GAME_STATUS_LABELS,
   LIBRARY_SHELF_PREVIEW,
   SHELF_MIN_RATINGS,
+  SHELF_ORDER_HINTS,
   SHELF_ORDER_LABELS,
   activeShelfFilters,
   filterShelf,
   formatRating,
+  freeOrderLabels,
+  hasFreeOrder,
   libraryListCountLabel,
   libraryListFilters,
   libraryListHref,
   libraryListTitle,
   libraryShelves,
   shelfFacets,
+  shelfOrders,
+  type GameStatus,
   type LibraryEntry,
   type LibraryList,
   type ShelfFilters,
@@ -28,10 +33,12 @@ import { GamePicker } from "@/components/diary/game-picker";
 import { GameShelf, SectionsSkeleton } from "@/components/home/sections";
 import { PlatformsSheet } from "@/components/diary/platforms-sheet";
 import { Stars } from "@/components/diary/stars";
-import { useFavoriteActions, useLibrary, useMyPlatforms } from "@clube-do-jogo/client";
+import { useFavoriteActions, useLibrary, useLibraryOrderActions, useMyPlatforms, useShelfArrangements } from "@clube-do-jogo/client";
 import { useShelfMove } from "@/components/registros/use-shelf-move";
-import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
+import { GameCollection, GameCollectionSkeleton, GameRowBody, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
+import { SortSheetButton } from "@/components/game/sort-sheet";
+import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -45,11 +52,10 @@ import { scrollToPageTop } from "@/lib/scroll-restoration";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { countGames, libraryLabels } from "@clube-do-jogo/domain";
 
-const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
 const NO_FILTERS = { console: null, genero: null, ano: null, nota: null };
 const platformNames = new Map<number, string>(platformCatalog.map((item) => [item.id, item.name]));
 
-function useFilters(list: LibraryList) {
+function useFilters(list: LibraryList, order: ShelfOrder) {
   const params = useUrlParams();
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? params.get("busca") ?? "";
@@ -62,10 +68,10 @@ function useFilters(list: LibraryList) {
       genre: params.get("genero"),
       year: number("ano"),
       minRating: number("nota"),
-      order: ORDERS.find(([order]) => order === params.get("ordem"))?.[0] ?? EMPTY_SHELF_FILTERS.order,
+      order,
       text,
     };
-  }, [list, params, text]);
+  }, [list, params, text, order]);
   return {
     filters,
     setText: (next: string) => {
@@ -223,8 +229,9 @@ function AddGameButton({ onClick }: { onClick: () => void }) {
 
 export function LibraryShelves() {
   const { shelves, everything, favoriteIds } = useLibrary();
+  const arrangements = useShelfArrangements();
   const sheet = useAddSheet();
-  const rows = useMemo(() => libraryShelves(everything, favoriteIds), [everything, favoriteIds]);
+  const rows = useMemo(() => libraryShelves(everything, favoriteIds, arrangements), [everything, favoriteIds, arrangements]);
 
   return (
     <>
@@ -270,17 +277,74 @@ export function LibraryShelves() {
   );
 }
 
+function OrganizeShelf({ shelf, entries, onDone }: { shelf: GameStatus; entries: readonly LibraryEntry<DiaryGame>[]; onDone: () => void }) {
+  const { placeShelfGame } = useLibraryOrderActions();
+  const byId = useMemo(() => new Map(entries.map((entry) => [entry.game.id, entry])), [entries]);
+  const [pending, setPending] = useState<string[] | null>(null);
+  const [seen, setSeen] = useState(entries);
+  if (seen !== entries) {
+    setSeen(entries);
+    setPending(null);
+  }
+  const ids = pending ?? entries.map((entry) => entry.game.id);
+  return (
+    <div className="space-y-4">
+      <div className="flex min-h-11 items-center gap-3">
+        <h2 className="font-display min-w-0 flex-1 truncate text-title3 text-label">{freeOrderLabels.organizing(GAME_STATUS_LABELS[shelf])}</h2>
+        <Button onClick={onDone}>{freeOrderLabels.done}</Button>
+      </div>
+      <p role="status" className="text-subhead text-label-2">
+        {freeOrderLabels.organizeHint}
+      </p>
+      <SortableList
+        items={ids}
+        nameOf={(id) => byId.get(id)?.game.title ?? ""}
+        onCommit={(next, move) => {
+          setPending(next);
+          void placeShelfGame(shelf, next.flatMap((id) => byId.get(id) ?? []), move.id);
+        }}
+        className="card divide-y divide-separator min-[900px]:max-w-3xl"
+      >
+        {(id) => {
+          const entry = byId.get(id);
+          if (!entry) return null;
+          return (
+            <SortableItem key={id} id={id} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
+              {(handle) => (
+                <>
+                  <GameRowBody game={entry.game} meta={<Stars rating={entry.rating} size="sm" />} />
+                  <Grip label={`Mover ${entry.game.title}`} handle={handle} />
+                </>
+              )}
+            </SortableItem>
+          );
+        }}
+      </SortableList>
+      <p className="text-footnote text-label-2">{freeOrderLabels.holdNote}</p>
+    </div>
+  );
+}
+
 export function LibraryFullList({ list }: { list: LibraryList }) {
   const { shelves, favorites, everything, favoriteIds } = useLibrary();
-  const { filters, setText, keepText, clear } = useFilters(list);
+  const arrangement = useShelfArrangements()(list);
+  const { setShelfSort } = useLibraryOrderActions();
+  const { filters, setText, keepText, clear } = useFilters(list, arrangement.order);
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const sheet = useAddSheet();
   const [organizing, setOrganizing] = useState(false);
+  const [arranging, setArranging] = useState(false);
 
-  const games = useMemo(() => filterShelf(everything, filters, favoriteIds).map(shelfEntry), [everything, favoriteIds, filters]);
+  const sorted = useMemo(() => filterShelf(everything, filters, favoriteIds, arrangement.placements), [everything, favoriteIds, filters, arrangement.placements]);
+  const games = useMemo(() => sorted.map(shelfEntry), [sorted]);
   const active = activeShelfFilters(filters);
   const narrowed = active > 0 || Boolean(filters.text.trim());
+  const shelf = hasFreeOrder(filters.status, filters.favorites) ? filters.status : null;
+  const title = libraryListTitle(list);
+
+  if (shelf && arranging && !narrowed && shelves.data)
+    return <OrganizeShelf shelf={shelf} entries={sorted} onDone={() => setArranging(false)} />;
 
   return (
     <>
@@ -296,29 +360,44 @@ export function LibraryFullList({ list }: { list: LibraryList }) {
         <IconButton label={active ? `Filtros (${active})` : "Filtros"} variant={active ? "tinted" : "gray"} onClick={() => setFiltering(true)}>
           <ListFilter />
         </IconButton>
-        <GameDisplayMenu
-          sort={{
-            value: filters.order,
-            options: ORDERS,
-            onChange: (order) => replaceUrlParams({ ordem: order === EMPTY_SHELF_FILTERS.order ? null : order }),
-          }}
-        />
+        <GameDisplayMenu />
       </div>
 
       <div className="space-y-4">
         {shelves.data && (
-          <div className="flex min-h-9 items-center justify-between gap-3">
-            <p role="status" className="tabular text-subhead text-label-2">
+          <div className="flex min-h-9 items-center gap-3">
+            <SortSheetButton
+              value={filters.order}
+              options={shelfOrders(filters.status, filters.favorites)}
+              labels={SHELF_ORDER_LABELS}
+              hints={SHELF_ORDER_HINTS}
+              title={freeOrderLabels.sortTitle(title)}
+              footnote={freeOrderLabels.saved(title)}
+              onChange={(order) => void setShelfSort(list, order)}
+            />
+            <p role="status" className="tabular min-w-0 flex-1 truncate text-subhead text-label-2">
               {countGames(games.length)}
             </p>
             {narrowed ? (
               <Button variant="plain" size="sm" onClick={clear}>
                 Limpar filtros
               </Button>
+            ) : filters.favorites ? (
+              <Button variant="plain" size="sm" disabled={!favorites.data?.length} onClick={() => setOrganizing(true)}>
+                {freeOrderLabels.organize}
+              </Button>
             ) : (
-              filters.favorites && (
-                <Button variant="plain" size="sm" disabled={!favorites.data?.length} onClick={() => setOrganizing(true)}>
-                  Organizar
+              shelf &&
+              games.length > 1 && (
+                <Button
+                  variant="plain"
+                  size="sm"
+                  onClick={() => {
+                    if (filters.order !== "free") void setShelfSort(list, "free");
+                    setArranging(true);
+                  }}
+                >
+                  {freeOrderLabels.organize}
                 </Button>
               )
             )}
