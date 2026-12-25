@@ -71,6 +71,7 @@ function planMemberships(wanted, current) {
     const { role, member } = want ?? have;
     if (equal(want ?? null, have ?? null) || (!want && member === "@db")) return [];
     const label = `participação de ${member} em ${role}`;
+    if (role === "@db") return [{ label: `${member} ${have ? "participa" : "não participa"} do papel dono do banco, ao contrário da cópia: confira`, platform: true }];
     if (!want && (!wanted.roles[role] || !wanted.roles[member])) {
       return wanted.roles[role] && !wanted.roles[role].platform ? [{ label: `${label}: ${member} não está no retrato, confira`, platform: true }] : [];
     }

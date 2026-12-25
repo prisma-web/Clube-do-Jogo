@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { accessSummary, foreignObjects, missingRoles, parseAccess, planAccess, planMissingRoles, rolesWithoutLogin } from "./access.mjs";
 import { decryptFile } from "./backup-crypto.mjs";
+import { serverAddress } from "./pg-auth.mjs";
 import { pgTools } from "./pg-tools.mjs";
 import { accessKey, BACKUPS, latestBackup } from "./retention.mjs";
 import { inWorkDir, privateStore, requireSettings, runMain } from "./store-backup.mjs";
@@ -44,17 +45,19 @@ async function prepareTarget(pg, wanted) {
 async function restoreAccess(pg, wanted, created) {
   const target = await pg.access();
   if (!target.connectedAsOwner) throw new Error("Conecte como o dono do banco de destino.");
+  const missing = missingRoles(wanted, target);
+  if (missing.length && !args["change-roles"]) throw new Error(`Faltam papéis neste servidor: ${missing.join(", ")}. Nenhuma permissão foi mudada. Para criá-los, use --change-roles.`);
   const plan = planAccess(wanted, target);
   const allowed = ({ serverRoles }) => !serverRoles || args["change-roles"] || serverRoles.some((name) => created.includes(name));
   const statements = runnable(plan.filter(allowed));
   const left = planAccess(wanted, await pg.changeAccess(statements, { commit: false }));
   const [platform, blocking] = [left.filter((change) => change.platform), left.filter((change) => !change.platform)];
   if (args["access-only"] && !args.apply) {
-    show(`O que mudaria no banco ${target.databaseName}:`, plan.filter((change) => change.sql && allowed(change)));
+    show(`O que mudaria no banco ${target.databaseName} em ${serverAddress(process.env.RESTORE_DB_URL)}:`, plan.filter((change) => change.sql && allowed(change)));
   }
   show("Diferenças em objetos e papéis da plataforma, que este script não muda:", platform);
   show("Diferenças que sobraram:", blocking);
-  if (blocking.some(({ serverRoles }) => serverRoles)) console.error("Papéis que já existiam valem para todos os bancos deste servidor. Para mudá-los também, use --change-roles.");
+  if (!args["change-roles"] && blocking.some(({ serverRoles }) => serverRoles)) console.error("Papéis que já existiam valem para todos os bancos deste servidor. Para mudá-los também, use --change-roles.");
   if (args["access-only"] && !args.apply) {
     console.error("Nada foi mudado. Confira se este é o banco certo e repita com --apply.");
     return;

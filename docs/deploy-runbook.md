@@ -105,7 +105,17 @@ Nunca restaure sobre o banco vivo: crie um banco vazio e só depois aponte o ser
 
    `--access-only` mostra o que mudaria só nas permissões; com `--apply`, muda. Ele aceita um banco com dados: confira o destino antes.
    Os papéis valem para todos os bancos do projeto, então os que já existiam só mudam com `--change-roles`. `--accept-differences` aceita a lista
-   que apareceu: leia antes. Um backup anterior ao retrato pede `--access-from <chave .access.json.enc>` de um mais novo.
+   que apareceu: leia antes.
+
+   Se ele recusou por diferença, os dados já entraram: não repita o comando inteiro, que recusa um banco com dados. Continue só com as permissões,
+   usando em `--key` a chave que apareceu em "Baixando". Rode primeiro sem `--apply` e confira o host e o banco:
+
+   ```sh
+   RESTORE_DB_URL='<a mesma url>' npm run db:restore-backup -- --key <chave .dump.enc> --access-only --apply
+   ```
+
+   Some `--change-roles` se a diferença for num papel que já existia e nenhum outro banco do projeto depender dele como está. Some
+   `--accept-differences` se a lista que sobrou for aceitável. Um backup anterior ao retrato pede `--access-from <chave .access.json.enc>` de um mais novo.
 4. **Restaure o catálogo** do mesmo jeito, com `--source catalog`. O `catalog_web` volta sem login:
    `ALTER ROLE catalog_web LOGIN PASSWORD '<…>'`, como dono. Senhas nunca estão no backup.
 5. **Restaure o D1** num banco novo, em `apps/cf-api`, com o token de deploy no ambiente:

@@ -83,6 +83,14 @@ export function redactConnection(text, databaseUrl) {
     .reduce((clean, part) => clean.split(part).join("***"), withoutAddresses);
 }
 
+export function serverAddress(databaseUrl) {
+  const url = new URL(databaseUrl);
+  const { values } = parseLibpqQuery(url.search);
+  const host = values.get("host") ?? values.get("hostaddr") ?? url.hostname;
+  const port = values.get("port") ?? url.port;
+  return port ? `${host}:${port}` : host;
+}
+
 export function isPooled(databaseUrl) {
   const url = new URL(databaseUrl);
   const host = parseLibpqQuery(url.search).values.get("host") ?? url.hostname;

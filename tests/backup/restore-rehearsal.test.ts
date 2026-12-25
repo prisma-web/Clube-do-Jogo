@@ -175,7 +175,7 @@ test('access that drifted after the restore converges back, and running it again
   const drifted = [await reach(CLUB, APP_ROLES), await roleDefinitions(EMPTY, APP_ROLES)];
   const preview = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
   assert.equal(preview.code, 0, preview.output);
-  assert.match(preview.output, /O que mudaria no banco club_restored:[^]*Nada foi mudado/);
+  assert.match(preview.output, /O que mudaria no banco club_restored em [^\s@]+:\d+:\n[^]*Nada foi mudado/);
   const cautious = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply'], { RESTORE_DB_URL: CLUB });
   assert.equal(cautious.code, 1);
   assert.match(cautious.output, /participação de service_role em anon: a mais[^]*--change-roles/);
@@ -186,6 +186,22 @@ test('access that drifted after the restore converges back, and running it again
   assert.deepEqual(await roleDefinitions(EMPTY, APP_ROLES), await roleDefinitions(LIVE, APP_ROLES));
   const settled = await script('restore-r2-backup.mjs', ['--latest', '--access-only', '--apply'], { RESTORE_DB_URL: CLUB });
   assert.match(settled.output, /Permissões refeitas \(0 mudanças\)/);
+});
+
+test('--access-only names who shares the owner role and which role is missing', async () => {
+  const admin = urlFor(EMPTY, 'postgres', 'cloud_admin');
+  await sql(admin, 'CREATE ROLE co_owner; GRANT neondb_owner TO co_owner; ALTER ROLE service_role RENAME TO service_role_away');
+  try {
+    const missing = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+    assert.equal(missing.code, 1);
+    assert.match(missing.output, /Faltam papéis neste servidor: service_role\. /);
+    await sql(admin, 'ALTER ROLE service_role_away RENAME TO service_role');
+    const shared = await script('restore-r2-backup.mjs', ['--latest', '--access-only'], { RESTORE_DB_URL: CLUB });
+    assert.equal(shared.code, 0, shared.output);
+    assert.match(shared.output, /co_owner participa do papel dono do banco/);
+  } finally {
+    await sql(admin, `DROP ROLE co_owner; DO $$ BEGIN ALTER ROLE service_role_away RENAME TO service_role; EXCEPTION WHEN undefined_object THEN NULL; END $$`);
+  }
 });
 
 test('a database whose objects or policies differ from the copy gets no grant at all', async () => {
