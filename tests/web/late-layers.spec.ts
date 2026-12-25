@@ -34,6 +34,7 @@ test.describe('member layers that arrive late', () => {
     await page.setViewportSize({ width: 1300, height: 900 });
     const release = await holdScriptsAfterLoad(page, '/inicio');
     const library = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Biblioteca' });
+    await hydrated(library);
     await library.focus();
     await page.keyboard.press('Shift+F10');
     await page.keyboard.press('Escape');
