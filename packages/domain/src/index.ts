@@ -24,6 +24,7 @@ export * from './blurhash';
 export * from './backdrop-grain';
 export * from './reorder';
 export * from './lists';
+export * from './free-order';
 export * from './game-description';
 export * from './avatar';
 export * from './media-image';

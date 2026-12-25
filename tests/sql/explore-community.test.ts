@@ -36,7 +36,7 @@ const log = async (game: string, visibility: string, extra: { rating?: number; r
     [game, visibility, extra.rating ?? null, extra.review ?? null, extra.status_after ?? null, extra.spoiler ?? false]))[0].id;
 async function list(title: string, visibility: string, games: string[]) {
   const [{ id }] = await rows<{ id: string }>('INSERT INTO game_lists(title, visibility) VALUES ($1, $2) RETURNING id', [title, visibility]);
-  for (const game of games) await db.query('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2)', [id, game]);
+  for (const [index, game] of games.entries()) await db.query('INSERT INTO game_list_items(list_id, game_id, position) VALUES ($1, $2, $3)', [id, game, index + 1]);
   return id;
 }
 const signIn = async (key: UserKey) => {

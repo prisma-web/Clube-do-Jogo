@@ -66,6 +66,7 @@ export interface ListEntry {
   game: DiaryGame;
   position: number;
   note: string | null;
+  added_at?: string;
 }
 
 export interface ListDetail {
@@ -198,19 +199,19 @@ export async function fetchLists(supabase: DatabasePort, ownerId: string, audien
   return ((data || []) as unknown as ListSummaryRow[]).map(listSummary);
 }
 
-type ListItemRow = GameRow & { position: number; note: string | null };
+type ListItemRow = GameRow & { position: number; note: string | null; added_at?: string };
 type ListRow = GameList & { items: ListItemRow[] | null };
 
 const listEntries = (items: ListItemRow[] | null): ListEntry[] =>
   (items || [])
     .filter((item) => item.game)
     .sort((a, b) => a.position - b.position)
-    .map((item) => ({ game: item.game!, position: item.position, note: item.note }));
+    .map((item) => ({ game: item.game!, position: item.position, note: item.note, ...(item.added_at ? { added_at: item.added_at } : {}) }));
 
 export async function fetchListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from("game_lists")
-    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`)
+    .select(`*, items:game_list_items(position,note,added_at,game:games(${DIARY_GAME_COLUMNS}))`)
     .eq("id", listId)
     .maybeSingle();
   if (error?.code === "22P02") return null;
@@ -226,7 +227,7 @@ const NOBODY = "00000000-0000-0000-0000-000000000000";
 export async function fetchPublicListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from("game_lists")
-    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS},description))`)
+    .select(`*, items:game_list_items(position,note,added_at,game:games(${DIARY_GAME_COLUMNS},description))`)
     .eq("id", listId)
     .eq("visibility", "public")
     .retry(false)

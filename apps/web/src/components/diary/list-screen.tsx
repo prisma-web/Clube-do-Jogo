@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { useNav } from "@/hooks/use-nav-target";
 import { Ellipsis, LayoutGrid, Link2, ListOrdered, ListX, Rows3, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
-import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
+import { LIST_ITEM_NOTE_MAX_LENGTH, LIST_ORDER_HINTS, LIST_ORDER_LABELS, freeOrderLabels, listDeleteMessage, listLabels, listNoteCountLabel, sortListEntries, type ListOrder } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, usePersonWarmup } from "@/components/person-link";
 import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
@@ -16,6 +16,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { BackLink } from "@/components/ui/page";
 import { GameCollection, GameCollectionSkeleton, GameRowBody, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
+import { SortSheetButton } from "@/components/game/sort-sheet";
 import { QueryState } from "@/components/ui/query-state";
 import { CoverTint, EdgeCover } from "@/components/ui/cover-card";
 import { Segmented } from "@/components/ui/segmented";
@@ -23,7 +24,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
-import { useClientSession, useGameDescriptions, useListActions, useListDetail } from "@clube-do-jogo/client";
+import { useClientSession, useGameDescriptions, useLibraryOrderActions, useListActions, useListDetail, useListOrder } from "@clube-do-jogo/client";
 import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
 import { countGames, libraryHref, listPath, profilePath } from "@clube-do-jogo/domain";
 import { useDesktop } from "@/hooks/use-desktop";
@@ -127,6 +128,33 @@ function NoteSheet({
 
 const REORDERING = "editar";
 const FAN = 4;
+const LIST_ORDERS = Object.keys(LIST_ORDER_LABELS) as ListOrder[];
+
+function ListSortRow({ own, ownerName, title, order, onChange }: { own: boolean; ownerName: string; title: string; order: ListOrder; onChange: (order: ListOrder) => void }) {
+  const changed = !own && order !== "free";
+  return (
+    <div className="space-y-2">
+      <div className="flex min-h-9 flex-wrap items-center gap-2">
+        <SortSheetButton
+          value={order}
+          options={LIST_ORDERS}
+          labels={own ? LIST_ORDER_LABELS : { ...LIST_ORDER_LABELS, free: freeOrderLabels.creatorOrder(ownerName) }}
+          hints={own ? LIST_ORDER_HINTS : { recent: LIST_ORDER_HINTS.recent }}
+          title={freeOrderLabels.sortTitle(title)}
+          footnote={own ? freeOrderLabels.saved(title) : freeOrderLabels.temporary(ownerName)}
+          variant={changed ? "filled" : "gray"}
+          onChange={onChange}
+        />
+        {changed && (
+          <Button variant="plain" size="sm" className="underline" onClick={() => onChange("free")}>
+            {freeOrderLabels.creatorOrder(ownerName)}
+          </Button>
+        )}
+      </div>
+      {changed && <p className="text-footnote text-label-2">{freeOrderLabels.temporary(ownerName)}</p>}
+    </div>
+  );
+}
 
 function ListHero({ covers, children }: { covers: readonly ListEntry["game"][]; children: React.ReactNode }) {
   const scene = covers.length > 0;
@@ -169,11 +197,20 @@ function Detail({ detail }: { detail: ListDetail }) {
   const nav = useNav();
   const { show } = useToast();
   const own = list.owner_id === userId;
+  const savedOrder = useListOrder(list.id, own);
+  const { setListSort } = useLibraryOrderActions();
+  const [viewerOrder, setViewerOrder] = useState<ListOrder>("free");
+  const order = own ? savedOrder : viewerOrder;
+  const setOrder = (next: ListOrder) => (own ? void setListSort(list.id, next) : setViewerOrder(next));
   const desktop = useDesktop();
   const warm = usePersonWarmup();
   const [orderParam, setOrderParam] = useUrlText("ordem");
   const ordering = orderParam === REORDERING;
   const setOrdering = (next: boolean) => setOrderParam(next ? REORDERING : "");
+  const startOrdering = () => {
+    if (order !== "free") setOrder("free");
+    setOrderParam(REORDERING);
+  };
   const [pending, setPending] = useState<string[] | null>(null);
   const [seen, setSeen] = useState(items);
   if (seen !== items) {
@@ -191,10 +228,12 @@ function Detail({ detail }: { detail: ListDetail }) {
   const [view] = useGameView();
   const gameIds = useMemo(() => items.map((item) => item.game.id), [items]);
   const descriptions = useGameDescriptions(gameIds, desktop && view === "list" && !editMode).data;
-  const entries = rows.map<GameEntry>((entry, index) => ({
+  const rankOf = new Map(rows.map((entry, index) => [entry.game.id, index + 1]));
+  const shown = editMode ? rows : sortListEntries(rows, order);
+  const entries = shown.map<GameEntry>((entry) => ({
     game: descriptions?.[entry.game.id] ? { ...entry.game, description: descriptions[entry.game.id] } : entry.game,
     note: entry.note,
-    rank: list.ranked ? index + 1 : undefined,
+    rank: list.ranked ? rankOf.get(entry.game.id) : undefined,
     actions: own
       ? [
           { key: "note", label: entry.note ? listLabels.editNote : listLabels.addNote, short: listLabels.noteShort, icon: <StickyNote aria-hidden />, onPick: () => setNoteFor(entry) },
@@ -312,7 +351,7 @@ function Detail({ detail }: { detail: ListDetail }) {
                     {listLabels.addGame}
                   </Button>
                   {items.length > 0 && (
-                    <Button variant="gray" className={glass} onClick={() => setOrdering(true)}>
+                    <Button variant="gray" className={glass} onClick={startOrdering}>
                       {listLabels.reorder}
                     </Button>
                   )}
@@ -350,7 +389,7 @@ function Detail({ detail }: { detail: ListDetail }) {
                   {listLabels.addGame}
                 </Button>
                 {items.length > 0 && (
-                  <Button variant="gray" onClick={() => setOrdering(true)}>
+                  <Button variant="gray" onClick={startOrdering}>
                     {listLabels.reorder}
                   </Button>
                 )}
@@ -368,6 +407,12 @@ function Detail({ detail }: { detail: ListDetail }) {
             )}
           </div>
           {!editMode && items.length > 0 && <GameDisplayMenu />}
+        </div>
+      )}
+
+      {!editMode && items.length > 1 && (
+        <div className="page-wide">
+          <ListSortRow own={own} ownerName={owner?.name ?? freeOrderLabels.creatorFallback} title={list.title} order={order} onChange={setOrder} />
         </div>
       )}
 

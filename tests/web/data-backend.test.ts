@@ -538,7 +538,7 @@ test.describe('the actions of a list on a phone', () => {
 
     test(`stay inside the page for the owner: ${title}`, async ({ page, net }) => {
       net.tables.game_lists = [{ ...listRow(title, MEMBER), items: [{ position: 1, note: null, game: listGame }] }];
-      await expectActionsInside(page, title, [/^Adicionar jogo$/, /^Editar$/]);
+      await expectActionsInside(page, title, [/^Adicionar jogo$/, /^Organizar$/]);
     });
   }
 });

@@ -139,9 +139,9 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
   async function addListItem(list: GameList, game: DiaryGame, { quiet, position, note = null }: Quiet & { position?: number; note?: string | null } = {}): Promise<boolean> {
     let entry: ListEntry | null = null;
     let duplicate = false;
-    const placedAt = position ?? nextPosition(list.id);
+    const placedAt = position ?? (list.ranked ? nextPosition(list.id) : 1);
     patchListItems(list.id, (items) => {
-      const added = withListEntry<ListEntry>(items, { game, note }, position);
+      const added = withListEntry<ListEntry>(items, { game, note, added_at: new Date().toISOString() }, position, !list.ranked);
       entry = added.entry;
       duplicate = !added.entry;
       return added.items;

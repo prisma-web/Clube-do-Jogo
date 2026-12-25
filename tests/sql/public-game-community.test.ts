@@ -33,7 +33,7 @@ const log = async (game: string, visibility: string, review: string | null, spoi
     [game, visibility, review, spoiler]))[0].id;
 async function list(title: string, visibility: string, games: string[]) {
   const [{ id }] = await rows<{ id: string }>('INSERT INTO game_lists(title, visibility) VALUES ($1, $2) RETURNING id', [title, visibility]);
-  for (const game of games) await db.query('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2)', [id, game]);
+  for (const [index, game] of games.entries()) await db.query('INSERT INTO game_list_items(list_id, game_id, position) VALUES ($1, $2, $3)', [id, game, index + 1]);
   return id;
 }
 const reviews = (game = GAME) => call<Page<Review>>('public_game_reviews($1)', [game]);

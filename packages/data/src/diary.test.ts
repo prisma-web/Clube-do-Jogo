@@ -91,7 +91,7 @@ test('a list opens with the lean game columns and no synopsis', async () => {
   const { supabase, calls } = fake({ game_lists: [{ data: { ...list, items: [{ position: 2, note: null, game: game('g2') }, { position: 1, note: 'n', game: game('g1') }] } }] });
   const detail = await fetchListDetail(supabase, 'l');
   const select = calls.find((call) => call[0] === 'game_lists' && call[1] === 'select');
-  assert.deepEqual(select, ['game_lists', 'select', `*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`]);
+  assert.deepEqual(select, ['game_lists', 'select', `*, items:game_list_items(position,note,added_at,game:games(${DIARY_GAME_COLUMNS}))`]);
   assert.doesNotMatch(String(select?.[2]), /description/);
   assert.deepEqual(detail?.items.map((item) => item.game.id), ['g1', 'g2']);
 });

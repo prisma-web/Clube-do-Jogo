@@ -50,7 +50,7 @@ test('adding to a list marks it and the toast undo unmarks it', async () => {
   const { actions, toasts, memberships, load } = setup();
   load([]);
   assert.equal(await actions.toggle(list), true);
-  assert.deepEqual(memberships(), [{ list_id: 'list-1', position: 3, note: null }]);
+  assert.deepEqual(memberships(), [{ list_id: 'list-1', position: 1, note: null }]);
   assert.equal(toasts.length, 1);
   toasts[0].undo?.();
   assert.deepEqual(memberships(), []);
@@ -71,5 +71,12 @@ test('a second tap while the first is saving is ignored', async () => {
   const first = actions.toggle(list);
   assert.equal(await actions.toggle(list), false);
   assert.equal(await first, true);
+  assert.deepEqual(memberships(), [{ list_id: 'list-1', position: 1, note: null }]);
+});
+
+test('a game added to a ranked list goes after the last rank', async () => {
+  const { actions, memberships, load } = setup();
+  load([]);
+  assert.equal(await actions.toggle({ ...list, ranked: true }), true);
   assert.deepEqual(memberships(), [{ list_id: 'list-1', position: 3, note: null }]);
 });
