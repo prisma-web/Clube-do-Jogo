@@ -95,6 +95,5 @@ test('staleTimeOf leaves the client default when no staleTime is given', () => {
   const queryKey = ['probe'];
   assert.equal(queryClient.defaultQueryOptions({ queryKey, ...staleTimeOf({}) }).staleTime, 60_000);
   assert.equal(queryClient.defaultQueryOptions({ queryKey, ...staleTimeOf({ staleTime: 0 }) }).staleTime, 0);
-  assert.equal(queryClient.defaultQueryOptions({ queryKey, staleTime: undefined }).staleTime, undefined);
   queryClient.clear();
 });

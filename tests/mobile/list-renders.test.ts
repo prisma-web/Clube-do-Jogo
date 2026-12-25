@@ -16,14 +16,14 @@ const marks = (statusOf: (index: number) => GameStatus, favorites: string[] = []
   favorites,
 });
 
-function watchCards(queryClient: QueryClient, select: ((index: number) => (snapshot: GameMarksSnapshot) => unknown) | null) {
+function watchCards(queryClient: QueryClient, select: (index: number) => (snapshot: GameMarksSnapshot) => unknown) {
   const renders = new Array<number>(GAMES).fill(0);
   const stops = Array.from({ length: GAMES }, (_, index) => {
     const observer = new QueryObserver<GameMarksSnapshot, Error, unknown>(queryClient, {
       queryKey: keys.marks(session),
       enabled: false,
       notifyOnChangeProps: ['data'],
-      ...(select ? { select: select(index) } : {}),
+      select: select(index),
     });
     return observer.subscribe(() => {
       renders[index] += 1;
@@ -43,16 +43,6 @@ test('marking one game re-renders only that game card, not every card on the scr
     [7],
   );
   assert.equal(cards.renders[7], 1);
-  cards.stop();
-});
-
-test('a card subscribed to all marks without a selector re-renders on every change', async () => {
-  const queryClient = new QueryClient();
-  queryClient.setQueryData(keys.marks(session), marks(() => 'want'));
-  const cards = watchCards(queryClient, null);
-  queryClient.setQueryData(keys.marks(session), marks((index) => (index === 7 ? 'playing' : 'want')));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(cards.renders.filter(Boolean).length, GAMES);
   cards.stop();
 });
 

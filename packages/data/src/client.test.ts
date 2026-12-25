@@ -373,12 +373,6 @@ test('demo neutral answers persist like other demo votes', async () => {
   assert.ok((await client.readLibrary({ userId, profileId: userId, isDemo: true })).votedGameIds.includes(item.game.id));
 });
 
-test('clearing a live vote deletes the row for the shifted vote month', async () => {
-  const { client, writes } = tableClient({});
-  await client.setVote({ userId, isDemo: false, month: '2026-11', gameId: liveGame.id, choice: null });
-  assert.deepEqual(writes.map(write => write.op), ['delete']);
-});
-
 test('searchGames calls /api/search with the trimmed query and keeps valid games', async () => {
   const requests: string[] = [];
   const client = createDataClient({

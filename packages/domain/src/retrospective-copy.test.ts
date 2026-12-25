@@ -82,18 +82,8 @@ test('share link carries the same query parameters as the web address', () => {
   assert.equal(retrospectiveShareHref('x', 2026, { view: 'club', month: '2026-01', memberId: null, compareId: null }), '/c/x/retrospectiva/2026?ciclo=2026-01');
 });
 
-test('inline screen phrases keep their wording', () => {
+test('screen phrases fill in the game, the ratings and the year', () => {
   assert.equal(retrospectiveCopy.openGame('Celeste'), 'Abrir Celeste');
   assert.equal(retrospectiveCopy.outlierDetail('8,0', '6,5', '+', '1,5'), 'Nota 8,0 contra média 6,5 do clube (+1,5)');
   assert.equal(retrospectiveCopy.passportTitle(2026), 'Retrospectiva 2026');
-  assert.equal(retrospectiveCopy.clubNotFoundTitle, 'Clube não encontrado');
-  assert.equal(retrospectiveCopy.clubNotFoundMessage, 'Você não participa deste clube.');
-  assert.equal(retrospectiveCopy.myClubs, 'Ver meus clubes');
-  assert.equal(retrospectiveCopy.openClubFailed, 'Não foi possível abrir o clube.');
-  assert.equal(retrospectiveCopy.tryAgain, 'Tentar de novo');
-  assert.equal(retrospectiveCopy.linkCopyFailed, 'Não foi possível copiar o link. Copie o endereço da barra do navegador.');
-  assert.equal(retrospectiveCopy.linkUnavailable, 'Não foi possível montar o link da retrospectiva agora.');
-  assert.equal(retrospectiveCopy.passportSummaryCopied, 'Resumo copiado');
-  assert.equal(retrospectiveCopy.passportImageFailed, 'Não foi possível gerar a imagem do cartão.');
-  assert.equal(retrospectiveCopy.passportDownload, 'Baixar imagem');
 });

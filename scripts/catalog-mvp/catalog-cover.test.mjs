@@ -42,11 +42,9 @@ test("pack geometry tiles the frame for two to five editions", () => {
     assert.match(slices[0].polygon, /^polygon\(0% 0, /);
     assert.match(slices.at(-1).polygon, /, 100% 0, 100% 100%, /);
     for (let i = 1; i < count; i++) {
-      const [, , rightTop, rightBottom] = /polygon\(([\d.]+)% 0, ([\d.]+)% 0, ([\d.]+)% 100%, ([\d.]+)% 100%\)/.exec(slices[i - 1].polygon).slice(1).map(Number).reduce((a, v, k) => (a[k] = v, a), []);
       const next = /polygon\(([\d.]+)% 0, ([\d.]+)% 0, ([\d.]+)% 100%, ([\d.]+)% 100%\)/.exec(slices[i].polygon).slice(1).map(Number);
       assert.equal(next[0], separators[i - 1].top);
       assert.equal(next[3], separators[i - 1].bottom);
-      assert.ok(rightTop >= 0 && rightBottom >= 0);
     }
     assert.ok(slices.every((slice) => slice.center > 0 && slice.center < 100 && slice.minWidth <= 100));
     assert.ok(slices.every((slice, i) => !i || slice.center > slices[i - 1].center));

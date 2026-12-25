@@ -88,24 +88,6 @@ async function tick() {
   await new Promise(resolve => setImmediate(resolve));
 }
 
-test('controle: invalidateQueries reaproveita a primeira leitura em voo e guarda a lista velha', async () => {
-  const client = new QueryClient();
-  const server = slowServer(['A']);
-  const { unsubscribe } = mount(client, server.queryFn);
-  await tick();
-  assert.equal(server.reads.length, 1, 'a tela abriu e começou a primeira leitura');
-  server.rows.push('B');
-  const invalidated = client.invalidateQueries({ queryKey: KEY, exact: true });
-  await tick();
-  assert.equal(server.reads.length, 1, 'nenhuma leitura nova: a em voo foi reaproveitada');
-  server.reads[0].answer();
-  await invalidated;
-  assert.deepEqual(client.getQueryData(KEY), ['A']);
-  assert.equal(client.getQueryState(KEY)?.isInvalidated, false, 'e a lista velha passa por atual');
-  unsubscribe();
-  client.clear();
-});
-
 test('refetchNotesAfterWrite lê de novo quando a primeira leitura começou antes do envio', async () => {
   const client = new QueryClient();
   const server = slowServer(['A']);

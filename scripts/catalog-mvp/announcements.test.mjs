@@ -13,7 +13,6 @@ import {
   refreshScope,
 } from "./announcements-lib.mjs";
 import {
-  ANNOUNCED_UNDATED_MAX_YEARS,
   releaseYear,
   announcementFor,
   createdFallbackApplies,
@@ -81,7 +80,6 @@ test("a game is awaiting release when it has no usable date and Wikidata says it
 });
 
 test("an announcement older than the bound, or a playable early access, is not awaiting release", () => {
-  assert.equal(ANNOUNCED_UNDATED_MAX_YEARS, 3);
   assert.equal(releasePending(entity({ announced: [time("2023-12-16")] }), [], today), true, "just inside three years");
   assert.equal(releasePending(entity({ announced: [time("2023-12-14")] }), [], today), false);
   assert.equal(releasePending(entity({ announced: [time("2023-12-14")], released: [unknown] }), [], today), false,

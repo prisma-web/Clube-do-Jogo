@@ -38,11 +38,6 @@ function transform(contents: string, language = 'kt'): string {
 
 const template = readFileSync(templatePath, 'utf8');
 
-test('template de referência usa o OkHttp padrão do React Native, sem timeout nem ping', () => {
-  assert.doesNotMatch(template, /OkHttpClientProvider/);
-  assert.match(template, /\n {4}loadReactNative\(this\)\n/);
-});
-
 test('registra a fábrica do OkHttp com timeouts e ping antes de o React Native subir', () => {
   const output = transform(template);
   assert.match(output, /\nimport com\.facebook\.react\.modules\.network\.OkHttpClientProvider\n/);

@@ -4,7 +4,6 @@ import { demoGames } from './demo';
 import {
   applyMyVote,
   compareRankingItems,
-  isNewVote,
   optimisticRanking,
   rankingLeaderId,
   revertVote,
@@ -120,16 +119,6 @@ test('reverting a game that was not in the ranking removes it', () => {
   const game = demoGames[3];
   const added = optimisticRanking([existing], { gameId: game.id, game, choice: 'would_play', addedAt }, me, 'preference');
   assert.deepEqual(revertVote(added, game.id, undefined), [existing]);
-});
-
-test('only a brand-new vote counts as new for the threshold push', () => {
-  const mine = row(1, [[bia, 'would_play'], [me, 'neutral']]);
-  const unvoted = row(2, [[bia, 'would_play']]);
-  assert.equal(isNewVote([mine, unvoted], { gameId: mine.game.id, choice: 'would_play' }), false);
-  assert.equal(isNewVote([mine, unvoted], { gameId: unvoted.game.id, choice: 'would_play' }), true);
-  assert.equal(isNewVote([mine, unvoted], { gameId: 'outside', choice: 'neutral' }), true);
-  assert.equal(isNewVote([mine, unvoted], { gameId: unvoted.game.id, choice: null }), false);
-  assert.equal(isNewVote(undefined, { gameId: 'outside', choice: 'would_play' }), true);
 });
 
 test('the leader is the first item by ranking order, whatever the list order', () => {

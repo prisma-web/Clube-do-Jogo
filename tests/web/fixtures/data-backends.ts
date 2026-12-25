@@ -12,7 +12,6 @@ export const GAME = '33333333-3333-4333-8333-333333333333';
 export const MEETING_ID = '44444444-4444-4444-8444-444444444444';
 const CREATED_AT = '2026-12-01T12:00:00.000Z';
 
-export type Backend = 'cloudflare' | 'supabase';
 export type Call = { origin: 'api' | 'neon' | 'supabase'; method: string; path: string; query: string; body: unknown };
 
 type ApiReply = { status: number; json: unknown; headers?: Record<string, string> };
@@ -87,7 +86,7 @@ const CORS = {
   'access-control-allow-methods': '*',
 };
 
-export async function fakeBackends(page: Page, context: BrowserContext, backend: Backend, baseURL: string) {
+export async function fakeBackends(page: Page, context: BrowserContext, baseURL: string) {
   const calls: Call[] = [];
   const tables = { ...TABLES };
   const down = new Set<string>();
@@ -100,7 +99,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
     start: { status: 202, json: { ok: true } },
     verify: { status: 200, json: SESSION },
   };
-  const legacy = legacySession(backend === 'cloudflare' ? STALE_MEMBER : MEMBER);
+  const legacy = legacySession(STALE_MEMBER);
   const reply = (route: Route, status: number, json: unknown, headers: Record<string, string> = {}) => {
     const origin = route.request().headers().origin ?? '*';
     return route.fulfill({
@@ -161,7 +160,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   });
   await context.addCookies([{ name: 'sb-127-auth-token', value: `base64-${base64url(legacy)}`, url: baseURL }]);
   const stale = ({ query, body }: Call) => `${query} ${typeof body === 'string' ? body : JSON.stringify(body ?? null)}`.includes(STALE_MEMBER);
-  const stray = (call: Call) => (call.origin === 'supabase') === (backend === 'cloudflare') || stale(call);
+  const stray = (call: Call) => call.origin === 'supabase' || stale(call);
   return {
     tables,
     down,

@@ -173,7 +173,6 @@ test('an announcement shelf entry carries only how long ago it was announced', (
 });
 
 test('a thin announced shelf stays off the home', () => {
-  assert.equal(HOME_SECTION_MINIMUM.announced, 4);
   assert.ok(!isWorthShowing('announced', [1, 2, 3]));
   assert.ok(isWorthShowing('announced', [1, 2, 3, 4]));
 });

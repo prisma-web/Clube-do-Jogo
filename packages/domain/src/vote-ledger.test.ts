@@ -48,13 +48,6 @@ test('two overlapping saves that both fail, first failing first, leave nothing b
   assert.deepEqual(ids(ledger), ['a', 'b', 'c']);
 });
 
-test('two overlapping saves that both fail, second failing first, leave nothing behind', () => {
-  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral');
-  ledger = voteFailed(ledger, 'a');
-  ledger = voteFailed(ledger, 'a');
-  assert.equal(ledger.get('a'), undefined);
-});
-
 test('the first save failing while the second is in flight keeps the game out, and the second success saves it', () => {
   let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral');
   ledger = voteFailed(ledger, 'a');

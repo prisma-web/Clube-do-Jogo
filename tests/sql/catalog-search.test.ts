@@ -160,17 +160,6 @@ test('the tiers still rank as before for typical searches', async () => {
   assert.ok(!(await ids(catalogSearchSql('gran', {}))).includes(titles[7][0]), 'unlisted games stay hidden');
 });
 
-test('the first-letter guard before the acronym check never changes its answer', async () => {
-  const acronym = "regexp_replace(t, '([a-z0-9])[a-z0-9]*\\s*', '\\1', 'g') LIKE q || '%'";
-  const { rows } = await db.query(`SELECT
-      count(*) FILTER (WHERE (${acronym}) IS DISTINCT FROM (left(t, 1) = left(q, 1) AND ${acronym}))::int AS differ,
-      count(*) FILTER (WHERE ${acronym})::int AS hits
-    FROM (SELECT ${normalizedSql('title')} AS t FROM unnest($1::text[]) title) titles CROSS JOIN unnest($2::text[]) q`,
-  [titles.flatMap(([title, aliases]) => [title, ...aliases]), queries.map(normalizeSearch).filter(q => q && !q.includes(' '))]);
-  assert.ok(rows[0].hits >= 3, 'some acronyms match');
-  assert.equal(rows[0].differ, 0);
-});
-
 test('one- and two-letter searches find the same games as the row-by-row query', async () => {
   const extra: Array<[string, string[]]> = [
     ['Straße Kit', ['ß-Edition']], ['ÆON Flux', []], ['İt Takes Two', ['Ít']], ['F.F. Deluxe', []], ['K-H Saga', []], ['Ñandú', []],

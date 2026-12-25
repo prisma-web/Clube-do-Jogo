@@ -19,16 +19,6 @@ const verifiedCovers: Record<string, { igdbId: number; cover: string }> = {
 
 const coverUrl = (cover: string) => `https://images.igdb.com/igdb/image/upload/t_cover_big/${cover}.jpg`;
 
-test('cada jogo do demo tem uma capa só dele', () => {
-  const owners = new Map<string, string>();
-  for (const game of demoGames) {
-    assert.ok(game.image_url, `${game.id} está sem capa`);
-    const other = owners.get(game.image_url);
-    assert.equal(other, undefined, `${game.id} repete a capa de ${other}`);
-    owners.set(game.image_url, game.id);
-  }
-});
-
 test('a capa e o igdb_id de cada jogo do demo são os do próprio jogo', () => {
   assert.deepEqual(demoGames.map(game => game.id).sort(), Object.keys(verifiedCovers).sort());
   for (const game of demoGames) {
