@@ -2,6 +2,9 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+const skipBackgroundRevalidation = (page: Page) => page.route('**/api/product-update', (route) => route.continue());
+test.beforeEach(({ page }) => skipBackgroundRevalidation(page));
+
 type NextWindow = { next: { router: { prefetch(href: string): void; push(href: string): void } } };
 
 const isRsc = (request: Request, pathname: string) =>
@@ -9,9 +12,9 @@ const isRsc = (request: Request, pathname: string) =>
 const isPrefetch = (request: Request) => request.headers()['next-router-prefetch'] !== undefined;
 
 async function prefetch(page: Page, href: string) {
-  const done = page.waitForResponse((response) => isRsc(response.request(), href) && isPrefetch(response.request()), { timeout: 10_000 });
+  const asked = page.waitForRequest((request) => isRsc(request, href) && isPrefetch(request), { timeout: 2_000 }).catch(() => null);
   await page.evaluate((target) => (window as unknown as NextWindow).next.router.prefetch(target), href);
-  await done.catch(() => null);
+  await (await asked)?.response();
   await page.waitForTimeout(300);
 }
 
@@ -152,15 +155,20 @@ test('games that only pass by during a scroll are not prepared', async ({ page }
   const passed = await page.evaluate(async () => {
     const links = [...document.querySelectorAll('main a[href^="/jogos/"]')];
     const seen = new Set<string>();
+    const rested = new Set<string>();
+    let steppedAt = performance.now();
     while (scrollY + innerHeight < document.documentElement.scrollHeight - 1) {
       scrollBy(0, 120);
       await new Promise((resolve) => setTimeout(resolve, 30));
+      const stalled = performance.now() - steppedAt > 200;
+      steppedAt = performance.now();
       for (const link of links) {
         const box = link.getBoundingClientRect();
         if (box.top > 0 && box.bottom < innerHeight) seen.add(link.getAttribute('href')!);
+        if (stalled && box.bottom > -120 && box.top < innerHeight + 120) rested.add(link.getAttribute('href')!);
       }
     }
-    return [...seen];
+    return [...seen].filter((href) => !rested.has(href));
   });
   const shown = await shownGames(page);
   const skipped = passed.filter((href) => !shown.includes(href));

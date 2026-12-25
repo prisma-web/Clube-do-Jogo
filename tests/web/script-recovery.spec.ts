@@ -4,6 +4,7 @@ import { connect, type AddressInfo } from 'node:net';
 import { hydrated } from './hydration';
 
 test.use({ serviceWorkers: 'block' });
+test.describe.configure({ mode: 'parallel' });
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 async function visitLosingScripts(page: Page, isLost: (visits: number) => boolean) {
@@ -13,6 +14,8 @@ async function visitLosingScripts(page: Page, isLost: (visits: number) => boolea
   await page.goto('/sobre');
   return seen;
 }
+
+const appStarted = (page: Page) => page.evaluate(() => 'appStarted' in (document.documentElement?.dataset ?? {}));
 
 test('a page that lost its scripts loads again and works', async ({ page }) => {
   const seen = await visitLosingScripts(page, visits => visits === 1);
@@ -70,7 +73,7 @@ test('a page on a slow network, whose files keep arriving, is never loaded again
   });
   const started = Date.now();
   await page.goto('/sobre', { waitUntil: 'commit' });
-  await expect.poll(() => page.evaluate(() => 'appStarted' in document.documentElement.dataset), { timeout: 100_000 }).toBe(true);
+  await expect.poll(() => appStarted(page), { timeout: 100_000 }).toBe(true);
   expect(Date.now() - started).toBeGreaterThan(25_000);
   expect(visits).toBe(1);
 });
@@ -152,7 +155,7 @@ test('a page with one large file still arriving byte by byte is never loaded aga
   }, async origin => {
     const started = Date.now();
     await page.goto(`${origin}/sobre`, { waitUntil: 'commit' });
-    await expect.poll(() => page.evaluate(() => 'appStarted' in document.documentElement.dataset), { timeout: 100_000 }).toBe(true);
+    await expect.poll(() => appStarted(page), { timeout: 100_000 }).toBe(true);
     expect(Date.now() - started).toBeGreaterThan(35_000);
     expect(visits).toBe(1);
   });
