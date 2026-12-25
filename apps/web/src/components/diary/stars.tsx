@@ -1,8 +1,18 @@
 "use client";
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Star, X } from "lucide-react";
-import { LOG_RATING_MAX, formatAverageRating, formatRating, ratingFromScale, spokenRating, starParts } from "@clube-do-jogo/domain";
+import {
+  LOG_RATING_MAX,
+  formatAverageRating,
+  formatRating,
+  pickStarsForm,
+  ratingFromScale,
+  spokenRating,
+  starParts,
+  type RatingScale,
+  type StarsForm,
+} from "@clube-do-jogo/domain";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { cn } from "@/lib/utils";
 
@@ -28,27 +38,81 @@ function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "emp
   );
 }
 
-export function Stars({ rating, size = "md", className }: { rating: number | null | undefined; size?: keyof typeof sizes; className?: string }) {
-  const [scale] = useRatingScale();
-  if (!rating) return null;
-  const { full, half } = starParts(Math.max(1, Math.round(rating)));
+function ShortStars({ rating, scale, size, className }: { rating: number; scale: RatingScale; size: keyof typeof sizes; className?: string }) {
   return (
-    <span role="img" aria-label={spokenRating(rating, scale)} className={cn("inline-flex shrink-0 items-center gap-px", className)}>
-      {scale === 10 ? (
-        <span className={cn("tabular inline-flex items-center gap-1 font-semibold text-label", size === "sm" ? "text-footnote" : "text-body")}>
-          <StarGlyph fill="full" className={sizes[size]} />
-          {formatRating(rating, scale)}
-        </span>
-      ) : (
-        <>
-          {Array.from({ length: full }).map((_, index) => (
-            <StarGlyph key={index} fill="full" className={sizes[size]} />
-          ))}
-          {half && <StarGlyph fill="half" className={sizes[size]} />}
-        </>
-      )}
+    <span className={cn("tabular inline-flex items-center gap-1 font-semibold text-label", size === "sm" ? "text-footnote" : "text-body", className)}>
+      <StarGlyph fill="full" className={sizes[size]} />
+      {formatRating(rating, scale)}
     </span>
   );
+}
+
+function LongStars({ rating, size, className, ref }: { rating: number; size: keyof typeof sizes; className?: string; ref?: Ref<HTMLSpanElement> }) {
+  const { full, half } = starParts(Math.max(1, Math.round(rating)));
+  return (
+    <span ref={ref} className={cn("inline-flex shrink-0 items-center gap-px", className)}>
+      {Array.from({ length: full }).map((_, index) => (
+        <StarGlyph key={index} fill="full" className={sizes[size]} />
+      ))}
+      {half && <StarGlyph fill="half" className={sizes[size]} />}
+    </span>
+  );
+}
+
+function FittedStars({ rating, scale, size, label, className }: { rating: number; scale: RatingScale; size: keyof typeof sizes; label: string; className?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const drawn = useRef<HTMLSpanElement>(null);
+  const [form, setForm] = useState<StarsForm>("long");
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const inner = drawn.current;
+    if (!outer || !inner) return;
+    const measure = () => setForm(pickStarsForm(outer.clientWidth, inner.offsetWidth));
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(outer);
+    return () => resize.disconnect();
+  }, [rating, size]);
+  return (
+    <span
+      ref={box}
+      role="img"
+      aria-label={label}
+      className={cn("inline-grid min-w-0 max-w-full shrink grid-cols-[minmax(0,1fr)] items-center justify-items-start overflow-hidden", className)}
+    >
+      <LongStars ref={drawn} rating={rating} size={size} className={cn("col-start-1 row-start-1", form === "short" && "invisible")} />
+      <ShortStars rating={rating} scale={scale} size={size} className={cn("col-start-1 row-start-1", form === "long" && "invisible")} />
+    </span>
+  );
+}
+
+export function Stars({
+  rating,
+  size = "md",
+  form = "auto",
+  className,
+}: {
+  rating: number | null | undefined;
+  size?: keyof typeof sizes;
+  form?: "auto" | StarsForm;
+  className?: string;
+}) {
+  const [scale] = useRatingScale();
+  if (!rating) return null;
+  const label = spokenRating(rating, scale);
+  if (scale === 10 || form === "short")
+    return (
+      <span role="img" aria-label={label} className={cn("inline-flex shrink-0 items-center", className)}>
+        <ShortStars rating={rating} scale={scale} size={size} />
+      </span>
+    );
+  if (form === "long")
+    return (
+      <span role="img" aria-label={label} className={cn("inline-flex shrink-0 items-center", className)}>
+        <LongStars rating={rating} size={size} />
+      </span>
+    );
+  return <FittedStars rating={rating} scale={scale} size={size} label={label} className={className} />;
 }
 
 export function AverageRating({ value }: { value: number }) {

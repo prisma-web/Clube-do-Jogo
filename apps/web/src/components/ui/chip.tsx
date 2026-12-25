@@ -43,7 +43,6 @@ export function ChipRow({
   return (
     <HorizontalScroller
       arrowSize="sm"
-      fade={24}
       className={cn("-mx-4 [--hs-arrow-inset:0px] sm:mx-0", className)}
       scrollerClassName="px-4 sm:px-0"
     >

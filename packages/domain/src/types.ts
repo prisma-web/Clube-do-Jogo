@@ -103,7 +103,7 @@ export interface RankingItem {
 }
 
 export type VoteChoice = 'would_play' | 'neutral' | 'would_not_play';
-export type VoteReason = 'played_before' | 'cannot_run' | 'too_expensive' | 'too_long' | 'played_similar' | 'other';
+export type VoteReason = 'played_before' | 'cannot_run' | 'too_expensive' | 'too_long' | 'not_interested' | 'played_similar' | 'other';
 
 export interface VoteParticipant extends Profile {
   reason?: VoteReason | null;

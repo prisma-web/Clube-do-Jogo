@@ -60,7 +60,7 @@ function CardBody({ game, signedIn, meta, aside, rating, note, rank, showStatus 
             <Text numberOfLines={2} android_hyphenationFrequency="none" textBreakStrategy="simple" className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
-            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">
+            <View className="mt-0.5 min-h-4 flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
               {meta ? (
                 <Text numberOfLines={1} className="text-caption text-label-2">
                   {meta}

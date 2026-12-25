@@ -2,7 +2,7 @@ import { useCallback, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
-const SHELF_FADE = 32;
+const SHELF_FADE = 12;
 const SHELF_DRAW_DISTANCE = 900;
 
 interface BaseProps {

@@ -139,8 +139,10 @@ export function Notice({
   action,
   className,
   icon,
+  compact,
 }: {
   icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  compact?: boolean;
   tone?: keyof typeof noticeTones;
   title?: React.ReactNode;
   children?: React.ReactNode;
@@ -154,11 +156,12 @@ export function Notice({
       role={tone === "error" ? "alert" : "status"}
       style={{ "--notice": color } as React.CSSProperties}
       className={cn(
-        "flex items-start gap-3 rounded-card bg-[color-mix(in_srgb,var(--notice)_12%,var(--bg-2))] px-4 py-3 text-subhead text-label shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--notice)_32%,transparent)]",
+        "flex gap-3 rounded-card bg-[color-mix(in_srgb,var(--notice)_12%,var(--bg-2))] px-4 text-subhead text-label shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--notice)_32%,transparent)]",
+        compact ? "items-center py-2" : "items-start py-3",
         className,
       )}
     >
-      <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-[color-mix(in_srgb,var(--notice)_70%,var(--label))]" />
+      <Icon aria-hidden className={cn("size-5 shrink-0 text-[color-mix(in_srgb,var(--notice)_70%,var(--label))]", !compact && "mt-0.5")} />
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}
         {children && <div className={cn("text-label-2", title && "mt-0.5")}>{children}</div>}

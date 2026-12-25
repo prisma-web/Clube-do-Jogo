@@ -112,6 +112,7 @@ test('pins the visible names of domain concepts', () => {
     cannot_run: 'Não consigo rodar',
     too_expensive: 'Muito caro',
     too_long: 'Longo demais para o ciclo',
+    not_interested: 'Não tenho interesse',
     played_similar: 'Jogamos um parecido há pouco tempo',
     other: 'Outro',
   });
@@ -287,9 +288,8 @@ test('falls back when a negative vote has no known reason', () => {
 });
 
 test('pins the order of the vote reasons and the voting tab copy', () => {
-  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other']);
+  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'not_interested', 'cannot_run', 'too_expensive', 'other']);
   assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
-  assert.equal(votingTabLabels.nextGame, 'Para o próximo jogo do clube');
   assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
   assert.equal(votingTabLabels.searchNotFoundMessage, 'O catálogo ainda não tem este jogo. Adicione-o só para o clube.');
   assert.equal(votingTabLabels.addCustomGame('Clube das Quintas'), 'Adicionar jogo personalizado ao Clube das Quintas');
@@ -365,7 +365,7 @@ test('pins who can see a record or a list', () => {
 test('secret voting wording', () => {
   assert.equal(secretVotingLabels.setting, 'Voto secreto');
   assert.equal(secretVotingLabels.reveal, 'Revelar votos');
-  assert.equal(secretVotingLabels.hide, 'Esconder e destrancar');
+  assert.equal(secretVotingLabels.hide, 'Esconder');
   assert.equal(secretVotingLabels.hiddenTitle, 'Votação secreta');
   assert.equal(secretVotingLabels.revealedTitle, 'Votos revelados');
   assert.equal(secretVotingLabels.seeVotes, 'Ver votos');

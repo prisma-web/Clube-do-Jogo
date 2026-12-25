@@ -460,9 +460,7 @@ export function VotingTab() {
             <p className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</p>
           ) : isHistorical ? (
             <p className="text-subhead text-label-2">Resultado de {cycleLabel}. Os votos não mudam mais.</p>
-          ) : voteLimit === null ? (
-            <p className="text-subhead text-label-2">{votingTabLabels.nextGame}</p>
-          ) : (
+          ) : voteLimit === null ? null : (
             <p className={cn("tabular text-headline text-label", (!rankingQuery.data || stale) && "invisible")}>
               {votingTabLabels.votesUsed(usedVotes, voteLimit)}
             </p>

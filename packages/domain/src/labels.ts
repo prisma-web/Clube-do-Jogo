@@ -33,6 +33,7 @@ export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
   cannot_run: 'Não consigo rodar',
   too_expensive: 'Muito caro',
   too_long: 'Longo demais para o ciclo',
+  not_interested: 'Não tenho interesse',
   played_similar: 'Jogamos um parecido há pouco tempo',
   other: 'Outro',
 };
@@ -581,7 +582,7 @@ export const secretVotingLabels = {
   yourVote: 'Seu voto',
   noVote: 'Você não votou',
   reveal: 'Revelar votos',
-  hide: 'Esconder e destrancar',
+  hide: 'Esconder',
   revealConfirmTitle: 'Revelar os votos?',
   revealConfirmMessage: 'Todos passam a ver o ranking e os votos, que ficam trancados até você esconder de novo. O clube recebe um aviso.',
   hideConfirmTitle: 'Esconder os votos?',
@@ -614,10 +615,9 @@ export function quickVotingLimitMessage(limit: number): string {
   return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
 }
 
-export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other'];
+export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'not_interested', 'cannot_run', 'too_expensive', 'other'];
 
 export const votingTabLabels = {
-  nextGame: 'Para o próximo jogo do clube',
   wouldPlaySpendsVotes: 'Só “Jogaria” gasta voto.',
   removeWouldPlayToSwap: 'Remova um “Jogaria” para trocar.',
   addToMyGames: 'Adicionar a Meus Jogos',

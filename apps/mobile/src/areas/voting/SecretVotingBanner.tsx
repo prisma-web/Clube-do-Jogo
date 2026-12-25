@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { keys, useClientSession } from '@clube-do-jogo/client';
 import { clubErrorMessage, secretVotingLabels, type VotePrivacy } from '@clube-do-jogo/domain';
@@ -38,13 +37,13 @@ export function SecretVotingBanner({ state }: { state: VotePrivacy['state'] }) {
   }
 
   return (
-    <Notice icon={hidden ? 'eye-off' : 'eye'} title={hidden ? secretVotingLabels.hiddenTitle : secretVotingLabels.revealedTitle}>
-      <Text className="text-subhead text-label-2">{hidden ? secretVotingLabels.hiddenMessage : secretVotingLabels.revealedMessage}</Text>
-      {isAdmin ? (
-        <View className="mt-2 flex-row">
-          <Button size="sm" variant="tinted" loading={busy} title={hidden ? secretVotingLabels.reveal : secretVotingLabels.hide} onPress={() => void ask()} />
-        </View>
-      ) : null}
+    <Notice
+      compact={isAdmin}
+      icon={hidden ? 'eye-off' : 'eye'}
+      title={hidden ? secretVotingLabels.hiddenTitle : secretVotingLabels.revealedTitle}
+      action={isAdmin ? <Button size="sm" variant="tinted" loading={busy} title={hidden ? secretVotingLabels.reveal : secretVotingLabels.hide} onPress={() => void ask()} /> : undefined}
+    >
+      {isAdmin ? null : <Text className="text-footnote text-label-2">{hidden ? secretVotingLabels.hiddenMessage : secretVotingLabels.revealedMessage}</Text>}
     </Notice>
   );
 }

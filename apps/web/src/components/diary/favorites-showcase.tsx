@@ -63,7 +63,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   if (count > FAVORITE_FAN_MAX)
     return (
       <section aria-label={profileLabels.favorites} className="favorite-hand" style={{ "--hand": count } as React.CSSProperties}>
-        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1 min-[900px]:pb-10 min-[900px]:pt-6", handWidth)} fade={28}>
+        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1 min-[900px]:pb-10 min-[900px]:pt-6", handWidth)}>
           <ul className="mx-auto flex w-max px-4">
             {games.map((game, index) => (
               <li
