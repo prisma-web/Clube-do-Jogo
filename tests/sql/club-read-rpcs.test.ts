@@ -64,13 +64,14 @@ before(async () => {
   ];
   for (const [user, game, finished] of progress)
     await db.query("INSERT INTO game_progress(user_id, game_id, status, finished_at) VALUES ($1, $2, 'finished', $3)", [user, game, day(finished)]);
-  const [winner, single] = (await rows<{ id: string }>(`INSERT INTO club_comments(club_id, user_id, game_id, club_month, body, created_at) VALUES
-    ($1, $2, $5, '2026-10', 'Gostei', $6), ($1, $3, $5, '2026-10', 'Achei longo', $6), ($1, $4, $5, '2026-10', 'Sem reação', $6) RETURNING id`,
-  [w.CLUB, w.U.B, w.U.C, w.U.D, G1, day('2026-10-20')])).map(row => row.id);
+  const [winner, single, , tied] = (await rows<{ id: string }>(`INSERT INTO club_comments(club_id, user_id, game_id, club_month, body, created_at) VALUES
+    ($1, $2, $5, '2026-10', 'Gostei', $6), ($1, $3, $5, '2026-10', 'Achei longo', $6), ($1, $4, $5, '2026-10', 'Sem reação', $6),
+    ($1, $4, $5, '2026-10', 'Empatado, mais novo', $7) RETURNING id`,
+  [w.CLUB, w.U.B, w.U.C, w.U.D, G1, day('2026-10-20'), day('2026-10-21')])).map(row => row.id);
   await db.query(`INSERT INTO comment_reactions(club_id, comment_id, user_id, game_id, club_month, emoji) VALUES
     ($1, $2, $4, $7, '2026-10', '👍'), ($1, $2, $4, $7, '2026-10', '🔥'), ($1, $2, $5, $7, '2026-10', '👍'), ($1, $2, $6, $7, '2026-10', '👍'),
-    ($1, $3, $4, $7, '2026-10', '👍')`,
-  [w.CLUB, winner, single, w.U.A, w.U.C, w.U.B, G1]);
+    ($1, $3, $4, $7, '2026-10', '👍'), ($1, $8, $4, $7, '2026-10', '👍'), ($1, $8, $6, $7, '2026-10', '👍')`,
+  [w.CLUB, winner, single, w.U.A, w.U.C, w.U.B, G1, tied]);
   await db.query('SET LOCAL session_replication_role = origin');
 });
 after(() => teardown(db));
@@ -91,8 +92,9 @@ step('badge input: only rows that can change a badge leave the database', async 
   assert.deepEqual(input.progressSnapshots.map(row => `${row.cycle_month}:${row.status}`).sort(), ['2026-07:finished', '2026-08:not_started']);
   assert.ok(input.liveProgress.every(row => row.status === 'finished'));
   assert.ok(!input.liveProgress.some(row => row.user_id === w.U.E), 'banned members are not read');
-  assert.deepEqual(input.comments.map(comment => comment.user_id).sort(), [w.U.B, w.U.C].sort());
-  assert.equal(input.reactions.length, 4, 'one row per person and comment, whatever the emoji');
+  assert.deepEqual(input.comments.map(comment => comment.user_id), [w.U.B], 'only the winning comment of a closed month');
+  assert.ok(input.reactions.every(reaction => reaction.comment_id === input.comments[0].id));
+  assert.deepEqual(input.reactions.map(reaction => reaction.user_id).sort(), [w.U.A, w.U.B, w.U.C].sort(), 'one row per person, whatever the emoji');
 });
 
 step('badge input: someone outside the club reads nothing', async () => {
