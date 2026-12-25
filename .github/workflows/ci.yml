@@ -20,11 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm test
       - run: npm run test:catalog-mvp
 
@@ -37,11 +33,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: docker compose -p clube-public-local up -d --wait database
       - run: npm run worker -- migrate
       - run: node --experimental-strip-types apps/catalog-worker/src/portable-snapshot.ts import data/catalog/pilot-20260908.jsonl.gz
@@ -57,10 +49,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
+      - uses: ./.github/actions/setup
       - name: Install the Postgres 17 client
         run: |
           sudo apt-get update -qq
@@ -68,6 +57,5 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
-      - run: npm ci
       - run: npm run test:sql:ci
       - run: npm run test:restore
