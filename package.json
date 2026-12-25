@@ -10,7 +10,7 @@
     "phone:preview": "node scripts/phone-preview.mjs",
     "build": "npm run build --workspace @clube/web",
     "start": "npm run start --workspace @clube/web --",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content --cache-location .local/eslintcache",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "tsx --test packages/*/test/*.test.ts",
     "worker": "npm run worker --workspace @clube/catalog-worker --",
