@@ -1,14 +1,14 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { themes } from '@clube-do-jogo/domain';
-import { CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT, type Backend } from './fixtures/data-backends';
+import { CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT } from './fixtures/data-backends';
 import { hydrated } from './hydration';
 
 type Net = Awaited<ReturnType<typeof fakeBackends>>;
 
 const test = base.extend<{ net: Net }>({
   net: [
-    async ({ page, context, baseURL }, use, info) => {
-      const net = await fakeBackends(page, context, info.project.name as Backend, baseURL!);
+    async ({ page, context, baseURL }, use) => {
+      const net = await fakeBackends(page, context, baseURL!);
       await use(net);
       expect(net.strays(), 'requests to the other backend').toEqual([]);
     },
@@ -24,8 +24,7 @@ async function press(page: Page, name: string | RegExp) {
   await button.click();
 }
 
-async function expectWrite(net: Net, rpc: string, worker: { path: string; action: string }) {
-  if (test.info().project.name === 'supabase') return expect.poll(() => net.sent('POST', `rpc/${rpc}`).length).toBe(1);
+async function expectWrite(net: Net, worker: { path: string; action: string }) {
   return expect
     .poll(() => net.sent('POST', `/v1/realtime/writes/${worker.path}`).map((call) => (call.body as { action: string }).action))
     .toEqual([worker.action]);
@@ -48,7 +47,7 @@ test('personal notes are read, written and deleted in the active backend', async
 test('an invite link is previewed and redeemed in the active backend', async ({ page, net }) => {
   await page.goto('/convite/abcdefghijklmnopqrstuvwxyz0123456789abcdefg');
   await press(page, 'Entrar no clube');
-  await expectWrite(net, 'redeem_club_invite', { path: 'club-memberships', action: 'redeem' });
+  await expectWrite(net, { path: 'club-memberships', action: 'redeem' });
   expect(net.sent('POST', 'rpc/preview_club_invite').length).toBeGreaterThan(0);
   await expect(page).toHaveURL(new RegExp(`${CLUB_PAGE}`));
 });
@@ -71,7 +70,7 @@ test('a club is created and joined by code in the active backend', async ({ page
   await expect.poll(() => net.sent('POST', 'rpc/create_club').map((call) => (call.body as { club_name: string }).club_name)).toEqual(['Clube da Ana']);
 });
 
-test('club invites, settings, reports and meetings write to the active backend', async ({ page, net }, info) => {
+test('club invites, settings, reports and meetings write to the active backend', async ({ page, net }) => {
   await page.goto(`${CLUB_PAGE}/convites`);
   await press(page, 'Criar convite');
   await page.getByRole('dialog', { name: 'Novo convite' }).getByRole('button', { name: 'Criar convite' }).click();
@@ -97,13 +96,8 @@ test('club invites, settings, reports and meetings write to the active backend',
   await expect(page).toHaveURL(new RegExp(`/encontros/${MEETING_ID}$`));
   expect(net.sent('POST', 'rpc/club_meetings_overview').length).toBeGreaterThan(0);
 
-  if (info.project.name === 'cloudflare') {
-    expect(net.sent('POST', '/v1/realtime/writes/club-settings')).toHaveLength(1);
-    expect(net.sent('POST', '/v1/realtime/writes/club-meetings').map((call) => (call.body as { action: string }).action)).toEqual(['create']);
-  } else {
-    expect(net.sent('PATCH', 'club_settings')).toHaveLength(1);
-    expect(net.sent('POST', 'rpc/create_club_meeting')).toHaveLength(1);
-  }
+  expect(net.sent('POST', '/v1/realtime/writes/club-settings')).toHaveLength(1);
+  expect(net.sent('POST', '/v1/realtime/writes/club-meetings').map((call) => (call.body as { action: string }).action)).toEqual(['create']);
 });
 
 test('account preferences, rewards and blocked people use the active backend', async ({ page, net }) => {
@@ -148,7 +142,7 @@ test('searching for a game reads the club\'s own games from the active backend a
   await expect.poll(() => net.sent('POST', 'rpc/create_custom_game').map((call) => (call.body as { game_title: string }).game_title)).toEqual(['Hades']);
 });
 
-test('the club picture, its art and archiving use the active backend', async ({ page, net }, info) => {
+test('the club picture, its art and archiving use the active backend', async ({ page, net }) => {
   await page.goto(`${CLUB_PAGE}/configuracoes`);
   await press(page, 'Ajustar foto');
   expect(net.sent('GET', 'club_pictures').length).toBeGreaterThan(0);
@@ -158,8 +152,7 @@ test('the club picture, its art and archiving use the active backend', async ({ 
   await press(page, 'Trocar imagem');
   const picture = page.getByRole('dialog', { name: 'Imagem do clube' });
   await picture.getByRole('radio', { checked: false }).first().click();
-  if (info.project.name === 'cloudflare') await expect.poll(() => net.sent('POST', '/v1/realtime/writes/club-settings').length).toBe(1);
-  else await expect.poll(() => net.sent('PATCH', 'club_settings').length).toBe(1);
+  await expect.poll(() => net.sent('POST', '/v1/realtime/writes/club-settings').length).toBe(1);
   await picture.getByRole('button', { name: 'Remover foto' }).click();
   await expect.poll(() => net.sent('POST', 'rpc/set_club_picture').length).toBe(1);
   await expect(picture).toBeHidden();
@@ -173,33 +166,33 @@ test('a member is promoted in the active backend', async ({ page, net }) => {
   await page.goto(`${CLUB_PAGE}?aba=membros`);
   await press(page, 'Ações para Bruno');
   await page.getByRole('menuitem', { name: 'Tornar administrador' }).click();
-  await expectWrite(net, 'manage_club_member', { path: 'club-memberships', action: 'manage' });
+  await expectWrite(net, { path: 'club-memberships', action: 'manage' });
 });
 
 test('a meeting is created from the club page in the active backend', async ({ page, net }) => {
   await page.goto(CLUB_PAGE);
   await press(page, 'Novo encontro');
   await page.getByRole('dialog', { name: 'Novo encontro' }).getByRole('button', { name: 'Criar encontro' }).click();
-  await expectWrite(net, 'create_club_meeting', { path: 'club-meetings', action: 'create' });
+  await expectWrite(net, { path: 'club-meetings', action: 'create' });
 });
 
 test('a meeting proposal is approved in the active backend', async ({ page, net }) => {
   await page.goto(`${CLUB_PAGE}/encontros/${MEETING_ID}`);
   await press(page, 'Aprovar');
-  await expectWrite(net, 'approve_club_meeting', { path: 'club-meetings', action: 'approve' });
+  await expectWrite(net, { path: 'club-meetings', action: 'approve' });
 });
 
 test('a reward is marked as seen in the active backend', async ({ page, net }) => {
   net.tables.user_reward_grants = [REWARD_GRANT];
   await page.goto(CLUB_PAGE);
   await press(page, 'Agora não');
-  await expectWrite(net, 'acknowledge_reward_grant', { path: 'reward-grants', action: 'acknowledge' });
+  await expectWrite(net, { path: 'reward-grants', action: 'acknowledge' });
 });
 
-test('leaving the account signs out of the active backend', async ({ page, net }, info) => {
+test('leaving the account signs out of the active backend', async ({ page, net }) => {
   await page.goto('/conta');
   await press(page, 'Sair da conta');
-  await expect.poll(() => net.sent('POST', info.project.name === 'cloudflare' ? '/v1/auth/logout' : '/auth/v1/logout').length).toBe(1);
+  await expect.poll(() => net.sent('POST', '/v1/auth/logout').length).toBe(1);
 });
 
 test.describe('the email code sign-in', () => {
@@ -207,8 +200,7 @@ test.describe('the email code sign-in', () => {
   const VERIFY = '/v1/auth/email/verify';
   const code = (page: Page) => page.getByRole('textbox', { name: 'Código de oito dígitos' });
 
-  test.beforeEach(({ net }, info) => {
-    test.skip(info.project.name !== 'cloudflare', 'only the Worker sends codes');
+  test.beforeEach(({ net }) => {
     net.signIn.signedOut = true;
   });
 
@@ -284,7 +276,7 @@ test.describe('the email code sign-in', () => {
   });
 });
 
-test('a browser that already had push keeps it: the Worker renews it on the first start, the site routes stay as they were', async ({ page, net }, info) => {
+test('a browser that already had push keeps it: the Worker renews it on the first start, the site routes stay as they were', async ({ page, net }) => {
   const site: string[] = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
@@ -315,21 +307,13 @@ test('a browser that already had push keeps it: the Worker renews it on the firs
   });
   await page.goto('/conta/notificacoes');
   const saved = () => net.sent('POST', '/v1/push/subscribe').map((call) => (call.body as { endpoint: string }).endpoint);
-  if (info.project.name === 'cloudflare') {
-    await expect.poll(saved).toEqual(['https://fcm.googleapis.com/fcm/send/renewed']);
-    await expect(page.getByText('Ativadas')).toBeVisible();
-    expect(net.sent('DELETE', '/v1/push/subscribe').map((call) => (call.body as { endpoint: string }).endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/retired']);
-    expect(site).toEqual([]);
-    return;
-  }
-  await expect(page.getByRole('button', { name: 'Ativar' })).toBeEnabled();
-  expect(new Set(site)).toEqual(new Set(['POST /api/push/subscribe/status']));
-  expect(saved()).toEqual([]);
+  await expect.poll(saved).toEqual(['https://fcm.googleapis.com/fcm/send/renewed']);
+  await expect(page.getByText('Ativadas')).toBeVisible();
+  expect(net.sent('DELETE', '/v1/push/subscribe').map((call) => (call.body as { endpoint: string }).endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/retired']);
+  expect(site).toEqual([]);
 });
 
 test.describe('a session renewal the server does not answer', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'cloudflare', 'only the Cloudflare mode renews through cf-api'));
-
   const login = (page: Page) => page.getByRole('button', { name: 'Continuar com Google' });
   const enter = (page: Page) => page.getByRole('link', { name: 'Entrar', exact: true });
   const problem = (page: Page) => page.getByRole('heading', { name: 'Não foi possível abrir sua conta agora' });
@@ -527,8 +511,7 @@ test.describe('the actions of a list on a phone', () => {
   }
 
   for (const title of LIST_TITLES) {
-    test(`stay inside the page for a visitor: ${title}`, async ({ page, net }, info) => {
-      test.skip(info.project.name !== 'cloudflare', 'the visitor list comes from the site route, the same in both modes');
+    test(`stay inside the page for a visitor: ${title}`, async ({ page, net }) => {
       net.signIn.signedOut = true;
       await page.route(`**/api/lists/${LIST}`, (route) =>
         route.fulfill({ json: { list: listRow(title, LIST_OWNER), owner: { id: LIST_OWNER, name: 'Bruno', avatar_url: null }, items: [{ game: listGame, position: 1, note: null }] } }),

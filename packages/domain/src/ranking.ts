@@ -162,14 +162,6 @@ export function revertVote(
   return (previous ? [...others, previous] : others).sort(compareRankingItems);
 }
 
-export function isNewVote(
-  previous: readonly Pick<RankingItem, 'game' | 'myChoice'>[] | undefined,
-  vote: Pick<OptimisticVote, 'gameId' | 'choice'>,
-): boolean {
-  if (!vote.choice) return false;
-  return !previous?.find(item => item.game.id === vote.gameId)?.myChoice;
-}
-
 export function rankingLeaderId(items: readonly RankingItem[]): string | null {
   return [...items].sort(compareRankingItems)[0]?.game.id ?? null;
 }

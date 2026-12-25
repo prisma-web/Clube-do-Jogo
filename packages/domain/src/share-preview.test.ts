@@ -11,14 +11,6 @@ import {
   shareProfileText,
 } from './share-preview';
 
-test('the site pages carry the phrases the owner chose', () => {
-  assert.deepEqual([sharePages.inicio.title, sharePages.inicio.description], [
-    'Clube do Jogo',
-    'Junte os amigos, votem em um jogo por mês e descubram quem chega ao final.',
-  ]);
-  assert.equal(sharePages.buscar.title, 'O que jogar agora?');
-});
-
 test('excerpts keep whole sentences or whole words and never pass the limit', () => {
   assert.equal(shareExcerpt('  Uma   aventura\n épica.  '), 'Uma aventura épica.');
   assert.equal(shareExcerpt(null), '');

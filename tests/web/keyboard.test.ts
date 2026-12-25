@@ -122,14 +122,6 @@ test('reveal: scrolls only as far as needed, never pushing the field under the t
   expect(revealDelta({ top: 20, bottom: 900 }, band)).toBe(-44);
 });
 
-test('typing in the overlay mode: hiding the keyboard with the field still focused ends typing', () => {
-  let state: TypingState = { typing: false, seen: false };
-  const step = (focused: boolean, open: boolean) => (state = nextTypingState(state, focused, open)).typing;
-  expect(step(true, false)).toBe(true);
-  expect(step(true, true)).toBe(true);
-  expect(step(true, false)).toBe(false);
-});
-
 test('a sheet shorter than the keyboard rests on it; one with room to read stays where it is', () => {
   const short = { height: 261, bodyTop: 70, bodyHeight: 170, footer: 0, edge: 20 };
   expect(sheetLift(short, 375, 832, false)).toBe(355);

@@ -166,35 +166,3 @@ test('API não usa sessão inválida nem sessão ausente', async () => {
     /sessão expirou/,
   );
 });
-
-function configuredLocalNextUrl(): string | undefined {
-  const value = process.env.LOCAL_NEXT_API_URL;
-  if (!value) return undefined;
-  const parsed = new URL(value);
-  if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1' || parsed.port !== '3101' || parsed.username || parsed.password) {
-    throw new Error('LOCAL_NEXT_API_URL deve apontar somente para http://127.0.0.1:3101');
-  }
-  return parsed.origin;
-}
-
-const localNextUrl = configuredLocalNextUrl();
-const localNextCookie = process.env.LOCAL_NEXT_API_COOKIE;
-
-test('Next rejeita Bearer inválido sem herdar cookie de sessão', {
-  skip: localNextUrl && localNextCookie
-    ? false
-    : 'SKIP: defina LOCAL_NEXT_API_URL e LOCAL_NEXT_API_COOKIE para testar o servidor local',
-  concurrency: false,
-}, async () => {
-  const authenticated = await fetch(`${localNextUrl}/api/discover?source=friends&limit=1`, {
-    headers: { Cookie: localNextCookie as string },
-  });
-  assert.equal(authenticated.status, 200, 'A fixture precisa comprovar uma sessão web válida');
-  const response = await fetch(`${localNextUrl}/api/discover?source=friends&limit=1`, {
-    headers: {
-      Authorization: 'Bearer invalid-auth-validation-token',
-      Cookie: localNextCookie as string,
-    },
-  });
-  assert.equal(response.status, 401);
-});

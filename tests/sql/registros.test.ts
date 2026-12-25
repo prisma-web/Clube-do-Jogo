@@ -165,13 +165,11 @@ step('every change can be undone exactly, the club and a deleted registro includ
     const was = await snapshot('C', G0);
     const answer = await change();
     assert.ok(answer.undo, `step ${index}`);
-    const became = await snapshot('C', G0);
     await undo(answer);
     assert.deepEqual(await snapshot('C', G0), was, `step ${index} undone`);
     assert.equal((await undo(answer)).undo, null, 'a second tap on undo changes nothing');
     const redone = await change();
     assert.equal(redone.status, answer.status);
-    assert.equal(JSON.stringify(became).length > 0, true);
   }
   const stale = await save(G1, { id: randomUUID(), status_after: 'playing' });
   await save(G1, { id: stale.logs[0].id, status_after: 'paused' });

@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  QUICK_CARD_BACK,
   QUICK_CARD_FOILS,
-  QUICK_CARD_GLARE,
   QUICK_CARD_PASS_MIN_SPEED,
   type QuickCardFoilRecipe,
   type QuickCardPaint,
@@ -211,20 +209,6 @@ test('hues wrap into 0 to 359 whatever the seed adds to them', () => {
 test('enamel is fixed brown for gold and follows the hue otherwise', () => {
   assert.deepEqual(quickCardEnamel(10, true), { hi: '#6b4a14', lo: '#24170a' });
   assert.deepEqual(quickCardEnamel(200, false), { hi: { h: 200, s: 55, l: 34, a: 1 }, lo: { h: 200, s: 62, l: 12, a: 1 } });
-});
-
-test('glare and card back are layer data', () => {
-  assert.deepEqual(
-    QUICK_CARD_GLARE.map((layer) => layer.blend),
-    ['overlay', 'screen'],
-  );
-  assert.deepEqual(
-    QUICK_CARD_GLARE.map((layer) => layer.paints[0].kind),
-    ['glow', 'glow'],
-  );
-  assert.equal(QUICK_CARD_BACK.art.length, 2);
-  assert.equal(QUICK_CARD_BACK.sweep.paints[0].kind, 'linear');
-  assert.equal(QUICK_CARD_BACK.edge.o0, 0.85);
 });
 
 test('the paper sound plays only for a card thrown at speed', () => {

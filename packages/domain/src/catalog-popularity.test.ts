@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { POPULARITY_MAX, catalogPopularity, morePopularFirst, popularityOrderSql } from './catalog-popularity';
+import { POPULARITY_MAX, catalogPopularity, morePopularFirst } from './catalog-popularity';
 
 test('popularity is the Wikidata sitelink count, kept within the index range', () => {
   assert.equal(catalogPopularity({ sitelinks: 13 }), 13);
@@ -18,5 +18,4 @@ test('more popular games come first, then the curated priority', () => {
     { title: 'unknown' },
   ];
   assert.deepEqual(games.sort(morePopularFirst).map(game => game.title), ['famous', 'tie', 'curated', 'unknown']);
-  assert.equal(popularityOrderSql('i'), 'i.popularity DESC,i.priority DESC');
 });

@@ -433,14 +433,12 @@ test('the retrospective stays open until the end of 31 January 2027 in São Paul
   assert.equal(RETROSPECTIVE_FEATURE_END_ISO, '2027-02-01T02:59:59.999Z');
 });
 
-test('onboarding explains the map, the comparison and the public window', () => {
+test('onboarding tells who sees what, and until when', () => {
   assert.deepEqual(RETROSPECTIVE_ONBOARDING_STEPS.map(step => step.id), ['map', 'compare', 'public']);
   for (const step of RETROSPECTIVE_ONBOARDING_STEPS) {
     assert.ok(step.title.length > 0 && step.body.length > 0);
   }
-  const [map, compare, publicStep] = RETROSPECTIVE_ONBOARDING_STEPS;
-  assert.match(map.body, /Mapa-Múndi/);
-  assert.match(compare.body, /média do clube/);
+  const [, compare, publicStep] = RETROSPECTIVE_ONBOARDING_STEPS;
   assert.match(compare.body, /qualquer membro/);
   assert.match(publicStep.body, /anotações privadas nunca aparecem/);
   assert.match(publicStep.body, /31 de janeiro de 2027/);

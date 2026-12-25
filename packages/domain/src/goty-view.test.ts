@@ -31,7 +31,6 @@ import {
   monogram,
   myBolaoPicks,
   nextPendingCategory,
-  GOTY_WALL_TOP_GAMES,
   gotyGuessAdvanceMs,
   gotyGuessAdvanceTarget,
   gotyPersonName,
@@ -579,5 +578,4 @@ test('the demo picker searches the curated catalog by title without accents', ()
   const accentless = first.title.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
   assert.ok(searchGotyCuratedCatalog(accentless).some(game => game.id === first.id));
   assert.deepEqual(searchGotyCuratedCatalog('zzz-nada-zzz'), []);
-  assert.equal(GOTY_WALL_TOP_GAMES, 6);
 });

@@ -2,6 +2,9 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+const skipBackgroundRevalidation = (page: Page) => page.route('**/api/product-update', (route) => route.continue());
+test.beforeEach(({ page }) => skipBackgroundRevalidation(page));
+
 type NextWindow = { next: { router: { prefetch(href: string): void; push(href: string): void } } };
 
 const isRsc = (request: Request, pathname: string) =>
@@ -9,9 +12,9 @@ const isRsc = (request: Request, pathname: string) =>
 const isPrefetch = (request: Request) => request.headers()['next-router-prefetch'] !== undefined;
 
 async function prefetch(page: Page, href: string) {
-  const done = page.waitForResponse((response) => isRsc(response.request(), href) && isPrefetch(response.request()), { timeout: 10_000 });
+  const asked = page.waitForRequest((request) => isRsc(request, href) && isPrefetch(request), { timeout: 2_000 }).catch(() => null);
   await page.evaluate((target) => (window as unknown as NextWindow).next.router.prefetch(target), href);
-  await done.catch(() => null);
+  await (await asked)?.response();
   await page.waitForTimeout(300);
 }
 
@@ -145,27 +148,58 @@ test('opening a page prepares the games on screen and never the page itself or w
   }).toPass({ timeout: 15_000 });
 });
 
+async function scrollPastGames(page: Page) {
+  return page.evaluate(async () => {
+    const nearlySettled = 280;
+    const enteredAt = new Map<Element, number>();
+    const passedBy = new Set<string>();
+    const settled = new Set<string>();
+    let scrolledAt = performance.now();
+    document.addEventListener('scroll', () => (scrolledAt = performance.now()), { capture: true, passive: true });
+    const sight = new IntersectionObserver((entries) => {
+      const now = performance.now();
+      for (const { target, intersectionRatio } of entries) {
+        const href = target.getAttribute('href')!;
+        const entered = enteredAt.get(target);
+        if (intersectionRatio >= 0.5) {
+          if (now - scrolledAt >= nearlySettled) settled.add(href);
+          if (entered === undefined) enteredAt.set(target, now);
+        } else if (entered !== undefined) {
+          (now - entered < nearlySettled ? passedBy : settled).add(href);
+          enteredAt.delete(target);
+        }
+      }
+    }, { threshold: 0.5 });
+    for (const link of document.querySelectorAll('main a[href^="/jogos/"]')) sight.observe(link);
+    let steppedAt = performance.now();
+    let distance = 120;
+    while (scrollY + innerHeight < document.documentElement.scrollHeight - 1) {
+      scrollBy(0, distance);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const elapsed = performance.now() - steppedAt;
+      steppedAt += elapsed;
+      distance = Math.min(innerHeight, Math.max(120, elapsed * 4));
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    sight.disconnect();
+    for (const link of enteredAt.keys()) settled.add(link.getAttribute('href')!);
+    return [...passedBy].filter((href) => !settled.has(href));
+  });
+}
+
 test('games that only pass by during a scroll are not prepared', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 });
-  await openSearch(page);
-  const asked = watchPrefetches(page);
-  const passed = await page.evaluate(async () => {
-    const links = [...document.querySelectorAll('main a[href^="/jogos/"]')];
-    const seen = new Set<string>();
-    while (scrollY + innerHeight < document.documentElement.scrollHeight - 1) {
-      scrollBy(0, 120);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      for (const link of links) {
-        const box = link.getBoundingClientRect();
-        if (box.top > 0 && box.bottom < innerHeight) seen.add(link.getAttribute('href')!);
-      }
-    }
-    return [...seen];
-  });
-  const shown = await shownGames(page);
-  const skipped = passed.filter((href) => !shown.includes(href));
+  let asked: string[] = [];
+  let skipped: string[] = [];
+  await expect(async () => {
+    await openSearch(page);
+    await page.evaluate(() => scrollTo(0, 0));
+    const preparedAtOpen = await shownGames(page);
+    asked = watchPrefetches(page);
+    skipped = (await scrollPastGames(page)).filter((href) => !preparedAtOpen.includes(href));
+    expect(skipped.length, 'the scroll was fast enough to pass by some games').toBeGreaterThan(0);
+  }).toPass({ timeout: 45_000 });
   await page.waitForTimeout(600);
-  expect(skipped.length).toBeGreaterThan(0);
   expect(asked.filter((path) => skipped.includes(path))).toEqual([]);
 });
 

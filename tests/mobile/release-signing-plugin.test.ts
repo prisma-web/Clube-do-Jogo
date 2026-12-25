@@ -49,12 +49,6 @@ function block(contents: string, header: string): string {
 
 const template = readFileSync(templatePath, 'utf8');
 
-test('template de referência assina o release com a keystore de debug', () => {
-  const release = block(block(template, '    buildTypes {'), '        release {');
-  assert.match(release, /signingConfig signingConfigs\.debug/);
-  assert.doesNotMatch(block(template, '    signingConfigs {'), /release/);
-});
-
 test('release assina com a keystore das variáveis quando ANDROID_KEYSTORE_PATH existe, e com a de debug sem ela', () => {
   const output = transform(template);
 

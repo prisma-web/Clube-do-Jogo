@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createSupabaseDataPort,
   createCommentsClient,
@@ -299,89 +297,4 @@ test('nota demo mantém estado por conta e apaga apenas após confirmação loca
   await client.update({ userId: 'demo-user', isDemo: true, note: updated, expectedUpdatedAt: note.updatedAt });
   await client.remove({ userId: 'demo-user', isDemo: true, gameId: 'hades', noteId: note.id, expectedUpdatedAt: updated.updatedAt });
   assert.deepEqual(await client.read({ userId: 'demo-user', isDemo: true, gameId: 'hades' }), []);
-});
-
-type FixtureUser = { id: string; email: string; password: string };
-type LocalConfig = { url: string; anonKey: string; serviceRoleKey: string; users: FixtureUser[] };
-
-function loadLocalConfig(): LocalConfig | null {
-  const directory = process.env.LOCAL_SUPABASE_TEST_CONFIG;
-  if (!directory) return null;
-  if (!isAbsolute(directory) || !statSync(directory).isDirectory()) throw new Error('LOCAL_SUPABASE_TEST_CONFIG inválido');
-  const status = JSON.parse(readFileSync(join(directory, 'status.json'), 'utf8')) as Record<string, unknown>;
-  const users = JSON.parse(readFileSync(join(directory, 'users.json'), 'utf8')) as FixtureUser[];
-  if (typeof status.API_URL !== 'string' || typeof status.ANON_KEY !== 'string' || typeof status.SERVICE_ROLE_KEY !== 'string' || users.length < 2) return null;
-  return { url: status.API_URL, anonKey: status.ANON_KEY, serviceRoleKey: status.SERVICE_ROLE_KEY, users };
-}
-
-function fixtureUser(config: LocalConfig, label: string) {
-  const user = config.users.find(item => item.email.toLowerCase().includes(label));
-  if (!user) throw new Error(`fixture ${label} ausente`);
-  return user;
-}
-
-function authClient(config: LocalConfig, key: string, scope: string) {
-  return createClient(config.url, key, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false, storageKey: `ex06-private-${scope}-${randomUUID()}` },
-  });
-}
-
-const LEGACY_CLUB = '00000000-0000-4000-8000-000000000001';
-
-test('RLS mantém notas e snapshots privados durante troca de sessão', { skip: loadLocalConfig() ? false : 'SKIP: defina LOCAL_SUPABASE_TEST_CONFIG para a lane RLS', concurrency: false }, async () => {
-  const config = loadLocalConfig();
-  assert.ok(config);
-  const memberFixture = fixtureUser(config, 'member');
-  const otherFixture = fixtureUser(config, 'other');
-  const memberSupabase = authClient(config, config.anonKey, 'member');
-  const otherSupabase = authClient(config, config.anonKey, 'other');
-  const service = authClient(config, config.serviceRoleKey, 'service');
-  const memberAuth = await memberSupabase.auth.signInWithPassword({ email: memberFixture.email, password: memberFixture.password });
-  const otherAuth = await otherSupabase.auth.signInWithPassword({ email: otherFixture.email, password: otherFixture.password });
-  assert.equal(memberAuth.error, null);
-  assert.equal(otherAuth.error, null);
-  const gameId = '00000000-0000-4000-a000-000000000001';
-  const noteId = randomUUID();
-  const createdAt = new Date().toISOString();
-  try {
-    const noteClient = createNotesClient({ port: createSupabaseDataPort(memberSupabase), clubId: LEGACY_CLUB });
-    const note = await noteClient.create({
-      userId: memberFixture.id,
-      isDemo: false,
-      note: { id: noteId, userId: memberFixture.id, gameId, body: 'nota privada EX06', imageDataUrl: 'data:image/png;base64,AA==', createdAt, updatedAt: createdAt },
-    });
-    assert.deepEqual(await noteClient.create({ userId: memberFixture.id, isDemo: false, note }), note);
-    await assert.rejects(noteClient.create({ userId: memberFixture.id, isDemo: false, note: { ...note, body: 'concurrent change' } }), NotesConflictError);
-    const confirmed = await noteClient.read({ userId: memberFixture.id, isDemo: false, gameId });
-    assert.equal(confirmed.filter(item => item.id === noteId).length, 1);
-    assert.equal(confirmed.find(item => item.id === noteId)?.body, 'nota privada EX06');
-    const otherClient = createNotesClient({ port: createSupabaseDataPort(otherSupabase), clubId: LEGACY_CLUB });
-    const otherNotes = await otherClient.read({ userId: otherFixture.id, isDemo: false, gameId });
-    assert.equal(otherNotes.some(item => item.id === note.id || item.body === note.body), false);
-
-    const snapshot = await service.from('cycle_note_snapshots').insert({
-      club_id: LEGACY_CLUB, cycle_month: '2026-08', note_id: noteId, user_id: memberFixture.id, game_id: gameId, body: note.body,
-      image_data_url: note.imageDataUrl, created_at: note.createdAt, updated_at: note.updatedAt,
-    });
-    assert.equal(snapshot.error, null);
-    assert.equal((await noteClient.read({ userId: memberFixture.id, isDemo: false, gameId, snapshotMonth: '2026-08' })).length, 1);
-    const otherSnapshots = await otherClient.read({ userId: otherFixture.id, isDemo: false, gameId, snapshotMonth: '2026-08' });
-    assert.equal(otherSnapshots.some(item => item.id === note.id || item.body === note.body), false);
-
-    const signedOut = await memberSupabase.auth.signOut({ scope: 'local' });
-    assert.equal(signedOut.error, null);
-    const switched = await memberSupabase.auth.signInWithPassword({ email: otherFixture.email, password: otherFixture.password });
-    assert.equal(switched.error, null);
-    await assert.rejects(
-      noteClient.read({ userId: memberFixture.id, isDemo: false, gameId }),
-      /autorizada/i,
-    );
-  } finally {
-    await service.from('game_notes').delete().eq('id', noteId).eq('user_id', memberFixture.id);
-    await service.from('cycle_note_snapshots').delete().eq('note_id', noteId);
-    await Promise.all([
-      memberSupabase.auth.signOut({ scope: 'local' }),
-      otherSupabase.auth.signOut({ scope: 'local' }),
-    ]);
-  }
 });

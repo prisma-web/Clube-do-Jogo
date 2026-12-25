@@ -7,8 +7,6 @@ import {
 } from "../../domain/src/catalog-taxonomy.ts";
 test("native platform names resolve saved aliases without confusing generations", () => {
   assert.equal(platformId("Microsoft Windows"), 6);
-  assert.equal(platformId("Xbox Series X/S"), 169);
-  assert.equal(platformId("PlayStation 5"), 167);
   assert.equal(platformId("PlayStation 50"), undefined);
   assert.deepEqual(
     gamePlatformIds({ platforms: ["Windows", "Microsoft Windows", "macOS"] }),

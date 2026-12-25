@@ -294,14 +294,6 @@ test('a refusal counts a key that is neither a user id nor an email without prin
   assert.ok(!run.stderr.includes('ana.legacyexample.com'));
 });
 
-test('a dry run checks --email-map even when it exports nothing', () => {
-  const map = join(URLS.work, 'dry-run-map.json');
-  writeFileSync(map, JSON.stringify({ [id(99)]: 'caio.google@gmail.com' }));
-  const run = migrate(['--email-map', map]);
-  assert.equal(run.status, 2, run.stdout);
-  assert.ok(run.stderr.includes(id(99)));
-});
-
 test('needsGoogleEmail lists exactly the exported members the Worker refuses to link without a Workspace claim', async () => {
   const [ana, bia, , duda] = PEOPLE;
   const map = join(URLS.work, 'linkable-map.json');

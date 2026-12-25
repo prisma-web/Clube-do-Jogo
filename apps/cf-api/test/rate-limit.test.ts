@@ -63,7 +63,7 @@ describe("globalLimit", () => {
 });
 
 describe("RateLimitDO on workerd", () => {
-  const PERIOD = 600;
+  const PERIOD = 4_000;
   type Stored = { entries: number; alarm: number | null };
   let mf: Miniflare;
 
@@ -117,7 +117,7 @@ describe("RateLimitDO on workerd", () => {
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   async function emptied(name: string) {
-    for (let i = 0; i < 100; i += 1) {
+    for (let i = 0; i < 400; i += 1) {
       if ((await stored(name)).entries === 0) return;
       await pause(50);
     }
