@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { listCoverSummary, renumberListEntries, sameListOrder, withListEntry, withoutListEntry } from './lists';
+import { listCoverSummary, listOrderOf, renumberListEntries, sameListOrder, sortListEntries, withListEntry, withoutListEntry, type ListOrder } from './lists';
 
 const entry = (id: string, position: number) => ({ game: { id }, position, note: null as string | null });
 
@@ -61,4 +61,24 @@ test('listCoverSummary counts every item and keeps the first five covers', () =>
     ['a', 'b', 'c', 'd', 'e'],
   );
   assert.deepEqual(listCoverSummary([]), { item_count: 0, covers: [] });
+});
+
+test('withListEntry can put a new game on top and push the others down', () => {
+  const items = [entry('a', 1), entry('b', 2)];
+  const added = withListEntry(items, { game: { id: 'n' }, note: null }, undefined, true);
+  assert.deepEqual(added.items.map((item) => [item.game.id, item.position]), [['n', 1], ['a', 2], ['b', 3]]);
+  assert.deepEqual(withListEntry([], { game: { id: 'x' }, note: null }, undefined, true).entry, entry('x', 1));
+});
+
+test('a list sorts by its own order by default and by the viewer choice otherwise, keeping each position', () => {
+  const game = (id: string, title: string, release_year: number | null, position: number, added_at: string) => ({ game: { id, title, release_year }, position, note: null, added_at });
+  const items = [game('a', 'Okami', 2006, 1, '2026-03-01'), game('b', 'Chrono Trigger', 1995, 2, '2026-05-01'), game('c', 'Alan Wake', 2010, 3, '2026-04-01')];
+  const order = (choice: ListOrder) => sortListEntries(items, choice).map((item) => `${item.game.id}${item.position}`);
+  assert.deepEqual(order('free'), ['a1', 'b2', 'c3']);
+  assert.deepEqual(order('recent'), ['b2', 'c3', 'a1']);
+  assert.deepEqual(order('year'), ['c3', 'a1', 'b2']);
+  assert.deepEqual(order('title'), ['c3', 'b2', 'a1']);
+  assert.equal(listOrderOf('title'), 'title');
+  assert.equal(listOrderOf('rating'), 'free');
+  assert.equal(listOrderOf(null), 'free');
 });

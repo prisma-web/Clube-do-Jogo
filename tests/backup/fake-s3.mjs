@@ -6,6 +6,7 @@ const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ENTITIES[char]);
 export async function startFakeS3(bucket) {
   const objects = new Map();
   const requests = [];
+  const fake = { refuse: null };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://fake");
     const chunks = [];
@@ -34,6 +35,10 @@ export async function startFakeS3(bucket) {
       );
       return;
     }
+    if (request.method === "PUT" && fake.refuse?.test(key)) {
+      response.writeHead(403).end("<Error><Code>AccessDenied</Code></Error>");
+      return;
+    }
     if (request.method === "PUT") {
       objects.set(key, { body: Buffer.concat(chunks), headers: request.headers });
       response.writeHead(200).end();
@@ -54,11 +59,11 @@ export async function startFakeS3(bucket) {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  return {
+  return Object.assign(fake, {
     endpoint,
     objects,
     requests,
     config: { endpoint, region: "auto", accessKeyId: "fake-key", secretAccessKey: "fake-secret-value", bucket },
     close: () => new Promise((resolve) => server.close(resolve)),
-  };
+  });
 }

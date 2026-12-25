@@ -181,7 +181,7 @@ export const ProfileDiaryScreen = shared(function ProfileDiaryScreen({ profileId
 });
 
 export const ProfileReviewsScreen = shared(function ProfileReviewsScreen({ profileId }: { profileId: string }) {
-  return <LogsScreen profileId={profileId} title="Resenhas" reviews />;
+  return <LogsScreen profileId={profileId} title="Análises" reviews />;
 });
 
 export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId }: { profileId: string }) {

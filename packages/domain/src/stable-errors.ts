@@ -25,7 +25,7 @@ export const LIMIT_MESSAGES: Record<string, string> = {
   club_messages_body_limit: 'A mensagem precisa ter entre 1 e 4.000 caracteres.',
   club_message_reactions_emoji_limit: 'Reação inválida.',
   game_logs_rating_range: 'A nota vai de meia a cinco estrelas.',
-  game_logs_review_limit: 'A resenha aceita até 5.000 caracteres.',
+  game_logs_review_limit: 'A análise aceita até 5.000 caracteres.',
   game_logs_platform_limit: 'A plataforma aceita até 80 caracteres.',
   game_lists_title_limit: 'O título da lista precisa ter entre 1 e 120 caracteres.',
   game_lists_description_limit: 'A descrição da lista aceita até 2.000 caracteres.',

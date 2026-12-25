@@ -2391,6 +2391,42 @@ export type Database = {
         }
         Relationships: []
       }
+      list_sorts: {
+        Row: {
+          list_id: string
+          sort: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          list_id: string
+          sort: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          list_id?: string
+          sort?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "list_sorts_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "game_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "list_sorts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meeting_reminders: {
         Row: {
           claimed_at: string | null
@@ -3039,6 +3075,74 @@ export type Database = {
           {
             foreignKeyName: "role_events_target_user_id_fkey"
             columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shelf_positions: {
+        Row: {
+          game_id: string
+          placed_at: string
+          position: number
+          shelf: string
+          user_id: string
+        }
+        Insert: {
+          game_id: string
+          placed_at?: string
+          position: number
+          shelf: string
+          user_id: string
+        }
+        Update: {
+          game_id?: string
+          placed_at?: string
+          position?: number
+          shelf?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shelf_positions_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shelf_positions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shelf_sorts: {
+        Row: {
+          shelf: string
+          sort: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          shelf: string
+          sort: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          shelf?: string
+          sort?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shelf_sorts_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -3874,6 +3978,10 @@ export type Database = {
         Returns: boolean
       }
       pending_vote_reminders: { Args: { target_users: string[] }; Returns: Json }
+      place_shelf_games: {
+        Args: { game_ids: string[]; positions: number[]; target_shelf: string }
+        Returns: Json
+      }
       plain_message_text: { Args: { body: string }; Returns: string }
       post_thread_message: {
         Args: {
@@ -4194,6 +4302,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_list_sort: {
+        Args: { chosen: string; target_list: string }
+        Returns: undefined
+      }
       set_meeting_option_vote: {
         Args: { available?: boolean; target_option: string }
         Returns: boolean
@@ -4207,6 +4319,10 @@ export type Database = {
         Returns: Json
       }
       set_profile_theme: { Args: { new_theme: string }; Returns: undefined }
+      set_shelf_sort: {
+        Args: { chosen: string; target_shelf: string }
+        Returns: undefined
+      }
       set_scoped_club_game: {
         Args: { mode: string; selected_game_id: string; target_club: string }
         Returns: Json

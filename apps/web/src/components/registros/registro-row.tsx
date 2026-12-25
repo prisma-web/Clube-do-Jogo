@@ -22,7 +22,7 @@ export function RegistroRow({ registro, onOpen }: { registro: GameLog; onOpen: (
 
 export function FollowedRegistroRow({ followed: { user, registro } }: { followed: FollowedRegistro }) {
   const href = useProfileLink(user);
-  const review = registro.review && (registro.spoiler ? "Resenha com spoilers" : `“${registro.review}”`);
+  const review = registro.review && (registro.spoiler ? "Análise com spoilers" : `“${registro.review}”`);
   return (
     <ListRow
       href={href}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, libraryEntries, shelfFacets } from './shelf-filters';
+import { placementMap } from './free-order';
+import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, libraryEntries, shelfFacets, SHELF_ORDER_LABELS, shelfOrderOf, shelfOrders } from './shelf-filters';
 
 const shelf = [
   { status: 'playing' as const, rating: 8, updated_at: '2026-12-01', game: { id: 'a', title: 'Pokémon Pokopia', release_year: 2026, genres: ['Simulação'], platform_ids: [508] } },
@@ -31,4 +32,31 @@ test('a favourite without a status belongs to the library but to no status', () 
   const entries = libraryEntries([playing], [{ game: playing.game, created_at: '2026-01-01' }, { game: { id: 'b', title: 'B' }, created_at: '2026-01-02' }]);
   assert.deepEqual(entries.map(({ game, status }) => [game.id, status]), [['a', 'playing'], ['b', null]]);
   assert.deepEqual(filterShelf(entries, { ...EMPTY_SHELF_FILTERS, status: 'want' }, new Set()), []);
+});
+
+test('status shelves offer and default to the free order; favourites and the whole library do not have it', () => {
+  assert.deepEqual(shelfOrders('want'), ['free', 'recent', 'year', 'title', 'rating']);
+  assert.deepEqual(shelfOrders(null), ['recent', 'year', 'title', 'rating']);
+  assert.deepEqual(shelfOrders('want', true), ['recent', 'year', 'title', 'rating']);
+  assert.equal(shelfOrderOf('want', false, null), 'free');
+  assert.equal(shelfOrderOf('want', false, 'title'), 'title');
+  assert.equal(shelfOrderOf(null, true, 'free'), 'recent');
+  assert.equal(shelfOrderOf(null, false, 'nonsense'), 'recent');
+  assert.equal(SHELF_ORDER_LABELS.recent, 'Adicionados por último');
+});
+
+test('the free order puts games without a place on top and the rest in the hand-made order', () => {
+  const placements = placementMap([{ game_id: 'b', position: 1, placed_at: '2026-12-10' }, { game_id: 'a', position: 2, placed_at: '2026-12-10' }]);
+  const want = shelf.map((entry) => ({ ...entry, status: 'want' as const }));
+  const order = (filters: Partial<typeof EMPTY_SHELF_FILTERS>) => filterShelf(want, { ...EMPTY_SHELF_FILTERS, status: 'want', ...filters }, new Set(), placements).map(({ game }) => game.id);
+  assert.deepEqual(order({ order: 'free' }), ['c', 'b', 'a']);
+  assert.deepEqual(order({ order: 'recent' }), ['c', 'a', 'b'], 'switching away keeps the places untouched');
+  assert.deepEqual(order({ order: 'free', text: 'a' }), ['c', 'b', 'a'].filter((id) => ['a', 'c'].includes(id)));
+  assert.deepEqual(filterShelf(want, { ...EMPTY_SHELF_FILTERS, order: 'free' }, new Set(), placements).map(({ game }) => game.id), ['c', 'a', 'b'], 'outside a status shelf free falls back to recent');
+});
+
+test('favourites sort by when they were favourited, even the shelved ones', () => {
+  const playing = { game: { id: 'a', title: 'A' }, status: 'playing' as const, rating: null, liked: false, updated_at: '2026-12-20' };
+  const entries = libraryEntries([playing], [{ game: playing.game, created_at: '2026-01-01' }, { game: { id: 'b', title: 'B' }, created_at: '2026-06-01' }]);
+  assert.deepEqual(filterShelf(entries, { ...EMPTY_SHELF_FILTERS, favorites: true }, new Set(['a', 'b'])).map(({ game }) => game.id), ['b', 'a']);
 });

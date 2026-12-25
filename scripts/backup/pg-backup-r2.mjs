@@ -1,70 +1,50 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
-import { mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { mediaPrivateConfig } from "../../apps/web/src/lib/media-config.ts";
-import { encryptFile } from "./backup-crypto.mjs";
-import { identifyDatabase } from "./identity.mjs";
-import { isPooled, pgPassword, redactConnection, withPgAuth } from "./pg-auth.mjs";
-import { createBackupStore } from "./r2.mjs";
-import { backupKey, BACKUP_PREFIX, expiredBackups, retentionDays } from "./retention.mjs";
+import { accessSummary } from "./access.mjs";
+import { identifyCatalog, identifyDatabase } from "./identity.mjs";
+import { isPooled } from "./pg-auth.mjs";
+import { checkDump, pgTools } from "./pg-tools.mjs";
+import { accessKey, backupKey, BACKUPS, retentionDays } from "./retention.mjs";
+import { inWorkDir, privateStore, prune, requireSettings, runMain, storeFiles } from "./store-backup.mjs";
 
-const secrets = [process.env.BACKUP_DB_URL, pgPassword(process.env.BACKUP_DB_URL), process.env.BACKUP_ENCRYPTION_KEY, process.env.MEDIA_S3_SECRET_ACCESS_KEY, process.env.MEDIA_PRIVATE_SECRET_ACCESS_KEY].filter(Boolean);
-const redact = (text) => redactConnection(secrets.reduce((clean, secret) => clean.split(secret).join("***"), String(text)), process.env.BACKUP_DB_URL);
-
-function runPg(tool, binary, databaseUrl, args) {
-  return withPgAuth(databaseUrl, (dbname, env) => new Promise((resolve, reject) => {
-    const child = spawn(binary || tool, [...args, `--dbname=${dbname}`], { env, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    let errors = "";
-    child.stdout.on("data", (chunk) => {
-      output += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      errors += chunk;
-    });
-    child.on("error", (error) => reject(new Error(`${tool} não iniciou: ${error.code || "erro"}`)));
-    child.on("close", (code) => (code === 0 ? resolve(output.trim()) : reject(new Error(`${tool} saiu com ${code}: ${redact(errors).trim().slice(-500)}`))));
-  }));
-}
-
-const query = (databaseUrl) => (sql) => runPg("psql", process.env.PSQL, databaseUrl, ["-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-c", sql]);
-const dump = (databaseUrl, output) => runPg("pg_dump", process.env.PG_DUMP, databaseUrl, ["--format=custom", "--no-owner", "--no-acl", "--file", output]);
+const SOURCES = {
+  app: { setting: "BACKUP_DB_URL", identify: identifyDatabase },
+  catalog: { setting: "CATALOG_BACKUP_DB_URL", identify: identifyCatalog },
+};
 
 async function main() {
-  const databaseUrl = process.env.BACKUP_DB_URL;
-  const secret = process.env.BACKUP_ENCRYPTION_KEY;
-  const config = mediaPrivateConfig(process.env);
-  if (!databaseUrl) throw new Error("Defina BACKUP_DB_URL.");
-  if (!secret) throw new Error("Defina BACKUP_ENCRYPTION_KEY.");
-  if (!config) throw new Error("Defina MEDIA_S3_ENDPOINT, MEDIA_PRIVATE_BUCKET e as chaves do bucket privado.");
-  const days = retentionDays(process.env.BACKUP_RETENTION_DAYS);
-  const store = createBackupStore(config);
-  const database = { ...(await identifyDatabase(query(databaseUrl))), pooled: isPooled(databaseUrl) };
+  const name = process.argv[2] ?? "app";
+  const source = SOURCES[name];
+  if (!source) throw new Error(`Use um destes: ${Object.keys(SOURCES).join(", ")}.`);
+  requireSettings(source.setting, "BACKUP_ENCRYPTION_KEY");
+  retentionDays(process.env.BACKUP_RETENTION_DAYS);
+  const store = privateStore();
+  const databaseUrl = process.env[source.setting];
+  const pg = pgTools(databaseUrl);
+  const database = { ...(await source.identify(pg.query)), pooled: isPooled(databaseUrl) };
   const now = new Date();
-  const work = await mkdtemp(join(tmpdir(), "cdj-backup-"));
-  try {
-    const plain = join(work, "clube.dump");
-    const sealed = join(work, "clube.dump.enc");
-    await dump(databaseUrl, plain);
-    const dumped = (await stat(plain)).size;
-    await encryptFile(plain, sealed, secret);
-    await rm(plain);
-    const key = backupKey(now);
-    const uploaded = await store.putFile(key, sealed);
-    const expired = database.inStep ? expiredBackups((await store.list(BACKUP_PREFIX)).map((object) => object.key), now, days) : [];
-    for (const old of expired) await store.delete(old);
-    console.log(JSON.stringify({ database, key, bucket: config.bucket, dumpBytes: dumped, encryptedBytes: uploaded, retentionDays: days, pruned: expired }, null, 2));
+  const key = backupKey(BACKUPS[name], now);
+  await inWorkDir("backup", async (work) => {
+    const dump = join(work, "clube.dump");
+    await pg.dump(dump);
+    await checkDump(dump);
+    const sizes = await storeFiles(store, [{ key, path: dump }]);
+    const access = await (async () => {
+      const snapshot = await pg.access();
+      const path = join(work, "access.json");
+      await writeFile(path, JSON.stringify(snapshot), { mode: 0o600 });
+      Object.assign(sizes, await storeFiles(store, [{ key: accessKey(key), path }]));
+      return snapshot;
+    })().catch((error) => ({ error }));
+    const complete = database.inStep && !access.error;
+    const pruned = complete ? await prune(store, BACKUPS[name], now) : [];
+    console.log(JSON.stringify({ source: name, database, key, sizes, access: access.error ? null : accessSummary(access), retentionDays: retentionDays(process.env.BACKUP_RETENTION_DAYS), pruned }, null, 2));
+    if (access.error) throw new Error(`O dump foi salvo sem o retrato das permissões e nenhum backup antigo foi apagado: ${access.error.message}`);
     if (!database.inStep) {
       throw new Error(`O dump foi salvo e nenhum backup antigo foi apagado, mas o histórico não bate com o repositório (faltam no banco: ${database.pending.join(", ") || "nenhuma"}; só no banco: ${database.unknown.join(", ") || "nenhuma"}). Ou uma migração não foi aplicada, ou BACKUP_DB_URL não é o banco que o CI migra.`);
     }
-  } finally {
-    await rm(work, { recursive: true, force: true });
-  }
+  });
 }
 
-main().catch((error) => {
-  console.error(`Backup falhou: ${redact(error instanceof Error ? error.message : error)}`);
-  process.exitCode = 1;
-});
+runMain("Backup falhou", main);

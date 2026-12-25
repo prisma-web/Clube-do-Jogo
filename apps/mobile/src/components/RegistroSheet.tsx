@@ -241,7 +241,7 @@ function RegistroFormFields({ draft, onSave, onRemove, saveRef }: { draft: Regis
             chevron={false}
             title={registroLabels.remove}
             onPress={async () => {
-              if (!registro.review || (await confirm({ title: 'Apagar registro?', message: 'A resenha também será apagada.', confirm: 'Apagar', destructive: true }))) onRemove(registro);
+              if (!registro.review || (await confirm({ title: 'Apagar registro?', message: 'A análise também será apagada.', confirm: 'Apagar', destructive: true }))) onRemove(registro);
             }}
           />
         </ListSection>

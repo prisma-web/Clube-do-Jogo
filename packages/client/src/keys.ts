@@ -60,6 +60,7 @@ export const keys = {
   logs: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'logs', userId] as const,
   stats: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'stats', userId] as const,
   lists: (s: Scope, ownerId: string) => ['diary', ...scopeOf(s), 'lists', ownerId] as const,
+  libraryOrder: (s: Scope) => ['diary', ...scopeOf(s), 'library-order'] as const,
   list: (s: Scope, listId: string) => ['diary', ...scopeOf(s), 'list', listId] as const,
   gameDescriptions: (s: Scope, gameIds: readonly string[]) => ['game-descriptions', ...scopeOf(s), [...gameIds].sort().join(',')] as const,
   listMemberships: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'list-memberships', gameId] as const,

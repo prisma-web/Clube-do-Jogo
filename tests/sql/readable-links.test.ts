@@ -9,7 +9,7 @@ const db = connect();
 const { as, asService, asRoot, attempt, call, rows, step } = helpers(db, w);
 const LIST = (n: number) => w.id(500 + n);
 const CATALOG = (n: number) => w.id(600 + n);
-const migration = readFileSync(new URL('../../supabase/migrations/20261224160000_readable_links.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../../supabase/migrations/20261225050000_readable_links.sql', import.meta.url), 'utf8');
 const backfill = /LOCK TABLE[\s\S]*?END \$\$;/.exec(migration)?.[0] ?? '';
 const cgdbFile = readFileSync(new URL('../../infra/catalog-db/neon/004_game_slugs.sql', import.meta.url), 'utf8');
 const cgdbBackfill = /LOCK TABLE[\s\S]*?END \$\$;/.exec(cgdbFile)?.[0] ?? '';

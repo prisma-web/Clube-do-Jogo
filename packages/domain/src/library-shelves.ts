@@ -1,7 +1,8 @@
 import { GAME_STATUS_LABELS, type GameStatus } from './diary';
 import { libraryLabels } from './labels';
 import { libraryHref } from './sections';
-import { EMPTY_SHELF_FILTERS, filterShelf, type FilterableShelfEntry } from './shelf-filters';
+import { NO_PLACEMENTS, type ShelfPlacements } from './free-order';
+import { EMPTY_SHELF_FILTERS, filterShelf, shelfOrderOf, type FilterableShelfEntry, type ShelfOrder } from './shelf-filters';
 
 export type LibraryShelfId = GameStatus | 'favorites';
 export type LibraryList = LibraryShelfId | 'all';
@@ -47,12 +48,23 @@ export function libraryListFilters(list: LibraryList): { status: GameStatus | nu
   return { status: list === 'all' || list === 'favorites' ? null : list, favorites: list === 'favorites' };
 }
 
+export interface ShelfArrangement {
+  order: ShelfOrder;
+  placements: ShelfPlacements;
+}
+
+export function shelfArrangement(list: LibraryList, saved: string | null | undefined, placements: ShelfPlacements = NO_PLACEMENTS): ShelfArrangement {
+  const { status, favorites } = libraryListFilters(list);
+  return { order: shelfOrderOf(status, favorites, saved), placements };
+}
+
 export function libraryShelves<T extends FilterableShelfEntry>(
   entries: readonly T[],
   favoriteIds: ReadonlySet<string>,
+  arrangement: (list: LibraryList) => ShelfArrangement = (list) => shelfArrangement(list, null),
 ): Array<{ list: LibraryShelfId; entries: T[] }> {
-  return LIBRARY_SHELVES.map((list) => ({
-    list,
-    entries: filterShelf(entries, { ...EMPTY_SHELF_FILTERS, ...libraryListFilters(list) }, favoriteIds),
-  })).filter((shelf) => shelf.entries.length > 0);
+  return LIBRARY_SHELVES.map((list) => {
+    const { order, placements } = arrangement(list);
+    return { list, entries: filterShelf(entries, { ...EMPTY_SHELF_FILTERS, ...libraryListFilters(list), order }, favoriteIds, placements) };
+  }).filter((shelf) => shelf.entries.length > 0);
 }

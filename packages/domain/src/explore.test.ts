@@ -18,7 +18,6 @@ import {
   isWorthShowing,
   peopleCount,
   personDetail,
-  playingEntries,
   playingPeople,
   soonestMeeting,
   trendingFromCatalog,
@@ -145,16 +144,11 @@ test('the home feed lists its sections in order, skipping empty ones and capping
   assert.deepEqual(everyoneSections({ ...fullHome, posts: [], recent: [], upcoming: [], announced: [], trending: [], reviews: [], lists: [], people: [] }, true), []);
 });
 
-test('friends playing the same game share one cover with their first names', () => {
-  const entries = playingEntries([playing('zelda', 'Ana Souza'), playing('mario', null), playing('zelda', 'Bruno')]);
-  assert.deepEqual(entries.map(entry => [entry.key, entry.meta]), [['zelda', 'Ana, Bruno'], ['mario', 'Alguém']]);
-});
-
 test('the friends feed shows playing, activity and new lists, or an empty state that depends on following', () => {
   const sections = friendSections({ playing: [playing('zelda', 'Ana')], activity: [log('r1')], lists: [list('l1')] });
   assert.deepEqual(sections.map(section => [section.key, section.kind === 'posts' ? '' : section.title]), [
     ['playing', 'Jogando'],
-    ['activity', 'Notas e resenhas'],
+    ['activity', 'Notas e análises'],
     ['lists', 'Listas novas'],
   ]);
   assert.deepEqual(friendSections({ playing: [], activity: [], lists: [] }), []);

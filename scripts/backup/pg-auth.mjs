@@ -44,6 +44,7 @@ export async function withPgAuth(databaseUrl, run) {
   const env = { ...process.env };
   delete env.PGPASSWORD;
   delete env.BACKUP_DB_URL;
+  delete env.CATALOG_BACKUP_DB_URL;
   delete env.RESTORE_DB_URL;
   if (!pgpass) return run(dbname, env);
   const dir = await mkdtemp(join(tmpdir(), "cdj-pgpass-"));
@@ -80,6 +81,14 @@ export function redactConnection(text, databaseUrl) {
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
     .reduce((clean, part) => clean.split(part).join("***"), withoutAddresses);
+}
+
+export function serverAddress(databaseUrl) {
+  const url = new URL(databaseUrl);
+  const { values } = parseLibpqQuery(url.search);
+  const host = values.get("host") ?? values.get("hostaddr") ?? url.hostname;
+  const port = values.get("port") ?? url.port;
+  return port ? `${host}:${port}` : host;
 }
 
 export function isPooled(databaseUrl) {
