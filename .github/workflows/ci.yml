@@ -2,10 +2,15 @@ name: Catalog and packages
 
 on:
   push:
+    branches: [master]
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: packages-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   packages:
