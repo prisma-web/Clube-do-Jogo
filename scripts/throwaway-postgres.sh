@@ -2,19 +2,39 @@
 
 THROWAWAY_PG_PACKAGE="@embedded-postgres/linux-x64@17.6.0-beta.15"
 
+throwaway_pg_complete() { [[ -x "$1/bin/initdb" && -x "$1/bin/pg_ctl" && -x "$1/bin/postgres" ]]; }
+
+throwaway_pg_install() {
+  local extensions="${1:-}" key cache install build
+  key="${THROWAWAY_PG_PACKAGE##*@}-$({ declare -f throwaway_pg_install; [[ -z "$extensions" ]] || cat "$extensions"/*; } | sha256sum | cut -c1-12)"
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/clube-do-jogo"
+  install="$cache/postgres-$key"
+  if ! throwaway_pg_complete "$install"; then
+    mkdir -p "$cache"
+    find "$cache" -maxdepth 1 -name 'build-*' -mmin +1440 -exec rm -rf {} +
+    build="$(mktemp -d "$cache/build-XXXXXX")"
+    (cd "$build" && npm pack "$THROWAWAY_PG_PACKAGE" --silent >/dev/null && tar xzf ./*.tgz) || { rm -rf "$build"; return 1; }
+    node -e '
+      const fs = require("fs"), path = require("path");
+      const base = process.argv[1];
+      for (const { source, target } of JSON.parse(fs.readFileSync(path.join(base, "native/pg-symlinks.json"), "utf8"))) {
+        const t = path.join(base, target);
+        if (!fs.existsSync(t)) fs.symlinkSync(path.basename(source), t);
+      }' "$build/package"
+    chmod +x "$build/package/native/bin/"*
+    [[ -z "$extensions" ]] || cp "$extensions"/* "$build/package/native/share/postgresql/extension/"
+    throwaway_pg_complete "$install" || rm -rf "$install"
+    mv -T "$build/package/native" "$install" 2>/dev/null || throwaway_pg_complete "$install"
+    rm -rf "$build"
+  fi
+  THROWAWAY_PG_BIN="$install/bin"
+}
+
 throwaway_pg_start() {
-  local work="$1" port="$2" superuser="${3:-postgres}" bin
-  mkdir -p "$work/pg" "$work/sock"
-  (cd "$work/pg" && npm pack "$THROWAWAY_PG_PACKAGE" --silent >/dev/null && tar xzf ./*.tgz)
-  node -e '
-    const fs = require("fs"), path = require("path");
-    const base = process.argv[1];
-    for (const { source, target } of JSON.parse(fs.readFileSync(path.join(base, "native/pg-symlinks.json"), "utf8"))) {
-      const t = path.join(base, target);
-      if (!fs.existsSync(t)) fs.symlinkSync(path.basename(source), t);
-    }' "$work/pg/package"
-  bin="$work/pg/package/native/bin"
-  chmod +x "$bin/"*
+  local work="$1" port="$2" superuser="${3:-postgres}" extensions="${4:-}" bin
+  mkdir -p "$work/sock"
+  throwaway_pg_install "$extensions"
+  bin="$THROWAWAY_PG_BIN"
   "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C \
     --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null
   "$bin/pg_ctl" -D "$work/pgdata" -w -l "$work/postgres.log" \
@@ -29,7 +49,7 @@ throwaway_pg_start() {
 throwaway_pg_stop() {
   local work="$1"
   [[ -f "$work/pgdata/postmaster.pid" ]] || return 0
-  "$work/pg/package/native/bin/pg_ctl" -D "$work/pgdata" -m immediate stop >/dev/null 2>&1 || true
+  "$THROWAWAY_PG_BIN/pg_ctl" -D "$work/pgdata" -m immediate stop >/dev/null 2>&1 || true
 }
 
 throwaway_pg_supabase_stub() {
