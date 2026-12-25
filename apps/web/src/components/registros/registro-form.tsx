@@ -289,7 +289,7 @@ export function RegistroFormFields({
             open={confirming}
             onOpenChange={setConfirming}
             title="Apagar registro?"
-            message="A resenha também será apagada."
+            message="A análise também será apagada."
             confirmLabel="Apagar"
             destructive
             onConfirm={() => onRemove(registro)}

@@ -1145,7 +1145,7 @@ export const gamePageLabels = {
   images: 'Imagens',
   allImages: 'Ver todas',
   about: 'Sobre o jogo',
-  reviews: 'Resenhas',
+  reviews: 'Análises',
   lists: 'Em listas',
   more: 'Carregar mais',
   similar: 'Parecidos',
@@ -1291,7 +1291,7 @@ const friendActions: Record<GameStatus, string> = {
 export function friendActionLabel(name: string, log: Pick<GameLog, 'status_after' | 'replay' | 'rating' | 'review'>): string {
   if (log.status_after === 'playing' && log.replay) return `${name} voltou a jogar`;
   if (log.status_after) return `${name} ${friendActions[log.status_after]}`;
-  if (log.review) return `${name} resenhou`;
+  if (log.review) return `${name} escreveu uma análise`;
   return `${name} ${log.rating ? 'deu nota' : 'registrou'}`;
 }
 

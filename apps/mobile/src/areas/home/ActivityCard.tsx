@@ -1,26 +1,31 @@
+import { useState } from 'react';
 import { View } from 'react-native';
-import { ACTIVITY_GROUP_MAX, activityGroupLabel, countGames, formatAgo, GAME_STATUS_LABELS, gameHref, linkPath, listPath, type CommunityList, type CommunityLog, type FriendActivityItem } from '@clube-do-jogo/domain';
+import { ACTIVITY_GROUP_MAX, activityVerb, countGames, feedLessLabel, feedMoreLabel, formatTime, GAME_STATUS_LABELS, gameHref, linkPath, listPath, splitFeedGames, type CommunityList, type CommunityLog } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { bounded } from '@/ui/bounded';
 import { Disclosure } from '@/ui/disclosure';
+import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { LogMarks, ReviewText } from './parts';
 
 type ListItem = CommunityList;
-type LogItem = CommunityLog;
-type Group = NonNullable<LogItem['group']>;
+type Group = NonNullable<CommunityLog['group']>;
 
-function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
+function Header({ item }: { item: CommunityLog }) {
+  const verb = item.group ? `registrou ${countGames(item.group.count)}` : activityVerb(item.log);
   return (
-    <View className="min-w-0 flex-row items-baseline gap-1.5">
+    <View className="min-w-0 flex-row items-center gap-2">
+      <Press feedback="scale" label={item.user.name} onPress={() => go(linkPath('perfil', item.user))} className="shrink-0">
+        <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} size={24} />
+      </Press>
       <Text className="min-w-0 flex-1 text-subhead text-label-2">
         <Text className="font-semibold text-label" onPress={() => go(linkPath('perfil', item.user))}>
           {item.user.name}
         </Text>{' '}
         {verb}
       </Text>
-      <Text className="tabular shrink-0 text-footnote text-label-2">{formatAgo(item.created_at)}</Text>
+      <Text className="tabular shrink-0 text-footnote text-label-2">{formatTime(item.created_at)}</Text>
     </View>
   );
 }
@@ -68,110 +73,87 @@ export function ListPreview({ list, owner, tone = 'card', width = 256 }: { list:
   );
 }
 
-const GROUP_COVERS = 4;
-
-function RegistroGroup({ group }: { group: Group }) {
-  const rest = group.count - Math.min(GROUP_COVERS, group.items.length);
-  const hidden = group.count - group.items.length;
+function GameRows({ items }: { items: Group['items'] }) {
   return (
-    <Disclosure
-      className="mt-1.5"
-      triggerClassName="rounded-control"
-      contentClassName="pt-1"
-      summary={
-        <View accessibilityLabel="Ver os jogos" className="max-w-64 flex-row gap-1.5">
-          {group.items.slice(0, GROUP_COVERS).map(({ game }) => (
-            <View key={game.id} className="flex-1">
-              <Poster src={game.image_url} title={game.title} thumb className="w-full" />
-            </View>
-          ))}
-          {rest > 0 ? (
-            <View className="aspect-[3/4] flex-1 items-center justify-center rounded-[8px] bg-fill-3">
-              <Text className="tabular text-subhead font-semibold text-label">+{rest}</Text>
-            </View>
-          ) : null}
-        </View>
-      }
-    >
-      <View className="-mx-1">
-        {bounded(group.items, ACTIVITY_GROUP_MAX).map(({ id, game, log }) => (
-          <Press key={id} feedback="row" label={game.title} onPress={() => go(gameHref(game))} className="min-h-[3.75rem] flex-row items-center gap-3 rounded-control px-1">
-            <Poster src={game.image_url} title={game.title} thumb width={40} />
-            <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-body text-label">
-                {game.title}
-              </Text>
-              <View className="mt-0.5 flex-row items-center gap-2">
-                <LogMarks log={log} />
-                {log.status_after ? (
-                  <Text numberOfLines={1} className="text-footnote text-label-2">
-                    {GAME_STATUS_LABELS[log.status_after]}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          </Press>
-        ))}
-        {hidden > 0 ? <Text className="px-1 py-2 text-footnote text-label-2">e mais {countGames(hidden)}</Text> : null}
-      </View>
-    </Disclosure>
-  );
-}
-
-export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
-  const avatar = (
-    <Press feedback="scale" label={item.user.name} onPress={() => go(linkPath('perfil', item.user))} className="shrink-0 self-start">
-      <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} size={40} />
-    </Press>
-  );
-  if (item.kind === 'list')
-    return (
-      <View className="flex-row gap-3 px-4 py-3.5">
-        {avatar}
-        <View className="min-w-0 flex-1">
-          <Byline item={item} verb="criou uma lista" />
-          <View className="mt-2">
-            <ListPreview list={item.list} tone="inset" width={220} />
-          </View>
-        </View>
-      </View>
-    );
-  if (item.group)
-    return (
-      <View className="flex-row gap-3 px-4 py-3.5">
-        {avatar}
-        <View className="min-w-0 flex-1">
-          <Byline item={item} verb={activityGroupLabel(item.group)} />
-          <RegistroGroup group={item.group} />
-        </View>
-      </View>
-    );
-  const { log, game } = item;
-  return (
-    <View className="flex-row gap-3 px-4 py-3.5">
-      {avatar}
-      <View className="min-w-0 flex-1">
-        <Byline item={item} verb={log.review ? 'resenhou' : 'registrou'} />
-        <View className="mt-1.5 min-w-0 flex-row gap-3">
+    <View className="-mx-1">
+      {bounded(items, ACTIVITY_GROUP_MAX).map(({ id, game, log }) => (
+        <Press key={id} feedback="row" label={game.title} onPress={() => go(gameHref(game))} className="min-h-14 flex-row items-center gap-3 rounded-control px-1">
+          <Poster src={game.image_url} title={game.title} thumb width={36} />
           <View className="min-w-0 flex-1">
-            <Text className="text-headline text-label" onPress={() => go(gameHref(game))}>
+            <Text numberOfLines={1} className="text-body text-label">
               {game.title}
-              {game.release_year ? <Text className="tabular text-footnote font-normal text-label-2">{`  ${game.release_year}`}</Text> : null}
             </Text>
-            <View className="mt-1 min-h-[1.125rem] flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
-              <LogMarks log={{ ...log, review: null }} />
-              {log.status_after ? <Text className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</Text> : null}
-              {log.platform ? (
+            <View className="mt-0.5 flex-row items-center gap-2">
+              <LogMarks log={log} />
+              {log.status_after ? (
                 <Text numberOfLines={1} className="text-footnote text-label-2">
-                  {log.platform}
+                  {GAME_STATUS_LABELS[log.status_after]}
                 </Text>
               ) : null}
             </View>
           </View>
-          <Poster src={game.image_url} title={game.title} thumb width={56} onPress={() => go(gameHref(game))} />
-        </View>
-        {log.review ? <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" /> : null}
-      </View>
+        </Press>
+      ))}
     </View>
+  );
+}
+
+function RegistroGroup({ group }: { group: Group }) {
+  const { visible, rest } = splitFeedGames(group.items);
+  const unloaded = group.count - group.items.length;
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="mt-2">
+      <GameRows items={visible} />
+      {rest.length > 0 ? (
+        <Disclosure
+          open={open}
+          onOpenChange={setOpen}
+          className="mt-1"
+          triggerClassName="justify-center rounded-control bg-fill-4 px-3"
+          contentClassName="pt-1"
+          summary={
+            <Text className="text-center text-subhead font-semibold text-label">{open ? feedLessLabel : feedMoreLabel(rest.length)}</Text>
+          }
+        >
+          <GameRows items={rest} />
+        </Disclosure>
+      ) : null}
+      {unloaded > 0 ? <Text className="px-1 pt-2 text-footnote text-label-2">e mais {countGames(unloaded)}</Text> : null}
+    </View>
+  );
+}
+
+export function ActivityCard({ item, viewerId }: { item: CommunityLog; viewerId: string | null }) {
+  const { log, game } = item;
+  return (
+    <Card className="px-3.5 py-3">
+      <Header item={item} />
+      {item.group ? (
+        <RegistroGroup group={item.group} />
+      ) : (
+        <>
+          <View className="mt-2.5 min-w-0 flex-row items-start gap-3">
+            <Poster src={game.image_url} title={game.title} thumb width={48} onPress={() => go(gameHref(game))} />
+            <View className="min-w-0 flex-1">
+              <Text className="text-headline text-label" onPress={() => go(gameHref(game))}>
+                {game.title}
+                {game.release_year ? <Text className="tabular text-footnote font-normal text-label-2">{`  ${game.release_year}`}</Text> : null}
+              </Text>
+              <View className="mt-1 min-h-[1.125rem] flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+                <LogMarks log={{ ...log, review: null }} />
+                {log.status_after ? <Text className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</Text> : null}
+                {log.platform ? (
+                  <Text numberOfLines={1} className="text-footnote text-label-2">
+                    {log.platform}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+          {log.review ? <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" /> : null}
+        </>
+      )}
+    </Card>
   );
 }

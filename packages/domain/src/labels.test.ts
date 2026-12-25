@@ -667,7 +667,7 @@ test('a friend action names what the log did', () => {
   const log = { status_after: null, replay: false, rating: null, review: null } as const;
   assert.equal(friendActionLabel('Ana', { ...log, status_after: 'playing', replay: true }), 'Ana voltou a jogar');
   assert.equal(friendActionLabel('Ana', { ...log, status_after: 'finished' }), 'Ana terminou');
-  assert.equal(friendActionLabel('Ana', { ...log, review: 'boa' }), 'Ana resenhou');
+  assert.equal(friendActionLabel('Ana', { ...log, review: 'boa' }), 'Ana escreveu uma análise');
   assert.equal(friendActionLabel('Ana', { ...log, rating: 4 }), 'Ana deu nota');
   assert.equal(friendActionLabel('Ana', log), 'Ana registrou');
 });
