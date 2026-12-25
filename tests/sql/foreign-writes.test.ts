@@ -29,13 +29,26 @@ step('a member cannot create, change or delete a note in the name of another mem
   assert.deepEqual(await rows('SELECT id, body FROM game_notes WHERE user_id = $1', [w.U.C]), [{ id: NOTE, body: 'minha' }]);
 });
 
-step('a member cannot vote in the name of another member', async () => {
-  const vote = (owner: string) =>
-    attempt("INSERT INTO votes(club_id, user_id, game_id, vote_month, choice) VALUES ($1, $2, $3, '2026-12', 'would_play')", [w.CLUB, owner, GAME]);
+const vote = (owner: string) =>
+  attempt("INSERT INTO votes(club_id, user_id, game_id, vote_month, choice) VALUES ($1, $2, $3, '2026-12', 'would_play')", [w.CLUB, owner, GAME]);
+const voters = async () => (await rows<{ user_id: string }>("SELECT user_id FROM votes WHERE club_id = $1 AND vote_month = '2026-12'", [w.CLUB])).map(row => row.user_id);
+
+step('the vote trigger refuses a vote in the name of another member', async () => {
   await as('D');
   await resetLimits();
-  const refused = await vote(w.U.C);
-  assert.equal(refused.error?.code, '42501', refused.error?.message);
+  assert.equal((await vote(w.U.C)).error?.message, 'Membership required');
+  assert.equal((await vote(w.U.D)).error, null);
   await asRoot();
-  assert.deepEqual(await rows('SELECT 1 FROM votes WHERE user_id = $1', [w.U.C]), []);
+  assert.deepEqual(await voters(), [w.U.D]);
+});
+
+step('the vote policy alone refuses a vote in the name of another member', async () => {
+  await asRoot();
+  await db.query('ALTER TABLE votes DISABLE TRIGGER enforce_club_vote');
+  await as('D');
+  await resetLimits();
+  assert.match((await vote(w.U.C)).error?.message ?? '', /row-level security/);
+  assert.equal((await vote(w.U.D)).error, null);
+  await asRoot();
+  assert.deepEqual(await voters(), [w.U.D]);
 });
