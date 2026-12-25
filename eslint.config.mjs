@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -229,7 +231,13 @@ const noUnnecessaryCommentsConfigs = [
   },
 ];
 
+const RULE_SOURCES = ["package-lock.json", "eslint.config.mjs", ...readdirSync(new URL("eslint/", import.meta.url), { recursive: true }).filter((name) => name.endsWith(".mjs")).sort().map((name) => `eslint/${name}`)];
+const rulesHash = createHash("sha256");
+for (const path of RULE_SOURCES) rulesHash.update(`${path}\0`).update(readFileSync(new URL(path, import.meta.url))).update("\0");
+const cacheKey = { settings: { rulesHash: rulesHash.digest("hex") } };
+
 const eslintConfig = defineConfig([
+  cacheKey,
   {
     files: [ALL_SOURCE_FILES],
     extends: [nextVitals, nextTs],
