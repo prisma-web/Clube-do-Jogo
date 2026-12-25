@@ -53,6 +53,7 @@ import {
   undoInRound,
   votesHidden,
   votesLocked,
+  quickCardPassAudible,
   releaseChoice,
   quickVoteLean,
   quickVoteFailedMessage,
@@ -492,7 +493,7 @@ export function QuickVotingDeck() {
       void animate(values.fade, 0, { duration: 0.18, ease: "easeOut" }).then(landed);
       return;
     }
-    playDeckSound("pass");
+    if (velocity && direction !== "left" && quickCardPassAudible(velocity.x, velocity.y)) playDeckSound("pass");
     const from = { x: values.x.get(), y: values.y.get() };
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     if (velocity && direction !== "left") {
