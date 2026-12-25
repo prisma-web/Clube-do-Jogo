@@ -8,7 +8,7 @@ const address = `--hostname 127.0.0.1 --port ${port}`;
 export default defineConfig({
   testDir: "./tests/web",
   testIgnore: ["notes-migration.test.ts", "instant-navigation.test.ts", "data-backend.test.ts"],
-  fullyParallel: true,
+  fullyParallel: Boolean(process.env.CI),
   workers: process.env.CI ? 4 : undefined,
   timeout: 60_000,
   expect: { timeout: 15_000 },
