@@ -2,9 +2,8 @@
 
 throwaway_neon_start() {
   local root="$1" work="$2" port="$3"
-  throwaway_pg_start "$work" "$port" cloud_admin
+  throwaway_pg_start "$work" "$port" cloud_admin "$root/tests/parity/pg_session_jwt"
   THROWAWAY_NEON_ADMIN_URL="$THROWAWAY_PG_URL"
-  cp "$root"/tests/parity/pg_session_jwt/pg_session_jwt* "$work/pg/package/native/share/postgresql/extension/"
   psql -X -q -v ON_ERROR_STOP=1 "$THROWAWAY_NEON_ADMIN_URL" > /dev/null <<'SQL'
 CREATE ROLE neondb_owner LOGIN CREATEDB CREATEROLE REPLICATION BYPASSRLS;
 CREATE ROLE authenticator LOGIN NOINHERIT;
