@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros, useNoteTimes } from '@clube-do-jogo/client';
-import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type CycleGame, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, gameHref, notesHref, registrosHref, type ClubCycle, type CycleGame, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
-import { notesHref, registrosHref } from '@/components/game-menu';
 import type { RegistroGame } from '@/components/registro-store';
 import { RegistroActions } from '@/components/registros';
 import { go } from '@/lib/nav';
@@ -39,7 +38,7 @@ export function CycleActions({ game, onStatus }: { game: CycleGame; onStatus?: (
       <View className="min-h-[3.25rem]">{mine ? <RegistroActions game={registroGameOf(game)} registros={mine} /> : null}</View>
       <View className="flex-row items-center justify-between gap-4">
         {status && mine && mine.registros.length > 0 ? (
-          <Press feedback="none" label={GAME_STATUS_LABELS[status]} onPress={() => go(registrosHref(game.id))} className="min-h-11 min-w-0 flex-row items-center gap-2">
+          <Press feedback="none" label={GAME_STATUS_LABELS[status]} onPress={() => go(registrosHref(game))} className="min-h-11 min-w-0 flex-row items-center gap-2">
             <Text numberOfLines={1} className="text-subhead font-medium">
               {GAME_STATUS_LABELS[status]}
             </Text>
@@ -48,7 +47,7 @@ export function CycleActions({ game, onStatus }: { game: CycleGame; onStatus?: (
         ) : (
           <Text className="min-h-11 py-3 text-subhead font-medium">{status ? GAME_STATUS_LABELS[status] : ''}</Text>
         )}
-        <Press feedback="none" label="Anotações" onPress={() => go(notesHref(game.id))} className="min-h-11 flex-row items-center gap-1">
+        <Press feedback="none" label="Anotações" onPress={() => go(notesHref(game))} className="min-h-11 flex-row items-center gap-1">
           <Text className="text-subhead font-medium">Anotações</Text>
           {noteCount ? <Text className="text-subhead tabular text-label-2">{noteCount}</Text> : null}
           <Icon name="chevron-right" size={16} color="label-3" />
@@ -78,7 +77,7 @@ export function CycleHero({ game, cycle, past = false, artPending = false, rows,
   const glow = art || poster;
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
-  const open = () => go(`/jogos/${game.id}`);
+  const open = () => go(gameHref(game));
   return (
     <Card className="min-w-0">
       {glow ? <ArtGlow src={glow} onError={art ? undefined : fallBack} /> : null}

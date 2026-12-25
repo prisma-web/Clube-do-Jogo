@@ -14,11 +14,11 @@ import {
   type GameLog,
   type GamePlatformChip,
   type GameRegistros,
+  registrosHref,
 } from "@clube-do-jogo/domain";
 import type { DiaryGame, FollowedRegistro } from "@clube-do-jogo/data";
 import Link from "@/components/app-link";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
-import { registrosHref } from "@/components/diary/parts";
 import { AverageRating } from "@/components/diary/stars";
 import { GameCover } from "@/components/game-cover";
 import { GameMugshots } from "@/components/game-mugshots";
@@ -100,7 +100,7 @@ function You({ game, mine, latest, onAddToList }: { game: DiaryGame; mine: GameR
           <ul className={rowsClass}>
             <RegistroRow registro={latest} onOpen={() => void edit(game, latest)} />
           </ul>
-          <Link href={registrosHref(game.id)} className="hit mt-1 inline-block text-subhead font-medium text-accent-text">
+          <Link href={registrosHref(game)} className="hit mt-1 inline-block text-subhead font-medium text-accent-text">
             {registroLabels.all}
           </Link>
         </section>
@@ -232,7 +232,7 @@ export function GameDesktop(props: GameDesktopProps) {
         </aside>
 
         <div className="game-main">
-          <GameMedia gameId={game.id} title={game.title} images={images} trailer={trailer} cover={game.image_url} stage={stage} onStage={setStage} />
+          <GameMedia gameId={game.id} slug={game.slug} title={game.title} images={images} trailer={trailer} cover={game.image_url} stage={stage} onStage={setStage} />
           {description.hasMore && (
             <section>
               <SectionHeader title={gamePageLabels.about} />

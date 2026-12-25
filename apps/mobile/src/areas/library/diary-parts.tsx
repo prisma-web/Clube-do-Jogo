@@ -52,7 +52,7 @@ export const DiaryRow = memo(function DiaryRow({ entry, onOpen }: { entry: Diary
         </View>
       </Press>
       <View className="mr-1">
-        <IconButton icon="info" variant="plain" label={openGameLabel(entry.game.title)} onPress={() => go(gameHref(entry.game.id))} />
+        <IconButton icon="info" variant="plain" label={openGameLabel(entry.game.title)} onPress={() => go(gameHref(entry.game))} />
       </View>
     </View>
   );

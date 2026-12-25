@@ -70,6 +70,7 @@ import {
   type RankingItem,
   type VoteChoice,
   type VoteReason,
+  gameHref,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { useReduceMotion } from '@/lib/motion';
@@ -545,7 +546,7 @@ export function QuickVotingDeck() {
   const onRelease = useCallback((gameId: string, choice: VoteChoice | null) => (choice ? chooseRef.current(gameId, choice) : false), []);
   const onTap = useCallback((gameId: string) => {
     const step = dispatchRef.current({ type: 'open', gameId });
-    if (step.open) go(`/jogos/${step.open}`);
+    if (step.open) go(gameHref({ id: step.open }));
   }, []);
   const onGone = useCallback((gameId: string) => {
     setFlights((current) => current.filter((entry) => entry.item.game.id !== gameId));

@@ -16,6 +16,7 @@ site. O histórico dos passos já feitos está no Git, neste mesmo caminho, ante
 - [ ] O D1 `OPS_DB` (identidades de login e push) não entra no backup diário. Em hora calma: `npx wrangler d1 export OPS_DB
       --remote --output ops.sql`, com permissão 600.
 - [ ] `infra/catalog-db/neon/003_announcements.sql` foi aplicado no `clube-cgdb`.
+- [ ] `infra/catalog-db/neon/004_game_slugs.sql` foi aplicado no `clube-cgdb` (links legíveis dos jogos do catálogo).
 - [ ] O Worker não guarda mais `POSTGREST_SERVICE_ROLE_KEY` (`npx wrangler secret list`): apague, porque ignora o RLS.
 - [ ] `ops-identities.sql`, `ops-push.sql`, `email-map.json` e `report.json` saíram da máquina do corte.
 
@@ -307,6 +308,20 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
 - [ ] Confira: `select count(*) from games where custom_club_id is not null and image_url like 'data:%'` volta 0.
 - [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
       continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
+
+## Links legíveis (`20261224160000_readable_links.sql`, `20261224160100_cgdb_game_slugs.sql`)
+
+- O CI aplica as duas migrações no `clube-app`: `slug` em `profiles`, `game_lists` e `games` (só jogos do clube recebem
+  slug lá), a tabela `link_slug_history` e o RPC `resolve_link`. Perfis e listas existentes ganham slug na própria migração.
+  O slug antigo de um perfil redireciona por 30 dias e depois fica livre; listas e jogos guardam o antigo para sempre.
+- O `clube-cgdb` não recebe migração do CI. Depois do merge, aplique à mão, como dono e pelo host direto:
+  `psql "$TARGET_DATABASE_URL" -X -1 -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/004_game_slugs.sql`. O arquivo é
+  idempotente e dá slug a todos os jogos publicados (o mais antigo no catálogo fica com o nome limpo e, entre os que
+  entraram juntos, o lançamento mais antigo; depois vêm o ano e `-2`, `-3`). O CI aplica o espelho só na cópia `cgdb` do
+  `clube-app`.
+- Antes disso, e enquanto alguma das migrações não chegou, o site continua aceitando e gerando os links com UUID.
+- Confira: `select count(*) from cgdb.published_games where slug is null` volta 0 no `clube-cgdb`, e
+  `curl -sI <site>/jogos/<uuid de um jogo>` responde `308` com `location: /jogos/<slug>`.
 
 ## Catálogo
 

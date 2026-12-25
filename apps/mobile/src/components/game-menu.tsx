@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { Image } from 'expo-image';
 import { imageUrl } from '@/platform/config';
 import { useFavoriteActions, useRegistroActions } from '@clube-do-jogo/client';
-import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameMenuItems, gameActionShortLabels, latestRegistro, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameMenuItems, gameActionShortLabels, latestRegistro, registrosHref, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon } from '@/ui/base';
@@ -52,9 +52,6 @@ export function withExtras(menu: QuickMenu, extra?: readonly GameExtra[]): Quick
 
 const MENU_ICONS = { log: 'notebook-pen', favorite: 'heart', list: 'list-plus', vote: 'circle-check' } as const;
 
-export const registrosHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/registros`;
-export const notesHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/anotacoes`;
-
 function useMenuTools() {
   const registros = useRegistroActions();
   const favorites = useFavoriteActions();
@@ -82,7 +79,7 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
         const action = choices.find(({ id }) => id === key);
         if (action) void run(game, action);
         else if (key === 'want') void want(game, !wanted);
-        else go(registrosHref(game.id));
+        else go(registrosHref(game));
       },
     };
   };

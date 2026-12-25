@@ -10,6 +10,7 @@ import {
   legacyPlaytimePoints,
   normalizeAvatarCrop,
   OPEN_VOTE_PRIVACY,
+  parseLinkSegment,
   parsePendingVotes,
   parseVoteParticipation,
   parseVoteOutcome,
@@ -20,6 +21,7 @@ import {
   sortUserPlatforms,
   transitionProgress,
   voteChoices,
+  type LinkKind,
   type MessageSpoiler,
   type ThreadKind,
   type ThreadMessage,
@@ -55,7 +57,7 @@ import type {
   VoteOutcome,
   VoteSideEffect,
 } from '@clube-do-jogo/domain';
-import { readApiJson, type ApiTransport } from './api';
+import { ApiError, readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, readActiveMemberIds, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { createCommentsClient } from './comments';
@@ -76,6 +78,7 @@ import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, isAbsentFunction, requireValue, withDataErrors } from './errors';
 import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
+import { linkResolution, type LinkResolution } from './links';
 import {
   PLATFORM_ABBREVIATION_MAX_LENGTH,
   PLATFORM_NAME_MAX_LENGTH,
@@ -111,6 +114,12 @@ export interface GameQuery extends DataScope {
   gameId: string;
 }
 
+
+export interface LinkQuery {
+  kind: LinkKind;
+  segment: string;
+  isDemo: boolean;
+}
 
 export interface GameOfMonthQuery extends DataScope {
   month: string;
@@ -1108,6 +1117,22 @@ export class DataClient {
     if (response.status === 404) return null;
     if (!response.ok) throw new DataError('ler jogo', 'Jogo temporariamente indisponível.');
     return (await response.json()) as Game;
+  }
+
+  async resolveLink(input: LinkQuery): Promise<LinkResolution | null> {
+    const parsed = parseLinkSegment(input.segment);
+    if (input.isDemo) return parsed ? { id: 'id' in parsed ? parsed.id : parsed.slug, slug: null } : null;
+    if (!parsed) return null;
+    return withDataErrors('abrir link', 'Não foi possível abrir este link.', async () => {
+      try {
+        const path = apiRoutes.link.path(input.kind, 'id' in parsed ? parsed.id : parsed.slug);
+        return linkResolution(await readApiJson<unknown>(this.transport('abrir link'), path, { method: apiRoutes.link.method }));
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        if (error.code === '404') return null;
+        throw new DataError('abrir link', error.message, error, error.code);
+      }
+    });
   }
 
   async readGameMedia(input: GameMediaQuery): Promise<Game | null> {

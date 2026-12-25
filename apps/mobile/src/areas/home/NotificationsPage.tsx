@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { isNewNotification, keys, useAnswerFollowRequest, useClientSession, useFollowRequests, useNotificationActions, useNotifications, useNotificationsLive, useReadOnOpen } from '@clube-do-jogo/client';
 import type { FollowRequest, NotificationEntry } from '@clube-do-jogo/data';
-import { followRequestLabels, gameHref, groupNotificationsByDay, notificationCard, notificationCenterLabels, notificationDestination, notificationTime, unreadNotificationsLabel, type NotificationKind } from '@clube-do-jogo/domain';
+import { followRequestLabels, gameHref, groupNotificationsByDay, notificationCard, notificationCenterLabels, notificationDestination, notificationTime, unreadNotificationsLabel, type NotificationKind, linkPath } from '@clube-do-jogo/domain';
 import { formatWeekdayTime } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
@@ -52,7 +52,7 @@ function Leading({ notification, startsAt, onOpen }: { notification: Notificatio
           gameId
             ? () => {
                 onOpen();
-                go(gameHref(gameId));
+                go(gameHref({ id: gameId }));
               }
             : undefined
         }
@@ -123,12 +123,12 @@ const NotificationRow = memo(function NotificationRow({ notification, today, clu
 const RequestRow = memo(function RequestRow({ person, answer }: { person: FollowRequest; answer: (person: FollowRequest, accept: boolean) => unknown }) {
   return (
     <View className="min-h-[4.25rem] flex-row gap-3 px-3 py-2.5">
-      <Press feedback="scale" label={person.name} onPress={() => go(`/perfil/${person.id}`)} className="self-start">
+      <Press feedback="scale" label={person.name} onPress={() => go(linkPath('perfil', person))} className="self-start">
         <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
       </Press>
       <View className="min-w-0 flex-1 gap-2">
         <View>
-          <Text numberOfLines={1} className="text-callout font-medium text-label" onPress={() => go(`/perfil/${person.id}`)}>
+          <Text numberOfLines={1} className="text-callout font-medium text-label" onPress={() => go(linkPath('perfil', person))}>
             {person.name}
           </Text>
           {person.bio ? (

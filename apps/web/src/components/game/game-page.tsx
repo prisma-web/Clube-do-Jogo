@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useNav } from "@/hooks/use-nav-target";
 import {
   ChevronLeft,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { account, diaryGameOf, keys, useClientSession, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gamePageLabels, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameHref, gameGalleryImages, gamePageLabels, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, registrosHref } from "@clube-do-jogo/domain";
 import type { Game } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
 import type { DiaryGame } from "@clube-do-jogo/data";
@@ -42,7 +42,6 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/component
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import Link from "@/components/app-link";
-import { registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
 import { AverageRating } from "@/components/diary/stars";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
@@ -57,6 +56,7 @@ import { copyText } from "@/lib/invites";
 import { userErrorMessage } from "@/lib/user-errors";
 import { gameGridClass, GameHeading, gamePosterClass } from "@/components/game/game-heading";
 import { GameSkeleton } from "./game-skeleton";
+import { linkUrl, RouteLinkFailed, useRouteLink } from "@/components/link-target";
 
 function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
   const dialog = useUrlDialog(clubGameDialogId(club), { item: gameId });
@@ -68,7 +68,8 @@ function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
 }
 
 function GamePage() {
-  const params = useParams<{ id: string }>();
+  const link = useRouteLink("jogo");
+  const gameId = link.id ?? "";
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
   const session = useClientSession();
@@ -83,10 +84,10 @@ function GamePage() {
   const signIn = useSignInHref();
   const desktop = useDesktop();
 
-  const gameQuery = useGame(params.id);
-  const mineQuery = useGameRegistros(params.id);
-  const relationsQuery = useGameClubRelations(params.id, !isPreview);
-  const followedQuery = useFollowedRegistros(params.id, signedIn && !isPreview);
+  const gameQuery = useGame(gameId);
+  const mineQuery = useGameRegistros(gameId);
+  const relationsQuery = useGameClubRelations(gameId, !isPreview);
+  const followedQuery = useFollowedRegistros(gameId, signedIn && !isPreview);
   const platformsQuery = useMyPlatforms();
   const game = gameQuery.data;
   useGameMediaEnrichment(game);
@@ -103,22 +104,22 @@ function GamePage() {
   const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
 
   useEffect(() => {
-    if (game?.merged_into) nav.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
+    if (game?.merged_into) nav.replace(gameHref({ id: game.merged_into }));
   }, [game?.merged_into, nav]);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
 
-  const gameUrl = (id: string) => `${window.location.origin}/jogos/${encodeURIComponent(id)}`;
+  const gameUrl = (shown: Game) => linkUrl("jogo", { id: shown.id, slug: shown.slug ?? (link.target?.id === shown.id ? link.target.slug : null) });
 
   async function copyLink() {
     if (!game) return;
-    const copied = await copyText(gameUrl(game.id));
+    const copied = await copyText(gameUrl(game));
     toast.show(copied ? { message: gamePageLabels.linkCopied } : { message: gamePageLabels.linkFailed, tone: "error" });
   }
 
   async function shareGame() {
     if (!game) return;
-    const url = gameUrl(game.id);
+    const url = gameUrl(game);
     const shareData = { title: game.title, text: `Veja ${game.title} no Clube do Jogo`, url };
     if (navigator.share) await navigator.share(shareData).catch(() => undefined);
     else
@@ -128,6 +129,8 @@ function GamePage() {
         .catch(() => undefined);
   }
 
+  if (link.missing) return <EmptyState icon={<Gamepad2 />} title={gamePageLabels.notFound} />;
+  if (link.error || link.offline) return <RouteLinkFailed link={link} />;
   if (game === undefined && gameQuery.error)
     return (
       <EmptyState
@@ -144,7 +147,7 @@ function GamePage() {
   const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
   const mineReady = !signedIn || isPreview || (mine !== undefined && (followedQuery.data !== undefined || followedQuery.error !== null));
   if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton known={game} />} />;
-  if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
+  if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title={gamePageLabels.notFound} />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const description = gameDescriptionPreview(game.description, 220);
@@ -331,7 +334,7 @@ function GamePage() {
 
         {personalUi && latest && (
           <section data-reveal aria-labelledby="seus-registros" className="mt-3">
-            <Link href={registrosHref(game.id)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
+            <Link href={registrosHref(game)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
               <h2 id="seus-registros" className="list-title">
                 {registroLabels.section}
               </h2>
@@ -375,7 +378,7 @@ function GamePage() {
             <section>
               <SectionHeader title="Galeria" />
               <div className="-mx-4 mt-2 sm:-mx-8 min-[1400px]:-mx-14">
-                <GameGallery gameId={game.id} title={game.title} images={galleryImages} />
+                <GameGallery gameId={game.id} slug={game.slug} title={game.title} images={galleryImages} />
               </div>
             </section>
           )}

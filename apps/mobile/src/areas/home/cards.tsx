@@ -106,7 +106,7 @@ const kindIcon: Record<GotyNomineeKind, IconName> = {
 };
 
 function NomineeTile({ title, imageUrl, kind, gameId }: { title: string; imageUrl: string | null; kind: GotyNomineeKind; gameId: string | null }) {
-  const open = gameId ? () => go(gameHref(gameId)) : undefined;
+  const open = gameId ? () => go(gameHref({ id: gameId })) : undefined;
   return (
     <View className="flex-1">
       {imageUrl?.trim() ? (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useClassProgress, useCycleArt, useThread } from '@clube-do-jogo/client';
-import { spoilerVisibility, threadDayGroups, type ThreadMessage } from '@clube-do-jogo/domain';
+import { spoilerVisibility, threadDayGroups, type ThreadMessage, linkPath } from '@clube-do-jogo/domain';
 import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
@@ -239,7 +239,7 @@ export function CyclePage({ month }: { month: string }) {
                 subtitle={<ProgressLabel status={row.status} />}
                 trailing={row.rating ? <Stars rating={row.rating} size="sm" /> : undefined}
                 chevron={false}
-                onPress={() => go(`/perfil/${row.user_id}`)}
+                onPress={() => go(linkPath('perfil', { id: row.user_id }))}
               />
             );
           })}

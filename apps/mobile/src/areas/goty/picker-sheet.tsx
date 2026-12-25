@@ -92,7 +92,7 @@ export function PickerSheet({ category, current, currentCover, onClose, onPick, 
                           <Icon name="check" size={20} color="accent-text" />
                         </View>
                       ) : null}
-                      {gameId ? <IconButton icon="info" size="sm" variant="plain" label={openGameLabel(game.title)} onPress={() => go(gameHref(gameId))} /> : null}
+                      {gameId ? <IconButton icon="info" size="sm" variant="plain" label={openGameLabel(game.title)} onPress={() => go(gameHref({ id: gameId }))} /> : null}
                     </>
                   }
                 />

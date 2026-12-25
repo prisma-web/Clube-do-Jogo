@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import type { FollowedRegistro } from '@clube-do-jogo/data';
 import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
-import { addToVoteLabels, canWant, gameMenuLabels, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, segmentLayout, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { addToVoteLabels, canWant, gameMenuLabels, GAME_STATUS_LABELS, gameActions, latestRegistro, notesHref, registroDateLabel, segmentLayout, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus, linkPath } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { haptic, Icon, Press, Text } from '@/ui/base';
@@ -12,7 +12,6 @@ import { Card, ListRow } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { useAddToList } from './add-to-list';
-import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
 import { SavePoint, SavePointLabel, useSavePointMs } from './save-point';
@@ -81,7 +80,7 @@ export function FollowedRegistroRow({ followed: { user, registro } }: { followed
   const review = registro.review && (registro.spoiler ? 'Resenha com spoilers' : `“${registro.review}”`);
   return (
     <ListRow
-      onPress={() => go(`/perfil/${user.id}`)}
+      onPress={() => go(linkPath('perfil', user))}
       leading={<Avatar src={user.avatar_url} crop={user.avatar_crop} name={user.name} size={36} />}
       title={user.name}
       subtitle={review || (registro.status_after && GAME_STATUS_LABELS[registro.status_after]) || undefined}
@@ -182,7 +181,7 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
             {caption(addToVoteLabels.short)}
           </Tile>
         ) : null}
-        <Tile label={gameMenuLabels.notes} fit={fitOf(gameMenuLabels.notes)} onPress={() => go(notesHref(game.id))}>
+        <Tile label={gameMenuLabels.notes} fit={fitOf(gameMenuLabels.notes)} onPress={() => go(notesHref(game))}>
           <Icon name="notebook-pen" size={22} />
           {caption(gameMenuLabels.notes)}
         </Tile>

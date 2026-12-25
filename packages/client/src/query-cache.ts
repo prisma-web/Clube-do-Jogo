@@ -67,6 +67,7 @@ const PERSISTED_HEADS: ReadonlySet<string> = new Set([
   'retrospective',
   'club-appearance',
   'notes-cycle-periods',
+  'link',
 ]);
 
 const UNPERSISTED_CLUB_PARTS: ReadonlySet<unknown> = new Set(['thread']);

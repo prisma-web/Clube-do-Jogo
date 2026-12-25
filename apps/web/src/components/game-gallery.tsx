@@ -7,7 +7,7 @@ import { useUrlDialog } from '@/hooks/use-url-state';
 import { useAppPick } from './app-provider';
 import { CatalogImage } from './catalog-image';
 import { ImageViewer } from './image-viewer';
-import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, PHONE_SHOT_SIZES, sameAvatarUrl } from '@clube-do-jogo/domain';
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, notesHref, PHONE_SHOT_SIZES, sameAvatarUrl } from '@clube-do-jogo/domain';
 import { AvatarCropEditor } from './avatar-crop-editor';
 import { normalizeAvatarCrop } from './ui/avatar';
 import { HorizontalScroller } from './ui/horizontal-scroller';
@@ -20,7 +20,7 @@ export function avatarUrlFor(url: string): string | null {
   return imageAvatarUrl(url, secure);
 }
 
-export function useGameGallery({ gameId, title, images }: { gameId: string; title: string; images: string[] }) {
+export function useGameGallery({ gameId, slug, title, images }: { gameId: string; slug?: string | null; title: string; images: string[] }) {
   const gallery = useUrlDialog('gallery', { source: 'game-media' });
   const nav = useNav();
   const { user, profile, updateProfile, notify } = useAppPick("user", "profile", "updateProfile", "notify");
@@ -28,7 +28,7 @@ export function useGameGallery({ gameId, title, images }: { gameId: string; titl
     const imageUrl = images[index];
     if (!imageUrl) return;
     startNoteWith(gameId, { imageUrl, scene: index + 1 });
-    nav.replace(`/jogos/${gameId}/anotacoes`);
+    nav.replace(notesHref({ id: gameId, slug }));
   };
   const [avatarTarget, setAvatarTarget] = useState<string | null>(null);
   const [updatingAvatar, setUpdatingAvatar] = useState(false);
@@ -87,8 +87,8 @@ export function GalleryImageButton({ index, title, url, sizes, onShow }: { index
   );
 }
 
-export function GameGallery({ gameId, title, images }: { gameId: string; title: string; images: string[] }) {
-  const { show, avatarButton, dialogs } = useGameGallery({ gameId, title, images });
+export function GameGallery({ gameId, slug, title, images }: { gameId: string; slug?: string | null; title: string; images: string[] }) {
+  const { show, avatarButton, dialogs } = useGameGallery({ gameId, slug, title, images });
   if (!images.length) return null;
   return (
     <>

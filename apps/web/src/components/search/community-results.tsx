@@ -49,7 +49,7 @@ export function CommunityListsSkeleton({ count = 6 }: { count?: number }) {
 
 function PersonRow({ person }: { person: CommunityPerson }) {
   const { user } = useAppPick("user");
-  const href = useProfileLink(person.id);
+  const href = useProfileLink(person);
   const detail = personDetail(person);
   return (
     <li className="flex min-h-16 items-center gap-3 pr-4 transition-colors hover:bg-fill-4">

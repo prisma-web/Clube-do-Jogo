@@ -91,7 +91,7 @@ export function VerdictMark({ value }: { value: GotyVerdict }) {
 }
 
 export function GameInfoButton({ gameId, title, glass, className = '' }: { gameId: string; title: string; glass?: boolean; className?: string }) {
-  return <IconButton icon="info" label={openGameLabel(title)} size="sm" variant={glass ? 'glass' : 'plain'} onPress={() => go(gameHref(gameId))} className={className} />;
+  return <IconButton icon="info" label={openGameLabel(title)} size="sm" variant={glass ? 'glass' : 'plain'} onPress={() => go(gameHref({ id: gameId }))} className={className} />;
 }
 
 const SHEET_PADDING = 32;

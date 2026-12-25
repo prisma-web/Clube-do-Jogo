@@ -551,7 +551,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
         return item ? noteImageCaption(item.createdAt) : '';
       }),
     });
-    go(imagesPath(gameId, 'anotacoes', index));
+    go(imagesPath(game ?? { id: gameId }, 'anotacoes', index));
   };
 
   const syncAgain = () => {
@@ -579,7 +579,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
 
   return (
     <View className="flex-1">
-      <TopBar back={gameHref(gameId)} title={game?.title ?? notesJournalLabels.back} />
+      <TopBar back={gameHref(game ?? { id: gameId })} title={game?.title ?? notesJournalLabels.back} />
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView
           ref={scroller}

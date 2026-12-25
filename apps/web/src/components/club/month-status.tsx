@@ -9,11 +9,12 @@ import {
   statusChoices,
   type GameAction,
   type GameStatus,
+  notesHref,
+  registrosHref,
 } from "@clube-do-jogo/domain";
 import { useGameRegistros, useNoteTimes } from "@clube-do-jogo/client";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import Link from "@/components/app-link";
-import { notesHref, registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
 import { Stars } from "@/components/diary/stars";
 import { RegistroActions } from "@/components/registros/registro-actions";
@@ -93,11 +94,11 @@ export const MonthStatus = personal(function MonthStatus({
         </button>
       )}
       {rating !== null && (
-        <Link href={registrosHref(game.id)} className={cn(glassPill, "px-3.5")}>
+        <Link href={registrosHref(game)} className={cn(glassPill, "px-3.5")}>
           <Stars rating={rating} size="sm" />
         </Link>
       )}
-      <Link href={notesHref(game.id)} className={glassPill}>
+      <Link href={notesHref(game)} className={glassPill}>
         <NotebookPen aria-hidden />
         <span className="month-note-label">{clubDesktopLabels.note}</span>
         {notes > 0 && <span className="tabular opacity-70">{notes}</span>}
@@ -115,7 +116,7 @@ export const MonthStatus = personal(function MonthStatus({
                 {action.label}
               </MenuItem>
             ))}
-            {registros.length > 0 && <MenuItem onSelect={() => nav.push(registrosHref(game.id))}>{clubDesktopLabels.registros}</MenuItem>}
+            {registros.length > 0 && <MenuItem onSelect={() => nav.push(registrosHref(game))}>{clubDesktopLabels.registros}</MenuItem>}
           </MenuContent>
         </Menu>
       )}

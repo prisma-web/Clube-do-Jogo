@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useRouteLink } from "@/components/link-target";
 import { personPreview, type PersonPreview } from "@clube-do-jogo/client";
 import { profileDisplayName, profileLabels } from "@clube-do-jogo/domain";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,7 +11,7 @@ import { IDENTITY_OVER_BAND } from "./profile-backdrop";
 import { profileAvatarClass, ProfileIdentity } from "./profile-identity";
 
 export function ProfileSkeleton({ known }: { known?: Omit<PersonPreview, "id"> | null }) {
-  const { id } = useParams<{ id?: string }>();
+  const { id } = useRouteLink("perfil");
   const person = known ?? (id ? personPreview(id) : null);
   return (
     <div className="mx-auto w-full max-w-3xl min-[900px]:max-w-none" aria-label={profileLabels.loadingProfile}>

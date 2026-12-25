@@ -49,7 +49,7 @@ export function LibraryPage() {
         tabs={LIBRARY_TABS.map((value) => ({ value, label: libraryLabels.tab[value], list: value !== 'jogos', onRefresh: refresh[value], content: content[value] }))}
       />
       <AddToShelfSheet list="all" open={adding} onClose={() => setAdding(false)} />
-      <ListEditorSheet open={creating} onClose={() => setCreating(false)} onSaved={(list) => go(listPath(list.id))} />
+      <ListEditorSheet open={creating} onClose={() => setCreating(false)} onSaved={(list) => go(listPath(list))} />
     </>
   );
 }

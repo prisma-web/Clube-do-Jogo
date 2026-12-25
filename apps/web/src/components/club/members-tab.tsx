@@ -8,10 +8,10 @@ import { useAppPick } from "@/components/app-provider";
 import { createDataPort } from "@/lib/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useClubMembers, writeQuery } from "@clube-do-jogo/client";
-import { PersonAvatar, PersonLink, profilePath, usePersonWarmup } from "@/components/person-link";
+import { PersonAvatar, PersonLink, usePersonWarmup } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
-import { clubMemberRoleTags, progressRank } from "@clube-do-jogo/domain";
+import { clubMemberRoleTags, progressRank, profilePath } from "@clube-do-jogo/domain";
 import { progressMeta, ProgressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -208,7 +208,7 @@ export function MembersTab({ gameId, wide = false, inviteElsewhere = false }: { 
                   return (
                     <li key={member.user_id} className={cn("flex min-h-[3.75rem] items-center", wide && "card overflow-hidden")}>
                       <Link
-                        href={profilePath(member.user_id, user?.id)}
+                        href={profilePath({ id: member.user_id }, user?.id)}
                         onPointerDown={() => warm({ ...member, id: member.user_id })}
                         className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-4 transition-colors hover:bg-fill-4 active:bg-fill-3"
                       >

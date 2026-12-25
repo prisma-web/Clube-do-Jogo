@@ -64,6 +64,7 @@ import {
   type QuickCardLayout,
   type DeckOpening,
   type QuickDeckDirection,
+  gameHref,
 } from "@clube-do-jogo/domain";
 import { apiRoutes, voteLimitCap } from "@clube-do-jogo/data";
 import { useRanking, useVoteActions, useVoteLedger } from "@clube-do-jogo/client";
@@ -837,7 +838,7 @@ function DeckCard({
           {promoted && <DeckTags x={values.x} y={values.y} />}
         </motion.div>
         <Link
-          href={`/jogos/${game.id}`}
+          href={gameHref(game)}
           draggable={false}
           onClick={onClick}
           aria-label={game.title}

@@ -49,7 +49,7 @@ function GalleryImage({ url, label, card }: { url: string; label: string; card: 
   return <Image source={source} accessibilityLabel={label} contentFit="cover" recyclingKey={url} cachePolicy="memory-disk" onError={fallBack} style={{ width: card.width, height: card.height }} />;
 }
 
-export function GameGallery({ gameId, title, sources }: { gameId: string; title: string; sources: readonly string[] }) {
+export function GameGallery({ gameId, slug, title, sources }: { gameId: string; slug?: string | null; title: string; sources: readonly string[] }) {
   const { width } = useWindowDimensions();
   const key = sources.join('\n');
   const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
@@ -68,7 +68,7 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
             const selected = avatar.isCurrent(url);
             return (
               <View key={`${url}-${index}`} style={{ width: card.width, height: card.height }}>
-                <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: card.width, height: card.height }}>
+                <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath({ id: gameId, slug }, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: card.width, height: card.height }}>
                   <GalleryImage url={url} label={`Cena ${index + 1} de ${title}`} card={card} />
                 </Press>
                 {avatar.enabled ? <AvatarPick selected={selected} label={selected ? imageAvatarLabels.adjust : imageAvatarLabels.use} onPress={() => avatar.choose(url, imageAvatarLabels.imageOf(title), imageAvatarLabels.galleryDone)} /> : null}
@@ -151,7 +151,7 @@ export function GameInformation({ releaseYear, duration, genres, platforms, cred
   );
 }
 
-export function GameMugshots({ gameId, title, enabled }: { gameId: string; title: string; enabled: boolean }) {
+export function GameMugshots({ gameId, slug, title, enabled }: { gameId: string; slug?: string | null; title: string; enabled: boolean }) {
   const { width } = useWindowDimensions();
   const query = useGameMugshots(gameId, enabled);
   const mugshots = useMemo(() => resolvedMugshots(query.data), [query.data]);
@@ -177,7 +177,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
           : bounded(mugshots, GAME_MUGSHOTS_MAX).map((mugshot, index) => (
               <View key={mugshot.id} style={{ width: size }}>
                 <View style={{ width: size, height: size }}>
-                  <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath(gameId, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">
+                  <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath({ id: gameId, slug }, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">
                     <Image source={mugshot.image_url} contentFit="cover" recyclingKey={mugshot.image_url} cachePolicy="memory-disk" style={{ width: size, height: size }} />
                   </Press>
                   {avatar.enabled ? (

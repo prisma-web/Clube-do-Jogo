@@ -47,7 +47,7 @@ export function ListCard({ list, owner }: { list: ListSummary; owner?: string | 
         <div className="max-[899px]:hidden">
           <CoverRow covers={list.covers} />
         </div>
-        <Link href={listPath(list.id)} className="mt-3 block after:absolute after:inset-0 after:rounded-[inherit]">
+        <Link href={listPath(list)} className="mt-3 block after:absolute after:inset-0 after:rounded-[inherit]">
           <span className="block truncate text-headline text-label">{list.title}</span>
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-footnote text-label-2">
             {owner && <span className="truncate">{owner}</span>}

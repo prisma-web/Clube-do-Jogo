@@ -1,7 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
 import { ProfileDiaryScreen } from '@/areas/profile';
+import { WithRouteLink } from '@/components/route-link';
 
 export default function PerfilIdDiarioRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <ProfileDiaryScreen profileId={id} />;
+  return <WithRouteLink kind="perfil">{(id) => <ProfileDiaryScreen profileId={id} />}</WithRouteLink>;
 }

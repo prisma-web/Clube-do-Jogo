@@ -156,7 +156,3 @@ export function dayParts(registro: GameLog): { day: string; weekday: string } {
 export function audienceCode(audience: ProfileAudience): string {
   return audience.follower ? 'seguidor' : 'publico';
 }
-
-export function listPath(listId: string): string {
-  return `/listas/${listId}`;
-}

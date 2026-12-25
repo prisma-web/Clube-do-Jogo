@@ -1,7 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
 import { ProfileReviewsScreen } from '@/areas/profile';
+import { WithRouteLink } from '@/components/route-link';
 
 export default function PerfilIdResenhasRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <ProfileReviewsScreen profileId={id} />;
+  return <WithRouteLink kind="perfil">{(id) => <ProfileReviewsScreen profileId={id} />}</WithRouteLink>;
 }

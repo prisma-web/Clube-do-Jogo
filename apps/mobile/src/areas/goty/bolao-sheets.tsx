@@ -18,6 +18,7 @@ import {
   type GotyFullState,
   type GotyNominee,
   type GotyPhase,
+  linkPath,
 } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { haptic, Icon, Press, Text } from '@/ui/base';
@@ -181,7 +182,7 @@ export function InspectSheet({ personId, state, onClose }: { personId: string | 
       {person ? (
         <View className="gap-4 px-4 pb-2 pt-1">
           <View className="flex-row items-center gap-3">
-            <Press feedback="row" label={name} onPress={() => go(`/perfil/${person.user_id}`)} className="min-w-0 flex-1 flex-row items-center gap-3">
+            <Press feedback="row" label={name} onPress={() => go(linkPath('perfil', { id: person.user_id }))} className="min-w-0 flex-1 flex-row items-center gap-3">
               <Avatar src={person.profile.avatar_url} crop={person.profile.avatar_crop} name={person.profile.name} size={40} />
               <Text numberOfLines={1} className="min-w-0 flex-1 text-headline text-label">
                 {name}
@@ -203,7 +204,7 @@ export function InspectSheet({ personId, state, onClose }: { personId: string | 
                   leading={
                     <View className="my-1.5">
                       {pick ? (
-                        <Press feedback="scale" disabled={!pickGameId} label={pick.title} onPress={() => pickGameId && go(gameHref(pickGameId))}>
+                        <Press feedback="scale" disabled={!pickGameId} label={pick.title} onPress={() => pickGameId && go(gameHref({ id: pickGameId }))}>
                           <NomineeArt title={pick.title} imageUrl={pick.image_url} kind={pick.nominee_kind} compact width={36} />
                         </Press>
                       ) : (

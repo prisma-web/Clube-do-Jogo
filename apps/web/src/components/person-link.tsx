@@ -2,6 +2,7 @@
 
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { personPreview, usePrefetchPerson } from "@clube-do-jogo/client";
+import { profilePath, type LinkTarget } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -10,22 +11,19 @@ import { cn } from "@/lib/utils";
 
 export interface PersonRef {
   id: string;
+  slug?: string | null;
   name?: string | null;
   avatar_url?: string | null;
   avatar_crop?: AvatarCrop | null;
-}
-
-export function profilePath(userId: string, myId?: string | null) {
-  return userId === myId ? "/perfil" : `/perfil/${encodeURIComponent(userId)}`;
 }
 
 export function profileLabel(name?: string | null) {
   return `Perfil de ${name?.trim() || "membro"}`;
 }
 
-function useProfileHref(userId: string) {
+function useProfileHref(person: LinkTarget) {
   const { user } = useAppPick("user");
-  return profilePath(userId, user?.id);
+  return profilePath(person, user?.id);
 }
 
 export function usePersonWarmup() {
@@ -55,7 +53,7 @@ export function PersonLink({
   onPointerDown,
   ...props
 }: LinkProps & { person: PersonRef; children?: ReactNode }) {
-  const href = useProfileHref(person.id);
+  const href = useProfileHref(person);
   const warm = usePersonWarmup();
   return (
     <Link
@@ -89,7 +87,7 @@ export function PersonAvatar({
   avatarClassName?: string;
   decorative?: boolean;
 }) {
-  const href = useProfileHref(person.id);
+  const href = useProfileHref(person);
   const warm = usePersonWarmup();
   return (
     <Link
@@ -106,6 +104,6 @@ export function PersonAvatar({
   );
 }
 
-export function useProfileLink(userId: string) {
-  return useProfileHref(userId);
+export function useProfileLink(person: LinkTarget) {
+  return useProfileHref(person);
 }
