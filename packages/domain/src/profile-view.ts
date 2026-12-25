@@ -47,7 +47,7 @@ export function profileDiaryNumbers(stats: DiaryStats, year: number) {
   const numbers: ReadonlyArray<[keyof DiaryStats, string, string]> = [
     ['games_this_year', `jogo em ${year}`, `jogos em ${year}`],
     ['finished', 'finalizado', 'finalizados'],
-    ['reviews', 'resenha', 'resenhas'],
+    ['reviews', 'análise', 'análises'],
   ];
   return numbers
     .filter(([key]) => stats[key] > 0)
@@ -68,7 +68,7 @@ export const PROFILE_RECENT = { games: 10, reviews: 3, lists: 4 } as const;
 
 export const profileSectionTitles = {
   games: 'Últimos jogos',
-  reviews: 'Resenhas',
+  reviews: 'Análises',
   lists: 'Listas',
   publicLists: 'Listas públicas',
 } as const;
@@ -181,7 +181,7 @@ export const profileLabels = {
   olderFailed: 'Não foi possível carregar mais registros.',
   finished: 'Jogos finalizados',
   favorites: 'Jogos favoritos',
-  hasReview: 'Tem resenha',
+  hasReview: 'Tem análise',
   name: 'Nome',
   bio: 'Frase',
   avatarLink: 'Link do avatar',

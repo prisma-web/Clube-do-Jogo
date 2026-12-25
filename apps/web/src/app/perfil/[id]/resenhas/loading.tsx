@@ -4,7 +4,7 @@ import { LogsPageSkeleton } from "@/components/ui/route-skeletons";
 export default function Loading() {
   return (
     <RouteSkeleton>
-      <LogsPageSkeleton label="Carregando resenhas" title="Resenhas" />
+      <LogsPageSkeleton label="Carregando análises" title="Análises" />
     </RouteSkeleton>
   );
 }

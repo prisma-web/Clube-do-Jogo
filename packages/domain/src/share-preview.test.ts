@@ -55,7 +55,7 @@ test('a profile shows the bio, or else the favourites', () => {
   const favourites = shareProfileText({ name: 'Ana', favorites: ['Hollow Knight', 'Celeste', 'Hades'] });
   assert.equal(favourites.description, 'Favoritos: Hollow Knight, Celeste e Hades');
   assert.equal(favourites.alt, 'Foto de Ana e seus jogos favoritos');
-  assert.deepEqual(shareProfileText({ name: 'Elisa', favorites: [] }), { title: 'Elisa', description: 'Jogos, listas e resenhas', alt: 'Foto de Elisa' });
+  assert.deepEqual(shareProfileText({ name: 'Elisa', favorites: [] }), { title: 'Elisa', description: 'Jogos, listas e análises', alt: 'Foto de Elisa' });
 });
 
 test('an invite names the club, who invited and the size, and a club link only its name', () => {

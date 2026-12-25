@@ -78,7 +78,7 @@ export function shareProfileText(profile: { name: string; bio?: string | null; f
   const name = tidy(profile.name);
   return {
     title: name,
-    description: shareExcerpt(profile.bio) || (favorites.length ? `Favoritos: ${joined(favorites)}` : 'Jogos, listas e resenhas'),
+    description: shareExcerpt(profile.bio) || (favorites.length ? `Favoritos: ${joined(favorites)}` : 'Jogos, listas e análises'),
     alt: favorites.length ? `Foto de ${name} e seus jogos favoritos` : `Foto de ${name}`,
   };
 }

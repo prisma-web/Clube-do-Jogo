@@ -63,6 +63,7 @@ export * from './notes-sync';
 export * from './notes-journal';
 export * from './note-image';
 export * from './explore';
+export * from './feed-days';
 export * from './announcement';
 export * from './trending';
 export * from './follow';

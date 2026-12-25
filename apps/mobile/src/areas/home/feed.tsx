@@ -1,6 +1,6 @@
-import { Fragment, useCallback, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { HOME_ROWS_MAX, personDetail, type CommunityList, type CommunityPerson, type HomeSection as HomeSectionData, type HomeShelfEntry, type StaffPostCard, linkPath } from '@clube-do-jogo/domain';
+import { groupActivityByDay, HOME_ROWS_MAX, linkPath, personDetail, type CommunityList, type CommunityLog, type CommunityPerson, type HomeSection as HomeSectionData, type HomeShelfEntry, type StaffPostCard } from '@clube-do-jogo/domain';
 import { GameCard } from '@/components/GameCard';
 import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
@@ -10,9 +10,11 @@ import { Avatar, Poster } from '@/ui/media';
 import { PageList } from '@/ui/screen';
 import { HorizontalScroller } from '@/ui/scroller';
 import { ActivityCard, ListPreview } from './ActivityCard';
+import { PlayingShelf } from './PlayingShelf';
 import { HomeSection } from './parts';
 
 const SECTION_GAP = 20;
+const FEED_DAYS_MAX = 60;
 const idOf = (item: { id: string }) => item.id;
 const keyOf = (item: { key: string }) => item.key;
 const sectionType = (section: HomeSectionData) => section.kind;
@@ -109,6 +111,27 @@ function Rows<T>({ items, render }: { items: readonly T[]; render: (item: T) => 
   );
 }
 
+function ActivityDays({ items, viewerId }: { items: readonly CommunityLog[]; viewerId: string | null }) {
+  const days = useMemo(() => groupActivityByDay(items), [items]);
+  return (
+    <View>
+      {bounded(days, FEED_DAYS_MAX).map((day) => (
+        <View key={day.key} accessibilityLabel={day.title}>
+          <View className="flex-row items-baseline gap-2 px-0.5 pb-2 pt-3">
+            <Text className="text-subhead font-semibold text-label">{day.lead}</Text>
+            <Text className="text-footnote text-label-2">{day.weekday}</Text>
+          </View>
+          <View className="gap-2">
+            {bounded(day.items, FEED_DAYS_MAX).map((item) => (
+              <ActivityCard key={item.id} item={item} viewerId={viewerId} />
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId: string | null }) {
   const signedIn = Boolean(viewerId);
   switch (section.kind) {
@@ -123,7 +146,13 @@ function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId
     case 'logs':
       return (
         <HomeSection title={section.title}>
-          <Rows items={section.items} render={(item) => <ActivityCard item={item} viewerId={viewerId} />} />
+          <ActivityDays items={section.items} viewerId={viewerId} />
+        </HomeSection>
+      );
+    case 'playing':
+      return (
+        <HomeSection title={section.title}>
+          <PlayingShelf label={section.title} groups={section.groups} />
         </HomeSection>
       );
     case 'lists':

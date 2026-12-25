@@ -16,7 +16,7 @@ export function LogMarks({ log }: { log: Pick<GameLog, 'rating' | 'review'> }) {
     <View className="min-w-0 flex-row items-center gap-2">
       <Stars rating={log.rating} size="sm" />
       {log.review ? (
-        <View accessibilityRole="image" accessibilityLabel="Tem resenha">
+        <View accessibilityRole="image" accessibilityLabel="Tem análise">
           <Icon name="message-square-text" size={14} color="label-2" />
         </View>
       ) : null}

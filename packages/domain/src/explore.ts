@@ -7,6 +7,7 @@ import { nextMeeting, type ClubMeetingSummary } from './meetings';
 import type { GameAnnouncement } from './announcement';
 import { daysBetween, dayKey, SHORT_MONTHS } from './dates';
 import type { Game } from './types';
+import { firstName, playingGroups, type PlayingGroup } from './feed-days';
 
 export type CommunityLog = Extract<FriendActivityItem, { kind: 'log' }>;
 export type CommunityList = Extract<FriendActivityItem, { kind: 'list' }>;
@@ -217,8 +218,6 @@ export interface FriendMoment {
 
 export const FRIEND_GROUP_SPREAD = 4;
 
-const firstName = (name: string | null | undefined) => name?.trim().split(' ')[0] || 'Alguém';
-
 export function friendMoments(activity: readonly CommunityLog[]): FriendMoment[] {
   return activity.flatMap((item) => {
     const group = item.group ? item.group.items.slice(0, FRIEND_GROUP_SPREAD) : [];
@@ -302,7 +301,8 @@ export interface HomeShelfEntry {
 
 export type HomeSection =
   | { kind: 'posts'; key: 'posts'; posts: StaffPostCard[] }
-  | { kind: 'games'; key: 'recent' | 'trending' | 'upcoming' | 'announced' | 'playing'; title: string; href: string | null; games: HomeShelfEntry[] }
+  | { kind: 'games'; key: 'recent' | 'trending' | 'upcoming' | 'announced'; title: string; href: string | null; games: HomeShelfEntry[] }
+  | { kind: 'playing'; key: 'playing'; title: string; groups: PlayingGroup[] }
   | { kind: 'logs'; key: 'reviews' | 'activity'; title: string; items: CommunityLog[] }
   | { kind: 'lists'; key: 'lists'; title: string; href: string; lists: CommunityList[] }
   | { kind: 'people'; key: 'people'; title: string; href: string; people: CommunityPerson[] };
@@ -315,12 +315,12 @@ export const ACTIVITY_GROUP_MAX = 50;
 export const homeSectionTitles = {
   recent: 'Lançamentos',
   trending: 'Em alta',
-  reviews: 'Resenhas',
+  reviews: 'Análises',
   lists: 'Listas',
   upcoming: 'Vêm aí',
   announced: gamesOrderLabels.announced,
   people: 'Pessoas para seguir',
-  activity: 'Notas e resenhas',
+  activity: 'Notas e análises',
   newLists: 'Listas novas',
   trendingNow: 'Em alta esta semana',
   highlight: 'Destaque',
@@ -376,16 +376,6 @@ export function peopleCount(people: number): string {
   return `${people} ${people === 1 ? 'pessoa' : 'pessoas'}`;
 }
 
-export function playingEntries(playing: readonly PlayingNow[]): HomeShelfEntry[] {
-  const games = new Map<string, { game: PlayingNow['game']; names: string[] }>();
-  for (const { game, user } of playing) {
-    const group = games.get(game.id) ?? { game, names: [] };
-    group.names.push(firstName(user.name));
-    games.set(game.id, group);
-  }
-  return [...games.values()].map(({ game, names }) => ({ key: game.id, game, meta: names.join(', ') }));
-}
-
 export function everyoneSections(home: ExploreHome, signedIn: boolean): HomeSection[] {
   const sections: HomeSection[] = [];
   if (home.posts.length) sections.push({ kind: 'posts', key: 'posts', posts: home.posts });
@@ -419,7 +409,7 @@ export function everyoneSections(home: ExploreHome, signedIn: boolean): HomeSect
 export function friendSections(friends: Pick<ExploreFriends, 'playing' | 'activity' | 'lists'>): HomeSection[] {
   const sections: HomeSection[] = [];
   if (friends.playing.length)
-    sections.push({ kind: 'games', key: 'playing', title: GAME_STATUS_LABELS.playing, href: null, games: playingEntries(friends.playing) });
+    sections.push({ kind: 'playing', key: 'playing', title: GAME_STATUS_LABELS.playing, groups: playingGroups(friends.playing) });
   if (friends.activity.length) sections.push({ kind: 'logs', key: 'activity', title: homeSectionTitles.activity, items: friends.activity });
   if (friends.lists.length) sections.push({ kind: 'lists', key: 'lists', title: homeSectionTitles.newLists, href: homeSectionLinks.lists, lists: friends.lists });
   return sections;
@@ -428,7 +418,7 @@ export function friendSections(friends: Pick<ExploreFriends, 'playing' | 'activi
 export function friendsEmptyState(followsSomeone: boolean): { title: string; message: string; action: string; href: string } {
   return {
     title: followsSomeone ? 'Nada novo por enquanto' : 'Siga pessoas para ver o que elas jogam',
-    message: 'Jogos, notas, resenhas e listas de quem você segue e dos seus clubes aparecem aqui.',
+    message: 'Jogos, notas, análises e listas de quem você segue e dos seus clubes aparecem aqui.',
     action: 'Encontrar pessoas',
     href: homeSectionLinks.people,
   };

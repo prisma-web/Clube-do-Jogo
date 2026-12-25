@@ -55,7 +55,7 @@ function hourlyCopy<T>(name: string, read: () => Promise<T>, failure: string): (
 }
 
 const communityCopy = hourlyCopy("visitor-home", readCommunity, "Catálogo sem conta sem a comunidade por alguns minutos:");
-const gamesCopy = hourlyCopy("visitor-game-community-kinds", readVisitorGameCommunity, "Sem conta, sem as resenhas dos jogos e as listas por alguns minutos:");
+const gamesCopy = hourlyCopy("visitor-game-community-kinds", readVisitorGameCommunity, "Sem conta, sem as análises dos jogos e as listas por alguns minutos:");
 
 const hourlyCopies = () => ({ community: communityCopy(), games: gamesCopy() });
 

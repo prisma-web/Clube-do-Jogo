@@ -219,7 +219,7 @@ export function Gallery() {
           <ListRow title="Terminei em 3 de dezembro" subtitle="“Que jogo.”" trailing={<Stars rating={9} size="sm" />} onPress={() => haptic.tick()} />
           <ListRow leading={<Avatar name="Ana Lima" size={36} />} title="Ana Lima" subtitle="Jogando" trailing={<Stars rating={6} size="sm" />} onPress={() => {}} />
           <ListRow title="Quem vê" trailing="Todos" menu={[{ title: 'Todos', checked: true, onPress: () => {} }, { title: 'Só eu', onPress: () => {} }]} />
-          <ListRow destructive title="Apagar registro" chevron={false} onPress={() => void confirm({ title: 'Apagar registro?', message: 'A resenha também será apagada.', confirm: 'Apagar', destructive: true })} />
+          <ListRow destructive title="Apagar registro" chevron={false} onPress={() => void confirm({ title: 'Apagar registro?', message: 'A análise também será apagada.', confirm: 'Apagar', destructive: true })} />
         </ListSection>
       </Block>
       <Block title="Nota">

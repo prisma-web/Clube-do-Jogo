@@ -8,7 +8,7 @@ export function BrandMark({ className = "size-16" }: { className?: string }) {
 const features = [
   { Icon: Vote, title: "Votem no próximo jogo", text: "A cada ciclo o clube escolhe um jogo e joga junto." },
   { Icon: CalendarDays, title: "Marquem os encontros", text: "Datas, lugar e quem vai, no mesmo lugar da conversa." },
-  { Icon: NotebookPen, title: "Guardem o diário", text: "Notas, resenhas, listas e os favoritos de cada um." },
+  { Icon: NotebookPen, title: "Guardem o diário", text: "Notas, análises, listas e os favoritos de cada um." },
 ] as const;
 
 function Showcase() {

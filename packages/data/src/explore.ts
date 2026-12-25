@@ -135,7 +135,7 @@ export class ExploreDataClient {
   }
 
   readGameReviews(gameId: string, offset = 0): Promise<ExplorePage<GameReview>> {
-    return this.request('ler resenhas do jogo', 'Não foi possível carregar as resenhas.', apiRoutes.gameReviews.path(gameId, { offset: String(offset) }));
+    return this.request('ler análises do jogo', 'Não foi possível carregar as análises.', apiRoutes.gameReviews.path(gameId, { offset: String(offset) }));
   }
 
   readGameLists(gameId: string, offset = 0): Promise<ExplorePage<CommunityList>> {
