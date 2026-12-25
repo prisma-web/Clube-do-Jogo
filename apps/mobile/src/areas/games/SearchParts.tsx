@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatAverageRating, gameHref, openGameLabel, personDetail, type CommunityList, type CommunityPerson, type Game, type RatingScale } from '@clube-do-jogo/domain';
+import { formatAverageRating, gameHref, openGameLabel, personDetail, type CommunityList, type CommunityPerson, type Game, type RatingScale, listPath, linkPath } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { GameCard } from '@/components/GameCard';
 import type { RegistroGame } from '@/components/registro-store';
@@ -29,7 +29,7 @@ export function RatingMeta({ game, scale }: { game: Game; scale: RatingScale }) 
 
 export function GameListRow({ game, scale, meta }: { game: Game; scale: RatingScale; meta?: string | null }) {
   return (
-    <Press feedback="row" label={openGameLabel(game.title)} onPress={() => go(gameHref(game.id))} className="min-h-[4.5rem] flex-row items-center gap-3 py-2">
+    <Press feedback="row" label={openGameLabel(game.title)} onPress={() => go(gameHref(game))} className="min-h-[4.5rem] flex-row items-center gap-3 py-2">
       <Poster src={game.image_url} title={game.title} width={44} ratio={2 / 3} thumb />
       <View className="min-w-0 flex-1">
         <Text numberOfLines={2} className="text-body font-semibold">
@@ -143,7 +143,7 @@ export function CommunityLists({ lists }: { lists: readonly CommunityList[] }) {
         <View key={item.id}>
           {index ? <View className="ml-4 h-hairline bg-separator" /> : null}
           <ListRow
-            onPress={() => go(`/listas/${encodeURIComponent(item.list.id)}`)}
+            onPress={() => go(listPath(item.list))}
             leading={<ListCovers covers={item.list.covers} />}
             title={item.list.title}
             subtitle={`${item.list.item_count} ${item.list.item_count === 1 ? 'jogo' : 'jogos'}, por ${item.user.name}${item.list.ranked ? ' · Ranqueada' : ''}`}
@@ -164,7 +164,7 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
           <View key={person.id}>
             {index ? <View className="ml-4 h-hairline bg-separator" /> : null}
             <View className="min-h-16 flex-row items-center gap-3 pr-4">
-              <Press feedback="row" label={person.name} onPress={() => go(`/perfil/${encodeURIComponent(person.id)}`)} className="min-h-16 min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4">
+              <Press feedback="row" label={person.name} onPress={() => go(linkPath('perfil', person))} className="min-h-16 min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4">
                 <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
                 <View className="min-w-0 flex-1">
                   <Text numberOfLines={1} className="text-body text-label">

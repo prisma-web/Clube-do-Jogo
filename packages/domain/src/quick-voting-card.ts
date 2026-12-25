@@ -4,6 +4,12 @@ export const QUICK_CARD_RATIO = 63 / 88;
 export const QUICK_CARD_FULL_MAX = 0.85;
 export const QUICK_CARD_BLEED_FROM = 1.3;
 
+export const QUICK_CARD_PASS_MIN_SPEED = 600;
+
+export function quickCardPassAudible(vx: number, vy: number): boolean {
+  return Math.hypot(vx, vy) >= QUICK_CARD_PASS_MIN_SPEED;
+}
+
 export function quickCardLayout(coverRatio: number): QuickCardLayout {
   if (!Number.isFinite(coverRatio) || coverRatio <= 0) return 'full';
   if (coverRatio <= QUICK_CARD_FULL_MAX) return 'full';

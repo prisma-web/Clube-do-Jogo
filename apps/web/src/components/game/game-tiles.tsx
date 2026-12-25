@@ -1,11 +1,10 @@
 "use client";
 
 import { Bookmark, CircleCheck, ListPlus, NotebookPen } from "lucide-react";
-import { addToVoteLabels, canWant, GAME_STATUS_LABELS, gameMenuLabels, type GameStatus } from "@clube-do-jogo/domain";
+import { addToVoteLabels, canWant, GAME_STATUS_LABELS, gameMenuLabels, type GameStatus, notesHref } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useClub } from "@/components/club-context";
 import { useAddToVote } from "@/components/game/add-to-vote";
-import { notesHref } from "@/components/diary/parts";
 import { useFavorite, useFavoriteActions } from "@clube-do-jogo/client";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { LikeButton } from "@/components/ui/like";
@@ -62,7 +61,7 @@ export function GameTiles({ game, status, onAddToList, hideWant, className }: { 
         </Tile>
       )}
       <Tile key="notes">
-        <Link href={notesHref(game.id)} className={tileClass}>
+        <Link href={notesHref(game)} className={tileClass}>
           <NotebookPen aria-hidden className="size-[1.375rem] text-label" />
           <span className={labelClass}>{gameMenuLabels.notes}</span>
         </Link>

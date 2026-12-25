@@ -6,7 +6,6 @@ import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
 import { CatalogImage, useCatalogImage } from "@/components/catalog-image";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
-import { notesHref, registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
 import { Stars } from "@/components/diary/stars";
 import type { ClassProgressRow } from "@/components/progress-list";
@@ -28,6 +27,8 @@ import {
   groupProgress,
   PHONE_SHOT_SIZES,
   type GameStatus,
+  notesHref,
+  registrosHref,
 } from "@clube-do-jogo/domain";
 
 const MAX_FACES = 7;
@@ -110,14 +111,14 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
       <div className="min-h-11">{mine.data && <RegistroActions game={game} registros={mine.data} />}</div>
       <div className="flex items-center justify-between gap-4">
         {status && mine.data!.registros.length > 0 ? (
-          <Link href={registrosHref(game.id)} className={linkClass}>
+          <Link href={registrosHref(game)} className={linkClass}>
             <span className="truncate">{GAME_STATUS_LABELS[status]}</span>
             <Stars rating={currentRating(mine.data!.registros)} size="sm" />
           </Link>
         ) : (
           <span className={linkClass}>{status && GAME_STATUS_LABELS[status]}</span>
         )}
-        <Link href={notesHref(game.id)} className={linkClass}>
+        <Link href={notesHref(game)} className={linkClass}>
           Anotações
           {notes.data?.length ? <span className="tabular text-label-2">{notes.data.length}</span> : null}
           <ChevronRight aria-hidden className="size-4 shrink-0 text-label-3" />

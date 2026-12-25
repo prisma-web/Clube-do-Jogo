@@ -4,17 +4,20 @@ import {
   QUICK_CARD_BACK,
   QUICK_CARD_FOILS,
   QUICK_CARD_GLARE,
+  QUICK_CARD_PASS_MIN_SPEED,
   type QuickCardFoilRecipe,
   type QuickCardPaint,
   quickCardEnamel,
   quickCardFoilRecipe,
   quickCardGenreHue,
+  quickCardPassAudible,
   quickCardLayout,
   quickCardSeed,
   quickCardStyle,
   quickCardTitle,
   quickDeckEntranceCards,
 } from './quick-voting-card';
+import { FLING_VELOCITY } from './quick-voting';
 
 test('vertical covers fill the card, wider ones sit in a window or run edge to edge', () => {
   assert.equal(quickCardLayout(600 / 900), 'full');
@@ -222,4 +225,16 @@ test('glare and card back are layer data', () => {
   assert.equal(QUICK_CARD_BACK.art.length, 2);
   assert.equal(QUICK_CARD_BACK.sweep.paints[0].kind, 'linear');
   assert.equal(QUICK_CARD_BACK.edge.o0, 0.85);
+});
+
+test('the paper sound plays only for a card thrown at speed', () => {
+  assert.ok(QUICK_CARD_PASS_MIN_SPEED < FLING_VELOCITY);
+  assert.equal(quickCardPassAudible(0, 0), false);
+  assert.equal(quickCardPassAudible(250, 100), false);
+  assert.equal(quickCardPassAudible(QUICK_CARD_PASS_MIN_SPEED - 1, 0), false);
+  assert.equal(quickCardPassAudible(QUICK_CARD_PASS_MIN_SPEED, 0), true);
+  assert.equal(quickCardPassAudible(FLING_VELOCITY + 1, 0), true);
+  assert.equal(quickCardPassAudible(0, 1400), true);
+  assert.equal(quickCardPassAudible(-1400, 0), true);
+  assert.equal(quickCardPassAudible(450, 450), true);
 });

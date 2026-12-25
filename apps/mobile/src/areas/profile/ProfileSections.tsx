@@ -112,6 +112,7 @@ export function ProfileSectionsSkeleton() {
 
 export function ProfileSections({
   profileId,
+  profileSlug,
   diary,
   lists,
   linked,
@@ -120,6 +121,7 @@ export function ProfileSections({
   onRetry,
 }: {
   profileId: string;
+  profileSlug?: string | null;
   diary: { data: DiaryPage | undefined; error: Error | null };
   lists: { data: ListSummary[] | undefined; error: Error | null };
   linked: boolean;
@@ -130,7 +132,7 @@ export function ProfileSections({
   const settled = (query: { data: unknown; error: Error | null }) => query.data !== undefined || !!query.error;
   const loading = !settled(diary) || !settled(lists);
   const { games, reviews, lists: shared } = profileSections(diary.data?.entries || [], !!diary.data?.hasMore, lists.data || []);
-  const href = (page: ProfileSubPage, more: boolean) => linked && more && profileSubPath(profileId, page);
+  const href = (page: ProfileSubPage, more: boolean) => linked && more && profileSubPath({ id: profileId, slug: profileSlug }, page);
   return (
     <DelayedSkeleton loading={loading} fallback={<ProfileSectionsSkeleton />}>
       <View className="gap-8">

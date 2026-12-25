@@ -35,7 +35,7 @@ function People({ people, showReason = false }: { people: VoteParticipant[]; sho
 }
 
 function PersonRow({ person, showReason }: { person: VoteParticipant; showReason: boolean }) {
-  const href = useProfileLink(person.id);
+  const href = useProfileLink(person);
   const badges = useClubBadges().data;
   return (
     <ListRow
@@ -74,7 +74,7 @@ export function PreferenceParticipantsDialog({
     <Sheet open={dialog.open && !disabled} onOpenChange={(open) => (open ? dialog.show({ modalTab: active }) : dialog.close())} title="Escolhas do clube">
       <div className="space-y-4 pt-1">
         <div className="flex min-w-0 items-center gap-3">
-          <Poster thumb eager src={game.image_url} title={game.title} gameId={game.id} className="w-12" />
+          <Poster thumb eager src={game.image_url} title={game.title} gameId={game.id} gameSlug={game.slug} className="w-12" />
           <div className="min-w-0">
             <h3 className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">{game.title}</h3>
             {game.release_year && <p className="tabular text-footnote text-label-2">{game.release_year}</p>}

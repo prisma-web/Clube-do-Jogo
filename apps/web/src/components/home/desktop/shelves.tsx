@@ -9,10 +9,10 @@ import {
   type CommunityLog,
   type HomeShelfEntry,
   type Game,
+  linkPath,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { CatalogImage } from "@/components/catalog-image";
-import { profileHref } from "@/components/diary/parts";
 import { Stars } from "@/components/diary/stars";
 import { GameLink } from "@/components/game/game-link";
 import { usePersonWarmup } from "@/components/person-link";
@@ -153,7 +153,7 @@ function ReviewCard({ item, viewerId }: { item: ReviewItem; viewerId: string | n
         <p className="mb-2.5 mt-1.5 line-clamp-3 text-callout leading-snug text-label [overflow-wrap:anywhere]">{item.review}</p>
       )}
       <Link
-        href={profileHref(item.user.id)}
+        href={linkPath("perfil", item.user)}
         onPointerDown={() => warm(item.user)}
         className="relative z-[1] mt-auto flex min-w-0 max-w-full items-center gap-2 self-start text-footnote text-label-2"
       >

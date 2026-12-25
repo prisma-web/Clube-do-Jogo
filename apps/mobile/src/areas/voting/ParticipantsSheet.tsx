@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { voteReasonLabel, type Game, type VoteChoice, type VoteParticipant } from '@clube-do-jogo/domain';
+import { voteReasonLabel, type Game, type VoteChoice, type VoteParticipant, linkPath } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
 import { Segmented } from '@/ui/controls';
@@ -56,7 +56,7 @@ function Participants({ target, onClose }: { target: ParticipantsTarget; onClose
               subtitle={active === 'would_not_play' ? reasonLine(person) : undefined}
               onPress={() => {
                 onClose();
-                go(`/perfil/${person.id}`);
+                go(linkPath('perfil', person));
               }}
             />
           ))}

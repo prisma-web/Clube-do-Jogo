@@ -10,6 +10,7 @@ const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), clubTag(s)] as const;
 export const keys = {
   diary: (s: Scope) => ['diary', ...scopeOf(s)] as const,
   game: (s: Scope, gameId: string) => ['game', ...scopeOf(s), gameId] as const,
+  link: (s: Scope, kind: string, segment: string) => ['link', ...scopeOf(s), kind, segment] as const,
   discovery: (s: ClubScope, source: string) => ['discovery', ...scopeOf(s), clubTag(s), source] as const,
   search: (s: Scope, query: string) => ['search', ...scopeOf(s), query] as const,
   catalogPending: (s: Scope, query: string) => ['catalog-pending', ...scopeOf(s), query] as const,

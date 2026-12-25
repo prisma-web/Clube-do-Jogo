@@ -1645,6 +1645,7 @@ export type Database = {
           id: string
           owner_id: string
           ranked: boolean
+          slug: string | null
           title: string
           updated_at: string
           visibility: string
@@ -1655,6 +1656,7 @@ export type Database = {
           id?: string
           owner_id?: string
           ranked?: boolean
+          slug?: string | null
           title: string
           updated_at?: string
           visibility?: string
@@ -1665,6 +1667,7 @@ export type Database = {
           id?: string
           owner_id?: string
           ranked?: boolean
+          slug?: string | null
           title?: string
           updated_at?: string
           visibility?: string
@@ -1887,6 +1890,7 @@ export type Database = {
           release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
+          slug: string | null
           title: string
           trailer_url: string | null
           winner_month: string | null
@@ -1909,6 +1913,7 @@ export type Database = {
           release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
+          slug?: string | null
           title: string
           trailer_url?: string | null
           winner_month?: string | null
@@ -1931,6 +1936,7 @@ export type Database = {
           release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
+          slug?: string | null
           title?: string
           trailer_url?: string | null
           winner_month?: string | null
@@ -2364,6 +2370,27 @@ export type Database = {
           },
         ]
       }
+      link_slug_history: {
+        Row: {
+          kind: string
+          retired_at: string
+          slug: string
+          target_id: string
+        }
+        Insert: {
+          kind: string
+          retired_at?: string
+          slug: string
+          target_id: string
+        }
+        Update: {
+          kind?: string
+          retired_at?: string
+          slug?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
       meeting_reminders: {
         Row: {
           claimed_at: string | null
@@ -2755,6 +2782,7 @@ export type Database = {
           id: string
           name: string | null
           profile_theme: string | null
+          slug: string | null
           updated_at: string
         }
         Insert: {
@@ -2772,6 +2800,7 @@ export type Database = {
           id: string
           name?: string | null
           profile_theme?: string | null
+          slug?: string | null
           updated_at?: string
         }
         Update: {
@@ -2789,6 +2818,7 @@ export type Database = {
           id?: string
           name?: string | null
           profile_theme?: string | null
+          slug?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -3753,6 +3783,7 @@ export type Database = {
         Args: { cover_url: string; inline_md5: string; target_game: string }
         Returns: boolean
       }
+      link_slugify: { Args: { source: string }; Returns: string }
       list_club_invites: {
         Args: { include_inactive?: boolean; target_club: string }
         Returns: Json
@@ -4064,6 +4095,7 @@ export type Database = {
         Returns: undefined
       }
       resolve_club_invite: { Args: { token_or_code: string }; Returns: string }
+      resolve_link: { Args: { link_kind: string; segment: string }; Returns: Json }
       revoke_club_invite: {
         Args: { target_invite: string }
         Returns: undefined

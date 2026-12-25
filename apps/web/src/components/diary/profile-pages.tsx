@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpen, ListPlus, UserRound, UsersRound } from "lucide-react";
-import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
+import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -9,7 +9,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClientSession, useFollowPeople, usePublicProfile } from "@clube-do-jogo/client";
 import type { FollowDirection, PublicProfile } from "@clube-do-jogo/data";
-import { hiddenPeopleNote, peopleEmptyTitle, profileLabels } from "@clube-do-jogo/domain";
+import { hiddenPeopleNote, peopleEmptyTitle, profileLabels, profilePath } from "@clube-do-jogo/domain";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
@@ -26,7 +26,7 @@ function usePerson(profileId: string) {
 
 function Header({ profileId, title, person }: { profileId: string; title: string; person: PublicProfile | null | undefined }) {
   const { userId, isDemo } = useClientSession();
-  const back = profilePath(profileId, userId);
+  const back = profilePath({ id: profileId, slug: person?.slug }, userId);
   return (
     <PageHeader
       back={back}

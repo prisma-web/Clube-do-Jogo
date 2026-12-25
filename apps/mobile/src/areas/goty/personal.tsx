@@ -16,6 +16,7 @@ import {
   type GotyFullState,
   type GotyPersonalCategory,
   type GotyPersonalPick,
+  linkPath,
 } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
@@ -267,7 +268,7 @@ export function GameSheet({ state, gameKey, onClose }: { state: GotyFullState; g
         <View className="gap-4 px-4 pb-2 pt-1">
           {pageId ? (
             <Card>
-              <Press feedback="row" label={gotyCopy.openGamePage} onPress={() => go(gameHref(pageId))} className="flex-row items-center gap-3 p-3">
+              <Press feedback="row" label={gotyCopy.openGamePage} onPress={() => go(gameHref({ id: pageId }))} className="flex-row items-center gap-3 p-3">
                 <Poster thumb src={cover(current)} title={current.title} width={48} />
                 <View className="min-w-0 flex-1">
                   <Text numberOfLines={1} className="text-headline text-label">
@@ -282,7 +283,7 @@ export function GameSheet({ state, gameKey, onClose }: { state: GotyFullState; g
             {current.picks.map((detail) => (
               <ListRow
                 key={`${detail.user_id}:${detail.category_id}`}
-                onPress={() => go(`/perfil/${detail.user_id}`)}
+                onPress={() => go(linkPath('perfil', { id: detail.user_id }))}
                 chevron={false}
                 leading={
                   <View className="my-1.5">
@@ -317,7 +318,7 @@ export function MemberSheet({ state, everyone, userId, memberId, onClose }: { st
     <Sheet open={Boolean(member)} onClose={onClose} size="half" title={current ? gotyCopy.personalOf(name) : gotyCopy.tabPersonal} description={current ? gotyCopy.categoriesOf(current.picksCount, total) : undefined}>
       {current ? (
         <View className="gap-4 px-4 pb-2 pt-1">
-          <Press feedback="row" label={name} onPress={() => go(`/perfil/${current.user_id}`)} className="flex-row items-center gap-3">
+          <Press feedback="row" label={name} onPress={() => go(linkPath('perfil', { id: current.user_id }))} className="flex-row items-center gap-3">
             <Avatar src={current.profile.avatar_url} crop={current.profile.avatar_crop} name={current.profile.name} size={40} />
             <Text numberOfLines={1} className="min-w-0 flex-1 text-headline text-label">
               {name}
@@ -330,7 +331,7 @@ export function MemberSheet({ state, everyone, userId, memberId, onClose }: { st
               return (
                 <ListRow
                   key={category.id}
-                  onPress={pickGameId ? () => go(gameHref(pickGameId)) : undefined}
+                  onPress={pickGameId ? () => go(gameHref({ id: pickGameId })) : undefined}
                   chevron={false}
                   leading={
                     <View className="my-1.5">

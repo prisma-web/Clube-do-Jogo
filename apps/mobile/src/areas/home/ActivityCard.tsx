@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { ACTIVITY_GROUP_MAX, activityGroupLabel, countGames, formatAgo, GAME_STATUS_LABELS, gameHref, listPath, type CommunityList, type CommunityLog, type FriendActivityItem } from '@clube-do-jogo/domain';
+import { ACTIVITY_GROUP_MAX, activityGroupLabel, countGames, formatAgo, GAME_STATUS_LABELS, gameHref, linkPath, listPath, type CommunityList, type CommunityLog, type FriendActivityItem } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { bounded } from '@/ui/bounded';
@@ -11,13 +11,11 @@ type ListItem = CommunityList;
 type LogItem = CommunityLog;
 type Group = NonNullable<LogItem['group']>;
 
-const profileHref = (userId: string) => `/perfil/${userId}`;
-
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
     <View className="min-w-0 flex-row items-baseline gap-1.5">
       <Text className="min-w-0 flex-1 text-subhead text-label-2">
-        <Text className="font-semibold text-label" onPress={() => go(profileHref(item.user.id))}>
+        <Text className="font-semibold text-label" onPress={() => go(linkPath('perfil', item.user))}>
           {item.user.name}
         </Text>{' '}
         {verb}
@@ -45,7 +43,7 @@ export function CoverStrip({ covers, width }: { covers: ReadonlyArray<{ game_id:
 
 export function ListPreview({ list, owner, tone = 'card', width = 256 }: { list: ListItem['list']; owner?: string | null; tone?: 'card' | 'inset'; width?: number }) {
   return (
-    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list.id))} className={`p-3 ${tone === 'inset' ? 'rounded-control bg-fill-4' : ''}`}>
+    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list))} className={`p-3 ${tone === 'inset' ? 'rounded-control bg-fill-4' : ''}`}>
       <CoverStrip covers={list.covers} width={width} />
       <View className="mt-2.5">
         <Text numberOfLines={1} className="text-headline text-label">
@@ -97,7 +95,7 @@ function RegistroGroup({ group }: { group: Group }) {
     >
       <View className="-mx-1">
         {bounded(group.items, ACTIVITY_GROUP_MAX).map(({ id, game, log }) => (
-          <Press key={id} feedback="row" label={game.title} onPress={() => go(gameHref(game.id))} className="min-h-[3.75rem] flex-row items-center gap-3 rounded-control px-1">
+          <Press key={id} feedback="row" label={game.title} onPress={() => go(gameHref(game))} className="min-h-[3.75rem] flex-row items-center gap-3 rounded-control px-1">
             <Poster src={game.image_url} title={game.title} thumb width={40} />
             <View className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-body text-label">
@@ -122,7 +120,7 @@ function RegistroGroup({ group }: { group: Group }) {
 
 export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
   const avatar = (
-    <Press feedback="scale" label={item.user.name} onPress={() => go(profileHref(item.user.id))} className="shrink-0 self-start">
+    <Press feedback="scale" label={item.user.name} onPress={() => go(linkPath('perfil', item.user))} className="shrink-0 self-start">
       <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} size={40} />
     </Press>
   );
@@ -156,7 +154,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
         <Byline item={item} verb={log.review ? 'resenhou' : 'registrou'} />
         <View className="mt-1.5 min-w-0 flex-row gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-headline text-label" onPress={() => go(gameHref(game.id))}>
+            <Text className="text-headline text-label" onPress={() => go(gameHref(game))}>
               {game.title}
               {game.release_year ? <Text className="tabular text-footnote font-normal text-label-2">{`  ${game.release_year}`}</Text> : null}
             </Text>
@@ -170,7 +168,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
               ) : null}
             </View>
           </View>
-          <Poster src={game.image_url} title={game.title} thumb width={56} onPress={() => go(gameHref(game.id))} />
+          <Poster src={game.image_url} title={game.title} thumb width={56} onPress={() => go(gameHref(game))} />
         </View>
         {log.review ? <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" /> : null}
       </View>

@@ -26,7 +26,7 @@ export const GameRegistrosPage = personal(function GameRegistrosPage({ gameId }:
       <PageHeader
         title="Registros"
         subtitle={game?.title}
-        back={gameHref(gameId)}
+        back={gameHref(game ?? { id: gameId })}
         trailing={
           <IconButton label={registroLabels.add} variant="tinted" onClick={add}>
             <Plus />

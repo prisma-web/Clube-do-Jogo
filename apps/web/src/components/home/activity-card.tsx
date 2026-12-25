@@ -1,10 +1,10 @@
 "use client";
 
 import { ListOrdered } from "lucide-react";
-import { activityGroupLabel, GAME_STATUS_LABELS, toggleId, type FriendActivityItem } from "@clube-do-jogo/domain";
+import { activityGroupLabel, GAME_STATUS_LABELS, toggleId, type FriendActivityItem, linkPath } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { CoverStrip } from "@/components/diary/lists";
-import { LogMarks, ReviewText, profileHref } from "@/components/diary/parts";
+import { LogMarks, ReviewText } from "@/components/diary/parts";
 import { GameLink } from "@/components/game/game-link";
 import { usePersonWarmup } from "@/components/person-link";
 import { GameRowBody } from "@/components/game/game-card";
@@ -23,7 +23,7 @@ function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-subhead text-label-2">
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <Link href={profileHref(item.user.id)} onPointerDown={() => warm(item.user)} className="font-semibold text-label">
+        <Link href={linkPath("perfil", item.user)} onPointerDown={() => warm(item.user)} className="font-semibold text-label">
           {item.user.name}
         </Link>{" "}
         {verb}
@@ -39,7 +39,7 @@ export function ListPreview({ list, owner, className }: { list: ListItem["list"]
   return (
     <div className={cn("relative p-3 transition-colors", className)}>
       <CoverStrip covers={list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))} className="max-w-64" />
-      <Link href={listPath(list.id)} className="mt-2.5 block after:absolute after:inset-0 after:rounded-[inherit]">
+      <Link href={listPath(list)} className="mt-2.5 block after:absolute after:inset-0 after:rounded-[inherit]">
         <span className="block truncate text-headline text-label">{list.title}</span>
         <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
           {owner && <span className="truncate">{owner}</span>}
@@ -106,7 +106,7 @@ function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["
 export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
   const warm = usePersonWarmup();
   const avatar = (
-    <Link href={profileHref(item.user.id)} onPointerDown={() => warm(item.user)} aria-hidden tabIndex={-1} className="shrink-0">
+    <Link href={linkPath("perfil", item.user)} onPointerDown={() => warm(item.user)} aria-hidden tabIndex={-1} className="shrink-0">
       <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} className="size-10" />
     </Link>
   );

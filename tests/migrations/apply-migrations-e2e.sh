@@ -123,6 +123,9 @@ for file in "${NEW[@]}"; do
   base="${file%.sql}"
   expect "apply registra $base com nome" "$(q "SELECT name FROM app_migrations.history WHERE version = '${base%%_*}'")" "${base#*_}"
 done
+expect "resolve_link passa pela camada do Neon" \
+  "$(q "SELECT prosecdef AND pg_get_functiondef(oid) LIKE '%private.assured_uid()%' FROM pg_proc WHERE oid = 'public.resolve_link(text,text)'::regprocedure")" t
+expect "resolve_link responde depois da camada" "$(q "SELECT public.resolve_link('perfil', '00000000-0000-4000-8000-000000000001') IS NULL")" t
 table_signatures > "$WORK/tables-after.txt"
 mapfile -t CHANGED < <(LC_ALL=C comm -3 "$WORK/tables-before.txt" "$WORK/tables-after.txt" | awk '{print $1}' | LC_ALL=C sort -u)
 mapfile -t SUMMARY_ROWS < <(sed -n 's/^| .\([a-z_][^ ]*\). | [^ ]* | \([^ ]*\) |$/\1 \2/p' "$WORK/out-apply/summary.md")

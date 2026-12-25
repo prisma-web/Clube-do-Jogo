@@ -132,7 +132,7 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
 
   const nav = useMemo(
     () => ({
-      openGame: (gameId: string) => (sheet.open ? closeThen(() => go(gameHref(gameId))) : go(gameHref(gameId))),
+      openGame: (gameId: string) => (sheet.open ? closeThen(() => go(gameHref({ id: gameId }))) : go(gameHref({ id: gameId }))),
     }),
     [closeThen, sheet.open],
   );

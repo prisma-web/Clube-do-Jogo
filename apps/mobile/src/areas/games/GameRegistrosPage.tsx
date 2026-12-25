@@ -34,7 +34,7 @@ export function GameRegistrosPage({ gameId }: { gameId: string }) {
   const nothing = <EmptyState icon="history" title="Nenhum registro deste jogo" action={<Button variant="tinted" icon="plus" title={registroLabels.add} onPress={add} />} />;
   return (
     <ScreenList
-      bar={{ title: 'Registros', subtitle: game?.title, back: gameHref(gameId), trailing: <IconButton icon="plus" label={registroLabels.add} variant="tinted" onPress={add} /> }}
+      bar={{ title: 'Registros', subtitle: game?.title, back: gameHref(game ?? { id: gameId }), trailing: <IconButton icon="plus" label={registroLabels.add} variant="tinted" onPress={add} /> }}
       data={items}
       renderItem={render}
       keyExtractor={registroKey}

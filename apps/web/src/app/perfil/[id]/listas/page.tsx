@@ -1,9 +1,9 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { WithRouteLink } from "@/components/link-target";
+import Loading from "./loading";
 import { ProfileListsScreen } from "@/components/diary/profile-pages";
 
 export default function ProfileListsPage() {
-  const params = useParams<{ id: string }>();
-  return <ProfileListsScreen profileId={params.id} />;
+  return <WithRouteLink kind="perfil" fallback={<Loading />}>{(id) => <ProfileListsScreen profileId={id} />}</WithRouteLink>;
 }

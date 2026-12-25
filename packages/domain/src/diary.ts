@@ -165,6 +165,7 @@ export interface GameStatusRow {
 
 export interface GameList {
   id: string;
+  slug?: string | null;
   owner_id: string;
   title: string;
   description: string | null;
@@ -184,6 +185,7 @@ export interface GameListItem {
 
 export interface PersonCard {
   id: string;
+  slug?: string | null;
   name: string;
   avatar_url: string | null;
   avatar_crop?: { x: number; y: number; zoom: number } | null;

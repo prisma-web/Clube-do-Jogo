@@ -5,6 +5,7 @@ import {
   GAME_STATUS_LABELS,
   dayParts,
   formatRegistroDay,
+  gameHref,
   PROFILE_RECENT,
   profileLabels,
   registroCount,
@@ -22,12 +23,6 @@ import { Card, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { bounded } from '@/ui/bounded';
 import { Stars } from '@/ui/rating';
-
-export const gamePath = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}`;
-
-export function profilePath(profileId: string, me: string | null | undefined) {
-  return profileId === me ? '/perfil' : `/perfil/${encodeURIComponent(profileId)}`;
-}
 
 export function LogMarks({ log }: { log: Pick<GameLog, 'rating' | 'review'> }) {
   if (!log.rating && !log.review) return null;
@@ -80,7 +75,7 @@ function GameTitle({ game, headline }: { game: DiaryGame; headline?: boolean }) 
 }
 
 function InfoLink({ game }: { game: DiaryGame }) {
-  return <IconButton icon="info" label={openGameLabel(game.title)} variant="plain" onPress={() => go(gamePath(game.id))} />;
+  return <IconButton icon="info" label={openGameLabel(game.title)} variant="plain" onPress={() => go(gameHref(game))} />;
 }
 
 export function ReviewEntry({ entry, onOpen, masked }: { entry: DiaryEntry; onOpen: (entry: DiaryEntry) => void; masked: boolean }) {

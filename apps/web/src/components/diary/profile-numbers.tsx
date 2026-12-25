@@ -19,7 +19,7 @@ function Count({ value, label }: { value: string; label: string }) {
   );
 }
 
-export const ProfileNumbers = personal(function ProfileNumbers({ profileId, linked, totals }: { profileId: string; linked: boolean; totals?: boolean }) {
+export const ProfileNumbers = personal(function ProfileNumbers({ profileId, profileSlug, linked, totals }: { profileId: string; profileSlug?: string | null; linked: boolean; totals?: boolean }) {
   const stats = useProfileStats(profileId);
   const [scale] = useRatingScale();
   if (stats.isLoading) return <div aria-hidden className={row} />;
@@ -32,7 +32,7 @@ export const ProfileNumbers = personal(function ProfileNumbers({ profileId, link
         return (
           <li key={key}>
             {linked ? (
-              <Link href={profileSubPath(profileId, pages[key])} className={`${cell} hover:bg-fill-4 active:bg-fill-4`}>
+              <Link href={profileSubPath({ id: profileId, slug: profileSlug }, pages[key])} className={`${cell} hover:bg-fill-4 active:bg-fill-4`}>
                 {content}
               </Link>
             ) : (

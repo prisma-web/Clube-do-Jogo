@@ -1,7 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
 import { ProfilePeopleScreen } from '@/areas/profile';
+import { WithRouteLink } from '@/components/route-link';
 
 export default function PerfilIdSeguidoresRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <ProfilePeopleScreen profileId={id} direction="followers" />;
+  return <WithRouteLink kind="perfil">{(id) => <ProfilePeopleScreen profileId={id} direction="followers" />}</WithRouteLink>;
 }

@@ -238,7 +238,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     return (
       <div className={screenClass}>
         {banner}
-        <ClosedProfileHero profileId={profileId} locked={locked} name={displayName} identity={identity} backHref={backHref} />
+        <ClosedProfileHero profileId={profileId} profileSlug={card.data?.slug} locked={locked} name={displayName} identity={identity} backHref={backHref} />
       </div>
     );
   return (
@@ -246,6 +246,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       {banner}
       <ProfileHero
         profileId={profileId}
+        profileSlug={card.data?.slug}
         mine={own && !preview}
         name={displayName}
         library={data.library}
@@ -257,7 +258,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
 
       <div data-reveal className={cn("min-[900px]:mx-auto min-[900px]:!mt-14", PROFILE_COLUMN)}>
         <SharedView profileId={profileId}>
-          <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
+          <ProfileSections profileId={profileId} profileSlug={card.data?.slug} name={displayName} linked={!preview} />
         </SharedView>
       </div>
 

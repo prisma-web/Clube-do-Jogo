@@ -13,6 +13,7 @@ import {
   todayISO,
   type NoteSeparator,
   type TimelineSegment,
+  gameHref,
 } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -43,7 +44,7 @@ const UNDO_MS = NOTE_DELETE_UNDO_MS;
 const HIGHLIGHT_MS = 1600;
 
 export function NotesJournalHeader({ gameId, game, count }: { gameId: string; game?: Game | null; count?: number }) {
-  const back = useAppBack(`/jogos/${gameId}`);
+  const back = useAppBack(gameHref(game ?? { id: gameId }));
   return (
     <header className="min-w-0">
       <button
@@ -56,7 +57,7 @@ export function NotesJournalHeader({ gameId, game, count }: { gameId: string; ga
       </button>
       <div className="mt-2 flex items-center gap-4">
         {game ? (
-          <Poster src={game.image_url} title={game.title} gameId={gameId} thumb eager className="w-14 sm:w-16" />
+          <Poster src={game.image_url} title={game.title} gameId={gameId} gameSlug={game.slug} thumb eager className="w-14 sm:w-16" />
         ) : (
           <Skeleton className="aspect-[3/4] w-14 shrink-0 rounded-[8px] sm:w-16" />
         )}

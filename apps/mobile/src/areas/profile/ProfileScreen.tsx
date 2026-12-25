@@ -40,6 +40,7 @@ import {
   sectionsAudience,
   shouldHideReview,
   zoomPhotoLabel,
+  type LinkTarget,
   type ProfileAudience,
   type ProfileStats,
 } from '@clube-do-jogo/domain';
@@ -71,7 +72,7 @@ import { PhotoViewer } from '../games/ImageViewer';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 
-function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
+function Numbers({ profileId, profileSlug, stats, linked }: { profileId: string; profileSlug?: string | null; stats: ProfileStats | undefined; linked: boolean }) {
   if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
   if (!stats.visible) return null;
   return (
@@ -85,7 +86,7 @@ function Numbers({ profileId, stats, linked }: { profileId: string; stats: Profi
         );
         const cell = 'min-h-[3.25rem] flex-1 items-center justify-center rounded-control';
         return linked ? (
-          <Press key={key} feedback="row" label={`${value} ${label}`} onPress={() => go(profileSubPath(profileId, key === 'followers' ? 'seguidores' : 'seguindo'))} className={cell}>
+          <Press key={key} feedback="row" label={`${value} ${label}`} onPress={() => go(profileSubPath({ id: profileId, slug: profileSlug }, key === 'followers' ? 'seguidores' : 'seguindo'))} className={cell}>
             {content}
           </Press>
         ) : (
@@ -230,11 +231,12 @@ function Centered({ children }: { children: ReactNode }) {
   return <View className="flex-1 justify-center px-4">{children}</View>;
 }
 
-export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void }) {
+export function ProfileScreen({ profileId, own, preview, onPreviewChange, target }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void; target?: LinkTarget }) {
   const { userId, isDemo } = useApp();
   const session = useClientSession();
   const signedIn = !!userId || isDemo;
   const card = usePublicProfile(profileId);
+  const profileSlug = card.data?.slug ?? target?.slug;
   const demo = useProfileCard(profileId);
   const audience = own ? preview : null;
   const mine = own && !audience;
@@ -294,7 +296,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const locked = person.profile_locked === true;
   const closed = profileClosed(person, audience);
   const banner = audience && onPreviewChange ? <PreviewBanner audience={audience} onChange={onPreviewChange} onLeave={() => onPreviewChange(null)} /> : undefined;
-  const share = () => void shareProfile(profileId, name);
+  const share = () => void shareProfile({ id: profileId, slug: profileSlug }, name);
   const identity = <Identity person={person} name={name} />;
 
   if (closed)
@@ -303,7 +305,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         banner={banner}
         backHref={backHref}
         identity={identity}
-        numbers={<Numbers profileId={profileId} stats={stats.data} linked={false} />}
+        numbers={<Numbers profileId={profileId} profileSlug={profileSlug} stats={stats.data} linked={false} />}
         backdrop={(height) => <ProfileBackdrop panels={[]} seed={profileId} width={width} height={height} />}
         actions={userId && profileId !== userId ? <ProfileMenu profileId={profileId} name={name} onShare={share} /> : null}
         onRefresh={refresh}
@@ -364,7 +366,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         banner={banner}
         backHref={backHref}
         identity={identity}
-        numbers={<Numbers profileId={profileId} stats={stats.data} linked={!audience} />}
+        numbers={<Numbers profileId={profileId} profileSlug={profileSlug} stats={stats.data} linked={!audience} />}
         backdrop={(height) =>
           loading ? null : (
             <AfterEntry className="absolute inset-0">
@@ -393,7 +395,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
           </View>
           <AfterEntry>
             <View className="mt-8">
-              <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+              <ProfileSections profileId={profileId} profileSlug={profileSlug} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
             </View>
           </AfterEntry>
         </>
