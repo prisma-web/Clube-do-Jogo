@@ -377,7 +377,7 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
 - [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
       continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
 
-## Links legíveis (`20261224160000_readable_links.sql`, `20261224160100_cgdb_game_slugs.sql`)
+## Links legíveis (`20261225050000_readable_links.sql`, `20261225050100_cgdb_game_slugs.sql`)
 
 - O CI aplica as duas migrações no `clube-app`: `slug` em `profiles`, `game_lists` e `games` (só jogos do clube recebem
   slug lá), a tabela `link_slug_history` e o RPC `resolve_link`. Perfis e listas existentes ganham slug na própria migração.
