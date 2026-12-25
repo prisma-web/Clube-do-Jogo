@@ -15,6 +15,7 @@ import {
   type GotyLeaderboardEntry,
   type GotyNominee,
   type GotyPersonalPick,
+  type GotyResults,
   type GotySearchGameResult,
 } from './goty';
 import {
@@ -442,6 +443,17 @@ export function gotyEventValue(event: GotyEventConfig | undefined, field: keyof 
   if (field === 'status') return event.status;
   if (field === 'votingClosesAt') return event.voting_closes_at;
   return event.personal_voting_open;
+}
+
+export function votesAreFinal(state: GotyFullState, loadedAt: number): boolean {
+  return !isBolaoVotingOpen(state.event, new Date(loadedAt)) && state.categories.some(category => category.winner_nominee_id);
+}
+
+export function applyGotyResults(state: GotyFullState, results: GotyResults): GotyFullState | null {
+  const rows = new Map(results.categories.map(row => [row.id, row]));
+  const sameEvent = GOTY_EVENT_FIELDS.every(field => gotyEventValue(state.event, field) === gotyEventValue(results.event, field));
+  if (!sameEvent || rows.size !== state.categories.length || !state.categories.every(category => rows.has(category.id))) return null;
+  return { ...state, event: results.event, categories: state.categories.map(category => ({ ...category, ...rows.get(category.id) })) };
 }
 
 export function setCategoryWinner(
