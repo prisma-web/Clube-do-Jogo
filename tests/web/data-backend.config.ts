@@ -11,7 +11,8 @@ export default defineConfig({
   testMatch: 'data-backend.test.ts',
   timeout: 90_000,
   expect: { timeout: 20_000 },
-  workers: 1,
+  fullyParallel: true,
+  workers: 2,
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   webServer: {
     command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
