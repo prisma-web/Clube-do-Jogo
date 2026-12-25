@@ -23,6 +23,7 @@ function session(clubId: string | null): ClientSession {
 const build: Record<Name, Build> = {
   diary: (s) => keys.diary(s),
   game: (s) => keys.game(s, 'g'),
+  libraryOrder: (s) => keys.libraryOrder(s),
   link: (s) => keys.link(s, 'game', 'hades'),
   discovery: (s) => keys.discovery(s, 'popular'),
   search: (s) => keys.search(s, 'hades'),
