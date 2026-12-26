@@ -23,6 +23,7 @@ export function createApp(deps: AppDeps) {
       allowMethods: ["GET", "POST", "DELETE"],
       allowHeaders: ["authorization", "content-type"],
       exposeHeaders: ["retry-after", "x-catalog-cache"],
+      maxAge: 7200,
     }),
   );
   app.get("/health", (c) => c.json({ ok: true }));

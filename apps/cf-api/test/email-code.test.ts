@@ -198,6 +198,17 @@ describe("POST /v1/auth/email/start", () => {
     assert.equal(response.headers.get("access-control-allow-origin"), WEB_ORIGIN);
     assert.match(response.headers.get("access-control-expose-headers") ?? "", /retry-after/i);
   });
+
+  it("lets the web reuse a preflight for two hours, and gives another site nothing to reuse", async () => {
+    const h = setup();
+    const preflight = (origin: string) =>
+      h.request("/v1/auth/email/start", { method: "OPTIONS", headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" } });
+    const allowed = await preflight(WEB_ORIGIN);
+    assert.equal(allowed.status, 204);
+    assert.equal(allowed.headers.get("access-control-allow-origin"), WEB_ORIGIN);
+    assert.equal(allowed.headers.get("access-control-max-age"), "7200");
+    assert.equal((await preflight("https://other.test")).headers.get("access-control-allow-origin"), null);
+  });
 });
 
 describe("POST /v1/auth/email/verify", () => {
