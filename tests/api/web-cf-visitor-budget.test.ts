@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
+import { homePayload, type ExploreHome } from '@clube-do-jogo/domain';
 import { distinct, GAME, openWebRoutes, type CatalogRow, type RouteCase } from '../fixtures/web-routes';
 
 const HOUR = 60 * 60_000;
@@ -156,6 +157,9 @@ test('another server of the site uses the copy already read this hour', async ()
   assert.deepEqual(web.state.data, []);
 });
 
+const onHome = (sections: Record<string, unknown>) =>
+  JSON.parse(JSON.stringify(homePayload({ recent: [], upcoming: [], announced: [], ...sections } as unknown as ExploreHome))) as Record<string, unknown>;
+
 test('a visitor gets the ids and fields a member gets, linked games included', async () => {
   const linked = { catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: 113112, platform_ids: [6, 130] };
   const takenOver = { catalog_id: id(1, 7), game_id: id(1, 2), igdb_id: null, platform_ids: null };
@@ -171,7 +175,8 @@ test('a visitor gets the ids and fields a member gets, linked games included', a
   const search = await read<Array<Record<string, unknown>>>('api/search', { query: 'q=jogo&anonymous=1' });
   const all = await read<Everything>('api/search/all', { query: 'q=jogo' });
   const home = await read<Home>('api/explore', { query: 'anonymous=1' });
-  for (const games of [search, all.games.items, home.recent]) assert.deepEqual(games, visitor.items.map(({ game }) => game));
+  for (const games of [search, all.games.items]) assert.deepEqual(games, visitor.items.map(({ game }) => game));
+  assert.deepEqual(home.recent, onHome({ recent: visitor.items.map(({ game }) => game) }).recent);
   for (const { game } of visitor.items) assert.deepEqual(await read('api/catalog/games/[id]', { params: { id: String(game.id) } }), game);
   for (const gone of [linked.catalog_id, id(1, 9)]) assert.equal((await visit('api/catalog/games/[id]', { params: { id: gone } })).status, 404, gone);
 });
@@ -184,7 +189,7 @@ test('the trending games of a signed-out home are the same games their pages sho
   const home = await read<Trends>('api/explore', { query: 'anonymous=1' });
   assert.deepEqual(home.trending.map(({ game }) => game.id), trending);
   assert.deepEqual(home.trending.filter(({ genres }) => genres).map(({ game }) => game.id), [linked.game_id, id(1, 3), id(1, 4)]);
-  assert.deepEqual(home.featured, await read('api/catalog/games/[id]', { params: { id: linked.game_id } }));
+  assert.deepEqual(home.featured, onHome({ featured: await read('api/catalog/games/[id]', { params: { id: linked.game_id } }) }).featured);
 });
 
 test('a visitor gets announced games with their announcement, linked games included, without the club database', async () => {
@@ -209,11 +214,11 @@ test('a visitor gets announced games with their announcement, linked games inclu
 
   const home = await read<{ announced: Announced[] }>('api/explore', { query: 'anonymous=1' });
   assert.ok(!web.state.data.includes('service POST rpc/project_catalog_games'));
-  assert.deepEqual(home.announced, visitor.items);
+  assert.deepEqual(home.announced, onHome({ announced: visitor.items }).announced);
   web.state.dataCache.clear();
   const memberHome = (await (await signedIn('api/explore')).json()) as { announced: Announced[] };
   assert.ok(web.state.data.includes('service POST rpc/project_catalog_games'));
-  assert.deepEqual(memberHome.announced, member.items);
+  assert.deepEqual(memberHome.announced, onHome({ announced: member.items }).announced);
 });
 
 test('a game page opened signed out keeps its id when the reader signs in, and only then the game is written', async () => {

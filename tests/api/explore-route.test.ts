@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
 const game = (id: string) => ({
-  id, title: id, image_url: null, release_year: 2020, created_by: 'someone',
+  id, title: id, image_url: null, release_year: 2020, created_by: 'someone', platforms: ['PC'],
   ...(id.startsWith('announced') ? { announced_at: '2026-12-10', announced_source: 'wikidata-p6949' } : {}),
 });
 const games = (prefix: string, count: number) => Array.from({ length: count }, (_, n) => game(`${prefix}${n}`));
@@ -96,6 +96,13 @@ test('/api/explore keeps community trends when there are enough and drops thin s
   assert.ok(!JSON.stringify(body.recent).includes('created_by'), 'a visitor gets the public columns only');
   assert.ok(!JSON.stringify(body.announced).includes('created_by'), 'announced games carry the public columns only');
   assert.deepEqual(body.announced[0].announcement, { announced_at: '2026-12-10', source: 'wikidata-p6949' });
+});
+
+test('/api/explore sends only the game fields the home shows', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  const body = await (await (await home).GET(explore())).json();
+  for (const item of [...body.recent, ...body.upcoming, ...body.announced.map((entry: { game: unknown }) => entry.game), body.featured]) assert.ok(!('platforms' in item), item.id);
+  assert.equal(body.featured.description, 'About community0.');
 });
 
 test('/api/explore shows the saved trending list as it is and never fills it with arbitrary catalog games', async () => {
