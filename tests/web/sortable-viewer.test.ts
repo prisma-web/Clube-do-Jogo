@@ -22,15 +22,17 @@ test.beforeAll(async () => {
   css = result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
 });
 
-test.beforeEach(async ({ page }) => {
+const show = async (page: Page, rows = 0) => {
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width">
     <style>${css} body{margin:0} [data-image-viewer]{position:fixed;inset:0} .row{display:flex;align-items:center;justify-content:space-between;height:48px;background:#fff} .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
-    <div id="root"></div>`);
+    <div id="root" data-rows="${rows}"></div>`);
   await page.addScriptTag({ content: script });
-});
+};
+
+test.beforeEach(({ page }) => show(page));
 
 const order = (page: Page) => page.getByTestId('order');
-const grip = (page: Page, name: string) => page.getByRole('button', { name: `Mover ${name}` });
+const grip = (page: Page, name: string) => page.getByRole('button', { name: `Mover ${name}`, exact: true });
 
 test('arrow keys on a grip move the row at once, keep focus and announce the place', async ({ page }) => {
   await grip(page, 'Celeste').focus();
@@ -85,6 +87,53 @@ test('dragging a grip with the mouse reorders on drop', async ({ page }) => {
   await page.mouse.up();
   await expect(order(page)).toHaveText('adbc');
   await expect(page.getByTestId('saves')).toHaveText('d:3>1');
+});
+
+test.describe('a long list', () => {
+  const ROWS = 400;
+  const grips = (page: Page) => page.getByRole('button', { name: /^Mover / });
+  test.beforeEach(({ page }) => show(page, ROWS));
+
+  test('only the rows near the screen are built, and the others arrive with the scroll', async ({ page }) => {
+    await expect(page.locator('li')).toHaveCount(ROWS);
+    await expect(grip(page, 'Jogo 1')).toBeVisible();
+    expect(await grips(page).count()).toBeLessThan(60);
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(grip(page, `Jogo ${ROWS}`)).toBeInViewport();
+    await expect(grip(page, 'Jogo 1')).toHaveCount(0);
+    expect(await grips(page).count()).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+  });
+
+  test('a row dragged past the edge of the screen lands where it is dropped', async ({ page }) => {
+    const from = (await grip(page, 'Jogo 2').boundingBox())!;
+    const bottom = page.viewportSize()!.height - 10;
+    await page.mouse.move(from.x + 5, from.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 5, from.y + 40, { steps: 4 });
+    await page.mouse.move(from.x + 5, bottom, { steps: 10 });
+    await page.waitForFunction(() => window.scrollY > 3000);
+    await page.mouse.move(from.x + 5, 300, { steps: 10 });
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    await expect(page.getByTestId('saves')).toHaveText(/^Jogo 2:1>\d+$/);
+
+    const to = Number((await page.getByTestId('saves').innerText()).split('>')[1]);
+    expect(to).toBeGreaterThan(50);
+    await expect(page.locator('li').nth(to)).toContainText('Jogo 2');
+    const landed = (await page.locator('li').nth(to).boundingBox())!;
+    expect(Math.abs(landed.y + landed.height / 2 - 300)).toBeLessThan(landed.height);
+  });
+
+  test('the arrows keep the focus on a row that goes past the edge', async ({ page }) => {
+    const first = grip(page, 'Jogo 1');
+    await first.focus();
+    for (let step = 0; step < 45; step += 1) await page.keyboard.press('ArrowDown');
+    await expect(first).toBeFocused();
+    await expect(page.getByTestId('saves')).toHaveText(/Jogo 1:44>45$/);
+  });
 });
 
 test.describe('image viewer', () => {

@@ -420,6 +420,7 @@ function Detail({ detail }: { detail: ListDetail }) {
       {rows.length > 0 ? (
         editMode ? (
           <SortableList
+            nearOnly
             items={rows.map((entry) => entry.game.id)}
             nameOf={(id) => byId.get(id)?.game.title ?? ""}
             onCommit={commitOrder}

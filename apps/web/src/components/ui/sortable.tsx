@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import {
   closestCenter,
   DndContext,
@@ -47,9 +47,12 @@ interface Sorting {
   step: (id: string, direction: -1 | 1) => boolean;
   focusId: string | null;
   focused: () => void;
+  dragging: RefObject<boolean>;
+  nearOnly: boolean;
 }
 
 const SortingContext = createContext<Sorting | null>(null);
+const NEAR = 800;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const LIFTED: CSSProperties = {
   scale: "1.03",
@@ -65,12 +68,14 @@ export function SortableList({
   onCommit,
   nameOf,
   className,
+  nearOnly = false,
   children,
 }: {
   items: readonly string[];
   onCommit: (next: string[], move: SortableMove) => void;
   nameOf: (id: string) => string;
   className?: string;
+  nearOnly?: boolean;
   children: (id: string, index: number) => ReactNode;
 }) {
   const [dragging, setDragging] = useState(false);
@@ -148,7 +153,7 @@ export function SortableList({
       }}
     >
       <SortableContext items={[...items]} strategy={verticalListSortingStrategy}>
-        <SortingContext.Provider value={{ step, focusId, focused: () => setFocusId(null) }}>
+        <SortingContext.Provider value={{ step, focusId, focused: () => setFocusId(null), dragging: active, nearOnly }}>
           <ol className={cn("relative", className, dragging ? "overflow-visible" : "overflow-hidden")}>
             {items.map((id, index) => children(id, index))}
           </ol>
@@ -161,7 +166,38 @@ export function SortableList({
   );
 }
 
-export function SortableItem({ id, className, children }: { id: string; className?: string; children: (handle: SortableHandle) => ReactNode }) {
+interface SortableItemProps {
+  id: string;
+  className?: string;
+  children: (handle: SortableHandle) => ReactNode;
+}
+
+export function SortableItem(props: SortableItemProps) {
+  const { dragging, nearOnly } = useContext(SortingContext)!;
+  const [near, setNear] = useState(!nearOnly);
+  const [height, setHeight] = useState<number>();
+  const watch = useCallback(
+    (element: HTMLLIElement) => {
+      if (!nearOnly) return;
+      const { top, bottom } = element.getBoundingClientRect();
+      setNear(bottom > -NEAR && top < window.innerHeight + NEAR);
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting && (dragging.current || element.contains(document.activeElement))) return;
+          setHeight(entry.boundingClientRect.height);
+          setNear(entry.isIntersecting);
+        },
+        { rootMargin: `${NEAR}px 0px` },
+      );
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [dragging, nearOnly],
+  );
+  return near ? <SortableRow {...props} watch={watch} /> : <li ref={watch} className={cn("relative", props.className)} style={{ height }} />;
+}
+
+function SortableRow({ id, className, children, watch }: SortableItemProps & { watch: (element: HTMLLIElement) => (() => void) | undefined }) {
   const sorting = useContext(SortingContext)!;
   const reduced = prefersReducedMotion();
   const [handleNode, setHandleNode] = useState<HTMLElement | null>(null);
@@ -179,6 +215,18 @@ export function SortableItem({ id, className, children }: { id: string; classNam
     focused();
   }, [focusId, focused, handleNode, id]);
 
+  const attachRow = useCallback(
+    (element: HTMLLIElement) => {
+      setNodeRef(element);
+      const stop = watch(element);
+      return () => {
+        stop?.();
+        setNodeRef(null);
+      };
+    },
+    [setNodeRef, watch],
+  );
+
   const lift = reduced ? "" : `, scale 160ms ${EASE}, box-shadow 160ms ${EASE}`;
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
@@ -186,7 +234,7 @@ export function SortableItem({ id, className, children }: { id: string; classNam
     ...(isDragging && LIFTED),
   };
   return (
-    <li ref={setNodeRef} style={style} className={cn("relative", className)}>
+    <li ref={attachRow} style={style} className={cn("relative", className)}>
       {children({
         attach: (element) => {
           setHandleNode(element);
