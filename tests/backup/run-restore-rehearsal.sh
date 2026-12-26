@@ -13,7 +13,7 @@ source "$ROOT/scripts/throwaway-postgres.sh"
 source "$ROOT/scripts/throwaway-neon.sh"
 
 PORT="${CDJ_RESTORE_PORT:-55463}"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/cdj-restore-rehearsal-XXXXXX")"
+WORK="$(mktemp -d /tmp/cdj-restore-rehearsal-XXXXXX)"
 trap 'throwaway_pg_stop "$WORK/live"; throwaway_pg_stop "$WORK/empty"; throwaway_pg_stop "$WORK/catalog"; rm -rf "$WORK"' EXIT
 QUIET=(psql -X -q -v ON_ERROR_STOP=1)
 

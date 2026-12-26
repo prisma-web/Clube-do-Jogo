@@ -1,12 +1,17 @@
 # shellcheck shell=bash
 
-THROWAWAY_PG_PACKAGE="@embedded-postgres/linux-x64@17.6.0-beta.15"
+case "$(uname -sm)" in
+  "Darwin arm64") THROWAWAY_PG_PLATFORM=darwin-arm64 ;;
+  "Linux aarch64") THROWAWAY_PG_PLATFORM=linux-arm64 ;;
+  *) THROWAWAY_PG_PLATFORM=linux-x64 ;;
+esac
+THROWAWAY_PG_PACKAGE="@embedded-postgres/$THROWAWAY_PG_PLATFORM@17.6.0-beta.15"
 
 throwaway_pg_complete() { [[ -x "$1/bin/initdb" && -x "$1/bin/pg_ctl" && -x "$1/bin/postgres" ]]; }
 
 throwaway_pg_install() {
   local extensions="${1:-}" key cache install build
-  key="${THROWAWAY_PG_PACKAGE##*@}-$({ declare -f throwaway_pg_install; [[ -z "$extensions" ]] || cat "$extensions"/*; } | sha256sum | cut -c1-12)"
+  key="$THROWAWAY_PG_PLATFORM-${THROWAWAY_PG_PACKAGE##*@}-$({ declare -f throwaway_pg_install; [[ -z "$extensions" ]] || cat "$extensions"/*; } | sha256sum | cut -c1-12)"
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/clube-do-jogo"
   install="$cache/postgres-$key"
   if ! throwaway_pg_complete "$install"; then
@@ -24,7 +29,7 @@ throwaway_pg_install() {
     chmod +x "$build/package/native/bin/"*
     [[ -z "$extensions" ]] || cp "$extensions"/* "$build/package/native/share/postgresql/extension/"
     throwaway_pg_complete "$install" || rm -rf "$install"
-    mv -T "$build/package/native" "$install" 2>/dev/null || throwaway_pg_complete "$install"
+    node -e 'require("fs").renameSync(process.argv[1], process.argv[2])' "$build/package/native" "$install" 2>/dev/null || throwaway_pg_complete "$install"
     rm -rf "$build"
   fi
   THROWAWAY_PG_BIN="$install/bin"
