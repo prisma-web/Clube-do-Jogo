@@ -58,12 +58,12 @@ throwaway_pg_save_snapshot() {
 throwaway_pg_start() {
   local work="$1" port="$2" superuser="${3:-postgres}" extensions="${4:-}" bin
   mkdir -p "$work/sock"
-  throwaway_pg_install "$extensions"
+  throwaway_pg_install "$extensions" || return 1
   bin="$THROWAWAY_PG_BIN"
   [[ -f "$work/pgdata/PG_VERSION" ]] || "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C \
-    --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null
+    --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null || return 1
   "$bin/pg_ctl" -D "$work/pgdata" -w -l "$work/postgres.log" \
-    -o "-c listen_addresses='' -c unix_socket_directories='$work/sock' -p $port" start >/dev/null
+    -o "-c listen_addresses='' -c unix_socket_directories='$work/sock' -p $port" start >/dev/null || return 1
   THROWAWAY_PG_URL="postgresql://$superuser@localhost:$port/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$work/sock")"
   node -e '
     const [url, sock] = process.argv.slice(1); const u = new URL(url);

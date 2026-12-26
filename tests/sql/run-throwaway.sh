@@ -18,10 +18,8 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK/sock" -p "$PORT" -U postgres -d po
 
 cd "$ROOT"
 SNAPSHOT="$(throwaway_pg_snapshot_path tests/sql/run-throwaway.sh scripts/throwaway-postgres.sh scripts/sql-steps.sh infra/app-db/legacy/*.sql supabase/migrations/*.sql)"
-if [[ -d "$SNAPSHOT" ]]; then
-  throwaway_pg_copy "$SNAPSHOT" "$WORK/pgdata"
-  throwaway_pg_start "$WORK" "$PORT"
-else
+if [[ ! -d "$SNAPSHOT" ]] || ! throwaway_pg_copy "$SNAPSHOT" "$WORK/pgdata" || ! throwaway_pg_start "$WORK" "$PORT"; then
+  rm -rf "$SNAPSHOT" "$WORK/pgdata"
   throwaway_pg_start "$WORK" "$PORT"
   throwaway_pg_supabase_stub "${PSQL[@]}" > /dev/null
   "${PSQL[@]}" <<'SQL'
