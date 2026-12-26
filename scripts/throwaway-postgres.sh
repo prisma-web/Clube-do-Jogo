@@ -35,12 +35,32 @@ throwaway_pg_install() {
   THROWAWAY_PG_BIN="$install/bin"
 }
 
+throwaway_pg_snapshot_path() {
+  echo "${XDG_CACHE_HOME:-$HOME/.cache}/clube-do-jogo/migrated-$THROWAWAY_PG_PLATFORM-$(date +%F)-$(sha256sum "$@" | sha256sum | cut -c1-16)"
+}
+
+throwaway_pg_copy() {
+  if [[ "$THROWAWAY_PG_PLATFORM" == darwin-* ]]; then cp -cR "$1" "$2"; else cp -R --reflink=auto "$1" "$2"; fi
+}
+
+throwaway_pg_save_snapshot() {
+  local work="$1" port="$2" snapshot="$3" cache partial
+  cache="$(dirname "$snapshot")"
+  "$THROWAWAY_PG_BIN/pg_ctl" -D "$work/pgdata" -m fast -w stop >/dev/null
+  find "$cache" -maxdepth 1 -name 'migrated-*' -mmin +2880 -exec rm -rf {} +
+  partial="$(mktemp -d "$cache/migrated-partial-XXXXXX")"
+  throwaway_pg_copy "$work/pgdata" "$partial/pgdata"
+  node -e 'require("fs").renameSync(process.argv[1], process.argv[2])' "$partial/pgdata" "$snapshot" 2>/dev/null || true
+  rm -rf "$partial"
+  throwaway_pg_start "$work" "$port"
+}
+
 throwaway_pg_start() {
   local work="$1" port="$2" superuser="${3:-postgres}" extensions="${4:-}" bin
   mkdir -p "$work/sock"
   throwaway_pg_install "$extensions"
   bin="$THROWAWAY_PG_BIN"
-  "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C \
+  [[ -f "$work/pgdata/PG_VERSION" ]] || "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C \
     --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null
   "$bin/pg_ctl" -D "$work/pgdata" -w -l "$work/postgres.log" \
     -o "-c listen_addresses='' -c unix_socket_directories='$work/sock' -p $port" start >/dev/null
