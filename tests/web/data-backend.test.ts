@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { themes } from '@clube-do-jogo/domain';
-import { CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT } from './fixtures/data-backends';
+import { CLOUDFLARE, CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT } from './fixtures/data-backends';
 import { hydrated } from './hydration';
 
 type Net = Awaited<ReturnType<typeof fakeBackends>>;
@@ -42,6 +42,14 @@ test('personal notes are read, written and deleted in the active backend', async
   await press(page, 'Opções da anotação');
   await page.getByRole('menuitem', { name: /Excluir|Apagar/ }).click();
   await expect.poll(() => net.sent('DELETE', 'game_notes').length, { timeout: 30_000 }).toBe(1);
+});
+
+test('every page asks the browser to connect to the backend before its scripts arrive', async ({ request }) => {
+  for (const path of ['/inicio', CLUB_PAGE]) {
+    const html = await (await request.get(path)).text();
+    const hints = [...html.matchAll(/<link rel="preconnect" href="([^"]+)" crossorigin="([^"]*)"/gi)].map(([, href, mode]) => `${href} ${mode || 'anonymous'}`);
+    expect(hints, path).toEqual([`${CLOUDFLARE.api} use-credentials`, `${CLOUDFLARE.api} anonymous`, `${CLOUDFLARE.neon} anonymous`]);
+  }
 });
 
 test('an invite link is previewed and redeemed in the active backend', async ({ page, net }) => {
