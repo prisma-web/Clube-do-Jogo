@@ -183,11 +183,14 @@ function demoPrivateRows(viewerUserId: string): Pick<RetrospectiveDatasetInput, 
   };
 }
 
-export function createDemoRetrospectiveInput(year: number, viewerUserId: string | null): RetrospectiveDatasetInput {
+type DemoComment = RetrospectiveCommentRow & { id: string };
+type DemoRetrospectiveInput = Omit<RetrospectiveDatasetInput, 'comments'> & { comments: readonly DemoComment[] };
+
+export function createDemoRetrospectiveInput(year: number, viewerUserId: string | null): DemoRetrospectiveInput {
   const selfId = viewerUserId === null || demoProfiles.some(profile => profile.id === viewerUserId) ? DEMO_SELF_ID : viewerUserId;
   const idOf = (member: DemoMember) => member === 'self' ? selfId : member;
   const profiles = demoProfiles.map(profile => profile.id === DEMO_SELF_ID ? { ...profile, id: selfId } : { ...profile });
-  const base: RetrospectiveDatasetInput = {
+  const base: DemoRetrospectiveInput = {
     year,
     viewerUserId,
     availableYears: [DEMO_RETROSPECTIVE_YEAR],
@@ -215,7 +218,7 @@ export function createDemoRetrospectiveInput(year: number, viewerUserId: string 
     const [status, rating, details] = cycle.progress[member];
     return { user_id: idOf(member), game_id: cycle.gameId, status, rating, rating_details: details ?? null };
   });
-  const comments: RetrospectiveCommentRow[] = demoCycles.flatMap(cycle => members.flatMap(member =>
+  const comments: DemoComment[] = demoCycles.flatMap(cycle => members.flatMap(member =>
     Array.from({ length: cycle.comments[member] ?? 0 }, (_, index) => ({
       id: `demo-retro-comment:${cycle.month}:${member}:${index}`,
       user_id: idOf(member),

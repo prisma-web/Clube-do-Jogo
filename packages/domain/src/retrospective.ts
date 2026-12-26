@@ -1,4 +1,4 @@
-import { retrospectiveRatingCriteria, topReactionOf } from './retrospective-basics';
+import { countOf, retrospectiveRatingCriteria, topReactionOf } from './retrospective-basics';
 import { formatMonth } from './dates';
 import { isVoteChoice } from './ranking';
 import { gameCoverUrl } from './game-cover';
@@ -189,19 +189,27 @@ export interface RetrospectiveVoteRow {
   reason: VoteReason | null;
 }
 
+export interface RetrospectiveVoteTotalRow {
+  user_id: string;
+  choice: VoteChoice;
+  count?: number;
+}
+
 export interface RetrospectiveCommentRow {
-  id: string;
+  id?: string;
   user_id: string;
   game_id: string;
   club_month: string;
+  count?: number;
 }
 
 export interface RetrospectiveReactionRow {
-  comment_id: string;
-  user_id: string;
+  comment_id?: string;
+  user_id?: string;
   game_id: string;
   club_month: string;
   emoji: string;
+  count?: number;
 }
 
 export interface RetrospectiveCycleEventRow {
@@ -264,6 +272,7 @@ export interface RetrospectiveDatasetInput {
   liveProgress: readonly RetrospectiveProgressRow[];
   rankingSnapshots: readonly RetrospectiveRankingSnapshotRow[];
   votes: readonly RetrospectiveVoteRow[];
+  voteTotals?: readonly RetrospectiveVoteTotalRow[];
   comments: readonly RetrospectiveCommentRow[];
   reactions: readonly RetrospectiveReactionRow[];
   cycleEvents: readonly RetrospectiveCycleEventRow[];
@@ -503,7 +512,7 @@ function buildStageSource(
       status: row?.status ?? 'not_started',
       rating: row?.rating ?? null,
       ratingDetails: row?.rating_details ?? null,
-      commentsCount: commentsByUser.get(profile.id)?.length ?? 0,
+      commentsCount: countOf(commentsByUser.get(profile.id) ?? []),
       favorite: indexed.favoriteKeys.has(memberKey(profile.id, cycle.game_id)),
     } satisfies RetrospectiveStageMember;
   });
@@ -541,8 +550,8 @@ function buildStageSource(
     ratingStdDev: standardDeviation(ratings),
     criteriaAverages: criteriaAveragesOf(detailed),
     detailedRatingsCount: detailed.length,
-    commentsCount: comments.length,
-    reactionsCount: reactions.length,
+    commentsCount: countOf(comments),
+    reactionsCount: countOf(reactions),
     topReaction: topReactionOf(reactions),
     runnerUpTitle: runnerUp ? indexed.gamesById.get(runnerUp.game_id)?.title ?? null : null,
     voteEra: retrospectiveVoteEra(cycle.month, voteCounts),
@@ -747,7 +756,7 @@ function buildPersonalSummary(
   input: RetrospectiveDatasetInput,
   sources: readonly StageSource[],
   context: {
-    yearVotes: readonly RetrospectiveVoteRow[];
+    voteTotals: readonly RetrospectiveVoteTotalRow[];
     gotyCategoriesById: Map<string, RetrospectiveGotyCategoryRow>;
   },
 ): PersonalSummaryWithoutAffinity {
@@ -775,7 +784,7 @@ function buildPersonalSummary(
 
   const ratings = stages.flatMap(stage => stage.rating === null ? [] : [stage.rating]);
   const voteCounts = emptyVoteCounts();
-  for (const vote of context.yearVotes) if (vote.user_id === profile.id) voteCounts[vote.choice] += 1;
+  for (const total of context.voteTotals) if (total.user_id === profile.id) voteCounts[total.choice] += total.count ?? 1;
 
   let biggestOutlier: RetrospectivePersonalSummary['biggestOutlier'] = null;
   for (const stage of stages) {
@@ -826,10 +835,10 @@ export function buildRetrospectiveYear(input: RetrospectiveDatasetInput): Retros
   const cycles = input.cycles.filter(cycle => inYear(cycle.month)).sort((left, right) => left.month.localeCompare(right.month));
   const sources = cycles.map((cycle, index) => buildStageSource(cycle, index, input.profiles, indexed));
   const stages = sources.map(source => source.stage);
-  const yearVotes = input.votes.filter(vote => inYear(vote.vote_month) && isVoteChoice(vote.choice));
+  const voteTotals: readonly RetrospectiveVoteTotalRow[] = input.voteTotals ?? input.votes.filter(vote => inYear(vote.vote_month) && isVoteChoice(vote.choice));
   const gotyCategoriesById = new Map(input.gotyCategories.map(category => [category.id, category]));
 
-  const summaries = input.profiles.map(profile => buildPersonalSummary(profile, input, sources, { yearVotes, gotyCategoriesById }));
+  const summaries = input.profiles.map(profile => buildPersonalSummary(profile, input, sources, { voteTotals, gotyCategoriesById }));
   const personalByUserId: Record<string, RetrospectivePersonalSummary> = {};
   for (const summary of summaries) {
     const affinities = affinitiesFor(summary, summaries);
@@ -853,7 +862,7 @@ export function buildRetrospectiveYear(input: RetrospectiveDatasetInput): Retros
     totalEstimatedHours: stages.reduce((sum, stage) => sum + stage.finishersCount * (stage.game.duration_hours ?? 0), 0),
     totalComments: stages.reduce((sum, stage) => sum + stage.commentsCount, 0),
     totalReactions: stages.reduce((sum, stage) => sum + stage.reactionsCount, 0),
-    totalVotes: yearVotes.length,
+    totalVotes: countOf(voteTotals),
     highlights: buildHighlights(stages),
     criteriaLeaders: buildCriteriaLeaders(stages),
     personalByUserId,

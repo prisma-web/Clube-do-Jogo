@@ -8,10 +8,14 @@ import {
   type Profile,
   type ProgressStatus,
   type RatingDetails,
+  type RetrospectiveCommentRow,
   type RetrospectiveCycleRow,
   type RetrospectiveDatasetInput,
   type RetrospectiveProgressRow,
+  type RetrospectiveRankingSnapshotRow,
+  type RetrospectiveReactionRow,
   type RetrospectiveVoteRow,
+  type RetrospectiveVoteTotalRow,
   type RetrospectiveYearData,
   type VoteReason,
 } from '@clube-do-jogo/domain';
@@ -19,7 +23,7 @@ import { createDemoRetrospectiveInput } from '@clube-do-jogo/domain/demo';
 import type { DemoStore } from './demo';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';
-import { DataError, withDataErrors } from './errors';
+import { DataError, isAbsentFunction, withDataErrors } from './errors';
 import { gameRowsAsDomain, type Json } from './supabase';
 import type { DatabasePort } from './port';
 
@@ -83,6 +87,70 @@ function progressRow(row: { user_id: string; game_id: string; status: string; ra
     rating: row.rating,
     rating_details: ratingDetails(row.rating_details),
   };
+}
+
+type VoteRow = { user_id: string; game_id: string; vote_month: string; choice: string; reason: string | null };
+
+interface YearTallies {
+  rankingSnapshots: RetrospectiveRankingSnapshotRow[];
+  votes: RetrospectiveVoteRow[];
+  voteTotals?: RetrospectiveVoteTotalRow[];
+  comments: RetrospectiveCommentRow[];
+  reactions: RetrospectiveReactionRow[];
+}
+
+function voteRows(rows: readonly VoteRow[]): RetrospectiveVoteRow[] {
+  return rows.flatMap(row => isVoteChoice(row.choice)
+    ? [{ user_id: row.user_id, game_id: row.game_id, vote_month: row.vote_month, choice: row.choice, reason: voteReason(row.reason) }]
+    : []);
+}
+
+const NO_VOTERS = {
+  vote_count: 0,
+  voter_ids: [],
+  would_play_count: 0,
+  neutral_count: 0,
+  would_not_play_count: 0,
+  would_play_user_ids: [],
+  neutral_user_ids: [],
+  would_not_play_user_ids: [],
+};
+
+async function readYearTallies(client: DatabasePort, clubId: string, year: number): Promise<YearTallies> {
+  const { data, error } = await client.rpc('club_year_tallies', { target_club: clubId, target_year: year });
+  if (isAbsentFunction(error)) return readYearRows(client, clubId, year);
+  if (error) throw error;
+  const tallies = data as unknown as {
+    chosen: RetrospectiveRankingSnapshotRow[];
+    runners_up: Pick<RetrospectiveRankingSnapshotRow, 'target_month' | 'game_id' | 'position'>[];
+    votes: VoteRow[];
+    vote_totals: { user_id: string; choice: string; count: number }[];
+    comments: RetrospectiveCommentRow[];
+    reactions: RetrospectiveReactionRow[];
+  };
+  return {
+    rankingSnapshots: [...tallies.chosen, ...tallies.runners_up.map(row => ({ ...NO_VOTERS, ...row }))],
+    votes: voteRows(tallies.votes),
+    voteTotals: tallies.vote_totals.flatMap(({ choice, ...total }) => isVoteChoice(choice) ? [{ ...total, choice }] : []),
+    comments: tallies.comments,
+    reactions: tallies.reactions,
+  };
+}
+
+async function readYearRows(client: DatabasePort, clubId: string, year: number): Promise<YearTallies> {
+  const first = `${year}-01`;
+  const last = `${year}-12`;
+  const [ranking, votes, comments, reactions] = await Promise.all([
+    client.from('ranking_snapshots')
+      .select('target_month, game_id, position, vote_count, voter_ids, would_play_count, neutral_count, would_not_play_count, would_play_user_ids, neutral_user_ids, would_not_play_user_ids')
+      .eq('club_id', clubId)
+      .gte('target_month', first)
+      .lte('target_month', last),
+    client.from('votes').select('user_id, game_id, vote_month, choice, reason').eq('club_id', clubId).gte('vote_month', first).lte('vote_month', last),
+    client.from('club_comments').select('id, user_id, game_id, club_month').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
+    client.from('comment_reactions').select('comment_id, user_id, game_id, club_month, emoji').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
+  ]);
+  return { rankingSnapshots: rowsOf(ranking), votes: voteRows(rowsOf(votes)), comments: rowsOf(comments), reactions: rowsOf(reactions) };
 }
 
 export class RetrospectiveDataClient {
@@ -154,10 +222,7 @@ export class RetrospectiveDataClient {
       monthsRes,
       profilesRes,
       snapshotsRes,
-      rankingRes,
-      votesRes,
-      commentsRes,
-      reactionsRes,
+      tallies,
       eventsRes,
       rewardsRes,
       gotyCategoriesRes,
@@ -169,14 +234,7 @@ export class RetrospectiveDataClient {
       client.from('club_cycles').select('month').eq('club_id', clubId),
       whenIds(memberIds, () => client.from('profiles').select('id, name, avatar_url, avatar_crop, bio, created_at').in('id', memberIds).order('name', { ascending: true })),
       client.from('cycle_progress_snapshots').select('cycle_month, game_id, user_id, status, rating, rating_details').eq('club_id', clubId).gte('cycle_month', first).lte('cycle_month', last),
-      client.from('ranking_snapshots')
-        .select('target_month, game_id, position, vote_count, voter_ids, would_play_count, neutral_count, would_not_play_count, would_play_user_ids, neutral_user_ids, would_not_play_user_ids')
-        .eq('club_id', clubId)
-        .gte('target_month', first)
-        .lte('target_month', last),
-      client.from('votes').select('user_id, game_id, vote_month, choice, reason').eq('club_id', clubId).gte('vote_month', first).lte('vote_month', last),
-      client.from('club_comments').select('id, user_id, game_id, club_month').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
-      client.from('comment_reactions').select('comment_id, user_id, game_id, club_month, emoji').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
+      readYearTallies(client, clubId, year),
       client.from('club_cycle_events')
         .select('cycle_month, action, game_id, previous_game_id, reverted_at, created_at')
         .eq('club_id', clubId)
@@ -200,7 +258,6 @@ export class RetrospectiveDataClient {
 
     const cycles: RetrospectiveCycleRow[] = playedCycleRows(rowsOf(cyclesRes));
     const progressSnapshots = rowsOf(snapshotsRes).map(row => ({ ...progressRow(row), cycle_month: row.cycle_month }));
-    const rankingSnapshots = rowsOf(rankingRes);
     const cycleEvents = rowsOf(eventsRes);
 
     const snapshotted = new Set(progressSnapshots.map(row => `${row.cycle_month}|${row.game_id}`));
@@ -210,7 +267,7 @@ export class RetrospectiveDataClient {
       .map(cycle => cycle.game_id))];
     const gameIds = [...new Set([
       ...cycleGameIds,
-      ...rankingSnapshots.map(row => row.game_id),
+      ...tallies.rankingSnapshots.map(row => row.game_id),
       ...cycleEvents.flatMap(event => event.previous_game_id ? [event.previous_game_id] : []),
     ])];
 
@@ -224,9 +281,6 @@ export class RetrospectiveDataClient {
     const gotyCategories = rowsOf(gotyCategoriesRes);
     const rewards = rowsOf(rewardsRes);
     const clubRewardIds = new Set(rewards.map(reward => reward.id));
-    const votes: RetrospectiveVoteRow[] = rowsOf(votesRes).flatMap(row => isVoteChoice(row.choice)
-      ? [{ user_id: row.user_id, game_id: row.game_id, vote_month: row.vote_month, choice: row.choice, reason: voteReason(row.reason) }]
-      : []);
 
     return {
       year,
@@ -237,10 +291,7 @@ export class RetrospectiveDataClient {
       profiles: rowsOf(profilesRes) as Profile[],
       progressSnapshots,
       liveProgress: rowsOf(liveProgressRes).map(progressRow),
-      rankingSnapshots,
-      votes,
-      comments: rowsOf(commentsRes),
-      reactions: rowsOf(reactionsRes),
+      ...tallies,
       cycleEvents,
       rewards,
       favorites: rowsOf(favoritesRes),
