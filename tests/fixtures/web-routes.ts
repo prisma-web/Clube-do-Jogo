@@ -391,7 +391,8 @@ export async function openWebRoutes(backend: Backend) {
       return name in RPCS ? Response.json(RPCS[name]) : Response.json({ code: 'PGRST202', message: `no ${name}` }, { status: 404 });
     }
     if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': `0-1/${state.tables[target]?.(new URL(request.url).searchParams).length ?? 2}` } });
-    const rows = state.rows[target] ?? state.tables[target]?.(new URL(request.url).searchParams) ?? TABLES[target] ?? [];
+    const after = new URL(request.url).searchParams.get('id')?.match(/^gt\.(.+)$/)?.[1];
+    const rows = (state.rows[target] ?? state.tables[target]?.(new URL(request.url).searchParams) ?? TABLES[target] ?? []).filter((row) => !after || (row as { id: string }).id > after);
     const found = request.method === 'POST' && !rows.length ? [{ id: ROW }] : rows.filter((row, n) => n === 0 || state.tables[target] || !new URL(request.url).searchParams.has('user_id'));
     if (!request.headers.get('accept')?.includes('vnd.pgrst.object')) return Response.json(found);
     return found.length ? Response.json(found[0]) : Response.json({ code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' }, { status: 406 });
