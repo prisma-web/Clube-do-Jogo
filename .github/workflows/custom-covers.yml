@@ -2,7 +2,7 @@ name: Custom covers
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '23 7 * * *'
   workflow_dispatch:
 
 permissions: {}

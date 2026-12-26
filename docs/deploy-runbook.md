@@ -367,7 +367,7 @@ Uma capa de jogo personalizado ia inteira, em base64, dentro de `games.image_url
 (num ranking de 64 jogos, uma única capa era 70% da resposta). A migração só passa a aceitar também um link
 `…/games/<id do jogo>/<sha256>.<ext>`, que apenas o serviço grava (`link_custom_game_cover`). Nenhuma linha muda na
 migração. O site e os apps instalados seguem enviando a capa em base64; o workflow **Custom covers** a move para o R2
-a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse meio-tempo.
+uma vez por dia (07:23 UTC), com os mesmos bytes, e só troca o texto se ele não mudou nesse meio-tempo.
 
 - [ ] Backup antes do merge: a primeira execução do workflow troca o texto das capas atuais.
 - [ ] Depois do deploy e do `db-migrations.yml`, recarregue o cache da Data API e rode o workflow **Custom covers** à
