@@ -71,7 +71,7 @@ export interface GotyBolaoVote {
   user_id: string;
   category_id: string;
   nominee_id: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface GotyBolaoSubmission {
@@ -103,7 +103,7 @@ export interface GotyPersonalPick {
   game_platforms: string[];
   game_genres: string[];
   release_eligibility: GotyReleaseEligibility;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface GotySearchGameResult extends Game {
@@ -141,7 +141,7 @@ export interface GotyCommunityGamePickDetail {
   category_id: string;
   category_name: string;
   category_slug: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface GotyCommunityGameSummary {
