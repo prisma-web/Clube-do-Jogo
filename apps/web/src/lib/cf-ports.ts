@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort } from "@clube-do-jogo/data";
 import type { CloudflareBackend } from "@clube-do-jogo/domain";
 import { webBrowserSession } from "./browser-session";
@@ -12,7 +13,7 @@ export interface WebCfPorts {
 
 export function createWebCfPorts(backend: CloudflareBackend, options: { fetch?: typeof fetch } = {}): WebCfPorts {
   const auth = createCfAuthPort({ baseUrl: backend.apiUrl, platform: "web", renewalCodes: webRenewalCodes, browserSession: webBrowserSession, fetch: options.fetch });
-  const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch });
+  const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch, onOnline: (wake) => onlineManager.subscribe((online) => online && wake()) });
   const ports = new Map<string, CfDataPort>();
   return {
     backend,

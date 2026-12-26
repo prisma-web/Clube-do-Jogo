@@ -44,6 +44,7 @@ export interface CfRealtimeOptions {
   releaseMs?: number;
   reopenMs?: readonly number[];
   renewBeforeMs?: number;
+  onOnline?: (wake: () => void) => () => void;
 }
 
 export interface CfRealtimePort extends RealtimePort {
@@ -531,6 +532,15 @@ function createConnections(options: Omit<CfRealtimeOptions, 'userId' | 'clubId'>
   const idle = (connection: Connection) =>
     !connection.halted && !connection.socket && !connection.reopen && connection.dialing !== connection.generation;
 
+  const stopOnline = options.onOnline?.(() => {
+    for (const connection of [...connections.values()]) {
+      if (connection.reopen) {
+        connection.attempts = 0;
+        void connect(connection);
+      } else if (connection.socket && connection.status === 'SUBSCRIBED') ping(connection, connection.socket);
+    }
+  });
+
   return {
     watch(route, bindings, listener) {
       if (disposed) {
@@ -572,6 +582,7 @@ function createConnections(options: Omit<CfRealtimeOptions, 'userId' | 'clubId'>
     },
     close() {
       disposed = true;
+      stopOnline?.();
       for (const connection of [...connections.values()]) teardown(connection);
     },
   };

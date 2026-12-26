@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort, type RefreshTokenStore, type RenewalCodeStore } from '@clube-do-jogo/data';
 import type { CloudflareBackend } from '@clube-do-jogo/domain';
 import type { NativeStorage } from './storage';
@@ -39,7 +40,7 @@ export function createMobileCfBackend(backend: CloudflareBackend, options: { sto
     renewalCodes: renewalCodeStore(options.storage, options.createCode),
     fetch: options.fetch,
   });
-  const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch });
+  const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch, onOnline: wake => onlineManager.subscribe(online => online && wake()) });
   const ports = new Map<string, CfDataPort>();
   return {
     backend,

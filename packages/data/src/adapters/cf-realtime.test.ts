@@ -283,6 +283,55 @@ describe('createCfRealtimePort', () => {
     port.close();
   });
 
+  it('reconnects as soon as the network is back, without waiting for the next attempt', async () => {
+    let online = () => {};
+    let listening = false;
+    const { port, requests } = setup({ onOnline: wake => { online = wake; listening = true; return () => { listening = false; }; } }, [{ status: 200 }, { status: 503 }, { status: 503 }]);
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    FakeSocket.all[0].open();
+    FakeSocket.all[0].drop();
+    for (const wait of [1_000, 5_000]) {
+      mock.timers.tick(wait);
+      await flush();
+    }
+    assert.equal(requests.length, 3);
+    online();
+    await flush();
+    assert.equal(requests.length, 4);
+    FakeSocket.all[1].open();
+    assert.equal(watcher.statuses.at(-1), 'SUBSCRIBED');
+    mock.timers.tick(24_000);
+    await flush();
+    assert.equal(requests.length, 4, 'the attempt that was waiting does not run too');
+    port.close();
+    assert.equal(listening, false);
+  });
+
+  it('checks an open socket when the network is back, and leaves a refused one closed', async () => {
+    let online = () => {};
+    const { port, requests } = setup({ onOnline: wake => { online = wake; return () => {}; } });
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    const [socket] = FakeSocket.all;
+    socket.open();
+    socket.receive('pong');
+    online();
+    assert.deepEqual(socket.sent, ['ping', 'ping']);
+    mock.timers.tick(10_000);
+    assert.equal(watcher.statuses.at(-1), 'TIMED_OUT');
+    mock.timers.tick(1_000);
+    await flush();
+    FakeSocket.all[1].open();
+    FakeSocket.all[1].drop(4003);
+    online();
+    await flush();
+    assert.equal(requests.length, 2);
+    port.close();
+  });
+
   it('stops reconnecting when the server signs the member out or revokes the membership', async () => {
     for (const code of [4001, 4003]) {
       const { port, requests } = setup();
