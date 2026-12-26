@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { GotyDataClient } from '@clube-do-jogo/data';
 import {
   applyEventPatch,
+  applyGotyResults,
   createBolaoSubmission,
   createBolaoVote,
   createLatestWrites,
@@ -16,6 +18,7 @@ import {
   setBolaoVote,
   setCategoryWinner,
   setPersonalPick,
+  votesAreFinal,
   type GotyBolaoSubmission,
   type GotyBolaoVote,
   type GotyEventPatch,
@@ -59,6 +62,25 @@ export function useGotySearch(input: { query: string; includeAllYears: boolean; 
   });
 }
 
+export interface GotyRefresh {
+  queryClient: QueryClient;
+  goty: Pick<GotyDataClient, 'readResults'>;
+  queryKey: readonly unknown[];
+  editionYear: number;
+  isCurrent: () => boolean;
+}
+
+export async function refreshGotyResults({ queryClient, goty, queryKey, editionYear, isCurrent }: GotyRefresh): Promise<void> {
+  const before = queryClient.getQueryState<GotyFullState>(queryKey);
+  if (before?.data && before.fetchStatus === 'idle' && !before.isInvalidated && votesAreFinal(before.data)) {
+    const results = await goty.readResults(editionYear).catch(() => null);
+    if (!isCurrent()) return;
+    const next = results && queryClient.getQueryState(queryKey) === before ? applyGotyResults(before.data, results) : null;
+    if (next) return void queryClient.setQueryData(queryKey, next, { updatedAt: before.dataUpdatedAt });
+  }
+  void queryClient.invalidateQueries({ queryKey });
+}
+
 export function useGotyWatch(editionYear: number | undefined) {
   const session = useClientSession();
   const queryClient = useQueryClient();
@@ -69,11 +91,17 @@ export function useGotyWatch(editionYear: number | undefined) {
     if (isDemo || !ready || editionYear === undefined) return;
     const queryKey = JSON.parse(keyText) as unknown[];
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let latest = 0;
+    const refresh = () => {
+      const run = ++latest;
+      void refreshGotyResults({ queryClient, goty: dataClient.goty, queryKey, editionYear, isCurrent: () => run === latest });
+    };
     const unwatch = dataClient.goty.watchEdition(editionYear, () => {
       clearTimeout(timer);
-      timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey }), 500);
+      timer = setTimeout(refresh, 500);
     });
     return () => {
+      latest = -1;
       clearTimeout(timer);
       unwatch();
     };

@@ -21,6 +21,7 @@ import {
   type GotyPersonAnswers,
   type GotyPersonalCategory,
   type GotyPersonalPick,
+  type GotyResults,
   type GotySearchGameResult,
   type Profile,
 } from '@clube-do-jogo/domain';
@@ -327,6 +328,18 @@ export class GotyDataClient {
         .maybeSingle();
       if (error) throw error;
       return (data as GotyEventConfig | null) ?? { ...GOTY_2026_DEFAULT_EVENT };
+    });
+  }
+
+  async readResults(editionYear: number): Promise<GotyResults> {
+    return withDataErrors('carregar os vencedores do GOTY', 'Não foi possível carregar o GOTY.', async () => {
+      const client = this.client('carregar os vencedores do GOTY');
+      const [event, categories] = await Promise.all([
+        this.readEdition(editionYear),
+        client.from('goty_categories').select('*').eq('edition_year', editionYear),
+      ]);
+      if (categories.error) throw categories.error;
+      return { event, categories: (categories.data ?? []) as GotyResults['categories'] };
     });
   }
 

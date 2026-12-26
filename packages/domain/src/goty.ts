@@ -193,6 +193,11 @@ export interface GotyFullState {
   canManage: boolean;
 }
 
+export interface GotyResults {
+  event: GotyEventConfig;
+  categories: Omit<GotyCategory, 'nominees'>[];
+}
+
 export type GotyAudience = 'clubs' | 'following';
 
 export type GotyCircle = Readonly<Record<GotyAudience, readonly string[]>>;
