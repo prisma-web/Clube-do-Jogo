@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { Star, X } from "lucide-react";
 import {
   LOG_RATING_MAX,
@@ -67,12 +68,19 @@ function FittedStars({ rating, scale, size, label, className }: { rating: number
     const outer = box.current;
     const inner = drawn.current;
     if (!outer || !inner) return;
-    const measure = () => setForm(pickStarsForm(outer.clientWidth, inner.offsetWidth));
-    measure();
-    const resize = new ResizeObserver(measure);
+    const widths = new Map<Element, number>();
+    let shown: StarsForm = "long";
+    const resize = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) widths.set(target, contentRect.width);
+      const next = pickStarsForm(widths.get(outer) ?? 0, widths.get(inner) ?? 0);
+      if (next === shown) return;
+      shown = next;
+      flushSync(() => setForm(next));
+    });
     resize.observe(outer);
+    resize.observe(inner);
     return () => resize.disconnect();
-  }, [rating, size]);
+  }, []);
   return (
     <span
       ref={box}
