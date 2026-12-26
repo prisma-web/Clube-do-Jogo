@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Gelasio, Nunito } from "next/font/google";
 import localFont from "next/font/local";
 import { AppFrame } from "@/components/app-frame";
 import { AppStarted } from "@/components/app-started";
+import { BackendConnections } from "@/components/backend-connections";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { KeyboardState } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
@@ -112,6 +113,7 @@ export default function RootLayout({
           children
         ) : (
           <>
+            <BackendConnections />
             <AppFrame>{children}</AppFrame>
             <PwaRegistration />
             <AppStarted />
