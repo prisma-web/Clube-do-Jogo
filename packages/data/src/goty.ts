@@ -153,6 +153,8 @@ export function resetDemoGotyState(): void {
 }
 
 const PAGE_ROWS = 1000;
+const VOTE_COLUMNS = 'edition_year, user_id, category_id, nominee_id';
+const PICK_COLUMNS = 'edition_year, user_id, category_id, game_id, igdb_id, game_title, game_image_url, game_release_year, game_platforms, game_genres, release_eligibility';
 
 async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const rows: T[] = [];
@@ -250,10 +252,10 @@ export class GotyDataClient {
         client.from('goty_events').select('*').eq('edition_year', editionYear).maybeSingle(),
         client.from('goty_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
         client.from('goty_nominees').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
-        everyRow((from, to) => client.from('goty_bolao_votes').select('*').eq('edition_year', editionYear).order('id').range(from, to)),
+        everyRow((from, to) => client.from('goty_bolao_votes').select(VOTE_COLUMNS).eq('edition_year', editionYear).order('id').range(from, to)),
         everyRow((from, to) => client.from('goty_bolao_submissions').select('*').eq('edition_year', editionYear).order('user_id').range(from, to)),
         client.from('goty_personal_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
-        everyRow((from, to) => client.from('goty_personal_picks').select('*').eq('edition_year', editionYear).order('id').range(from, to)),
+        everyRow((from, to) => client.from('goty_personal_picks').select(PICK_COLUMNS).eq('edition_year', editionYear).order('id').range(from, to)),
         client.from('club_memberships').select('user_id').eq('status', 'active'),
         client.rpc('my_followee_ids'),
         client.rpc('goty_can_manage', { target_edition: editionYear }),

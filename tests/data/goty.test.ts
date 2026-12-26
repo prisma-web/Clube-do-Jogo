@@ -177,3 +177,36 @@ test('the account state reads every answer past the 1000-row page, the circle an
   assert.equal(state.categories.length, 30, 'the edition opens before the migration lets an account outside the club read it');
   assert.ok(!filters.some(filter => filter.endsWith('.club_id')));
 });
+
+test('the account state asks for what the screens show of each answer, not for ids and dates', async () => {
+  const vote = { edition_year: 2026, user_id: 'mate', category_id: 'c', nominee_id: 'n' };
+  const pick = {
+    edition_year: 2026, user_id: 'mate', category_id: 'p', game_id: 'g', igdb_id: 7, game_title: 'Jogo', game_image_url: 'https://img.test/g.webp',
+    game_release_year: 2026, game_platforms: ['PC'], game_genres: ['RPG'], release_eligibility: 'commercial_2026',
+  };
+  const unused = { id: 'row', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-02T00:00:00Z' };
+  const tables: Record<string, Record<string, unknown>[]> = { goty_bolao_votes: [{ ...unused, ...vote }], goty_personal_picks: [{ ...unused, ...pick }] };
+  const supabase = {
+    from(table: string) {
+      let data = tables[table] ?? [];
+      const query = {
+        select: (columns: string) => {
+          if (columns !== '*') data = data.map(row => Object.fromEntries(columns.split(', ').map(column => [column, row[column]])));
+          return query;
+        },
+        order: () => query,
+        in: () => query,
+        eq: () => query,
+        range: () => query,
+        maybeSingle: async () => ({ data: null, error: null }),
+        then: (done: (result: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data, error: null }).then(done),
+      };
+      return query;
+    },
+    rpc: async () => ({ data: null, error: null }),
+  } as unknown as DataSupabaseClient;
+
+  const state = await new GotyDataClient(supabase).readFullState({ userId: 'me', isDemo: false });
+  assert.deepEqual(state.bolaoVotes, [vote]);
+  assert.deepEqual(state.personalPicks, [pick]);
+});
