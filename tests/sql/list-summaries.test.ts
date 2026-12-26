@@ -89,3 +89,37 @@ step('the preview matches what the audience sees, and only for your own profile'
   assert.deepEqual(await call('list_summaries($1, true)', [w.U.C]), []);
   await asRoot();
 });
+
+step('every reader of a dense crowd gets what the policies let them read, list by list', async () => {
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query("CREATE TEMP TABLE crowd ON COMMIT DROP AS SELECT n, md5('crowd' || n)::uuid AS id FROM generate_series(1, 40) n");
+  await db.query('GRANT SELECT ON crowd TO authenticated');
+  const chance = (salt: string, percent: number) => `abs(hashtext(a.n || '${salt}' || b.n)) % 100 < ${percent}`;
+  const pairs = (salt: string, percent: number) => `FROM crowd a, crowd b WHERE a.n <> b.n AND ${chance(salt, percent)}`;
+  await db.query("INSERT INTO auth.users(id, email, aud, role) SELECT id, n || '@crowd.test', 'authenticated', 'authenticated' FROM crowd");
+  await db.query('INSERT INTO auth.sessions(id, user_id) SELECT id, id FROM crowd');
+  await db.query("INSERT INTO profiles(id, name) SELECT id, 'Pessoa ' || n FROM crowd");
+  await db.query(`INSERT INTO user_follows(follower_id, followee_id) SELECT a.id, b.id ${pairs('follow', 25)}`);
+  await db.query(`INSERT INTO user_blocks(user_id, blocked_user_id) SELECT a.id, b.id ${pairs('block', 6)}`);
+  await db.query(`INSERT INTO club_memberships(club_id, user_id, status) SELECT c.id, a.id, (ARRAY['active', 'banned', 'left'])[1 + a.n % 3]
+    FROM crowd a, (VALUES (1, $1::uuid), (2, $2::uuid)) c(n, id) WHERE (a.n + c.n) % 4 < 2`, [w.CLUB, w.OTHER_CLUB]);
+  await db.query(`INSERT INTO games(id, title, custom_club_id) SELECT md5('crowd game' || n)::uuid, 'Jogo ' || n, CASE n % 3 WHEN 0 THEN $1::uuid WHEN 1 THEN $2::uuid END FROM generate_series(1, 30) n`, [w.CLUB, w.OTHER_CLUB]);
+  await db.query("INSERT INTO game_statuses(user_id, game_id, status) SELECT a.id, md5('crowd game' || b.n)::uuid, 'want' FROM crowd a, generate_series(1, 30) b(n) WHERE " + chance('status', 8));
+  await db.query("INSERT INTO game_lists(id, owner_id, title, visibility) SELECT md5(n || v)::uuid, id, n || ' ' || v, v FROM crowd, unnest(ARRAY['public', 'followers', 'private']) v");
+  await db.query("INSERT INTO game_list_items(list_id, game_id, position) SELECT md5(a.n || v)::uuid, md5('crowd game' || b.n)::uuid, b.n FROM crowd a, unnest(ARRAY['public', 'followers', 'private']) v, generate_series(1, 30) b(n) WHERE " + chance("' || v || '", 30));
+  await db.query('SET LOCAL session_replication_role = origin');
+  let lists = 0;
+  let hidden = 0;
+  for (const { id } of await rows<{ id: string }>('SELECT id FROM crowd')) {
+    await db.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, role: 'authenticated', session_id: id, aal: 'aal1' })]);
+    await db.query('RESET ROLE');
+    const total = await rows<{ title: string; items: number }>('SELECT l.title, count(*)::int AS items FROM game_lists l JOIN game_list_items i ON i.list_id = l.id JOIN crowd c ON c.id = l.owner_id GROUP BY l.id');
+    const items = new Map(total.map((row) => [row.title, row.items]));
+    await db.query('SET LOCAL ROLE authenticated');
+    const found = byTitle(await call<Summary[]>("(SELECT coalesce(jsonb_agg(s), '[]') FROM crowd c, jsonb_array_elements(list_summaries(c.id)) s)"));
+    assert.deepEqual(found, await readableRows('(SELECT * FROM game_lists WHERE owner_id IN (SELECT id FROM crowd))', []), id);
+    lists += found.length;
+    hidden += found.filter((entry) => entry.item_count < (items.get(entry.title) ?? 0)).length;
+  }
+  assert.ok(lists > 1500 && hidden > 500, `${lists} lists compared, ${hidden} with a game hidden from the reader`);
+});
