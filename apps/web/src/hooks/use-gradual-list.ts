@@ -8,7 +8,7 @@ export function useGradualList<T>(items: readonly T[], first: number): readonly 
   const settled = useDeferredValue(items);
   const [count, setCount] = useState(first);
   useEffect(() => {
-    if (count < settled.length) startTransition(() => setCount((current) => current + STEP));
+    if (count < settled.length) startTransition(() => setCount((current) => current + Math.max(STEP, current >> 1)));
   }, [count, settled.length]);
   return count < settled.length ? settled.slice(0, count) : settled;
 }
