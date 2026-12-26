@@ -70,6 +70,6 @@ apply_sql_steps() {
       sql_step_seed "${step#seed:}" | "$@"
     else
       "$@" < "$root/$step"
-    fi
+    fi || { echo "SQL step failed: $step" >&2; return 1; }
   done
 }
