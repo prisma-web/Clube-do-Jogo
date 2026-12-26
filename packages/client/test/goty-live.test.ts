@@ -9,15 +9,21 @@ import { refreshGotyResults } from '../src/goty';
 
 const YEAR = 2026;
 const CLOSED_AT = '2026-12-10T23:59:00Z';
-const AFTER_CLOSING = Date.parse('2026-12-11T01:00:00Z');
+const AFTER_CLOSING = '2026-12-11T01:00:00Z';
+const LOADED_AT = Date.parse(AFTER_CLOSING);
 const queryKey = ['goty', 1, 'ana', 'state', YEAR];
 
-function ceremony({ winners = 1, loadedAt = AFTER_CLOSING } = {}) {
+function ceremony({ winners = 1, winnerSetAt = AFTER_CLOSING, status = 'open' as GotyFullState['event']['status'], canManage = false } = {}) {
   const demo = createDemoGotyState();
   const state: GotyFullState = {
     ...demo,
-    event: { ...demo.event, status: 'open', voting_closes_at: CLOSED_AT },
-    categories: demo.categories.map((category, index) => ({ ...category, winner_nominee_id: index < winners ? category.nominees[0].id : null })),
+    canManage,
+    event: { ...demo.event, status, voting_closes_at: CLOSED_AT },
+    categories: demo.categories.map((category, index) => ({
+      ...category,
+      winner_nominee_id: index < winners ? category.nominees[0].id : null,
+      winner_set_at: index < winners ? winnerSetAt : null,
+    })),
   };
   const server = { event: state.event, categories: state.categories.map((category) => ({ ...category, nominees: undefined })), online: true };
   const asked: string[] = [];
@@ -31,7 +37,7 @@ function ceremony({ winners = 1, loadedAt = AFTER_CLOSING } = {}) {
   };
   const supabase = createClient<Database>('https://project.supabase.co', 'anon-key', { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: network } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(queryKey, state, { updatedAt: loadedAt });
+  queryClient.setQueryData(queryKey, state, { updatedAt: LOADED_AT });
   const goty = createDataClient({ supabase, clubId: null }).goty;
   return {
     state,
@@ -59,12 +65,20 @@ test('a new winner reads the event and the categories, and keeps every vote on s
   assert.equal(live.shown().categories[1].winner_nominee_id, live.state.categories[1].nominees[1].id);
   assert.deepEqual(live.shown().categories[1].nominees, live.state.categories[1].nominees);
   assert.equal(live.shown().bolaoVotes, live.state.bolaoVotes);
-  assert.equal(live.queryClient.getQueryState(queryKey)!.dataUpdatedAt, AFTER_CLOSING, 'the votes keep their real age');
+  assert.equal(live.queryClient.getQueryState(queryKey)!.dataUpdatedAt, LOADED_AT, 'the votes keep their real age');
   assert.equal(live.rereadsAll(), false);
 });
 
-test('everything is read again when the votes on screen may be older than the closing', async (t) => {
-  for (const options of [{ winners: 0 }, { loadedAt: Date.parse(CLOSED_AT) - 60_000 }]) {
+test('a locked edition with a winner reads only the winners', async (t) => {
+  const live = ceremony({ status: 'locked', winnerSetAt: '2026-12-09T12:00:00Z' });
+  t.after(() => live.queryClient.clear());
+  live.announce(1);
+  await live.refresh();
+  assert.equal(live.rereadsAll(), false);
+});
+
+test('everything is read again when only the clock of the device says that voting had closed, or an admin edits here', async (t) => {
+  for (const options of [{ winners: 0 }, { winnerSetAt: '2026-12-10T12:00:00Z' }, { canManage: true }]) {
     const live = ceremony(options);
     t.after(() => live.queryClient.clear());
     live.announce(1);
@@ -73,10 +87,11 @@ test('everything is read again when the votes on screen may be older than the cl
   }
 });
 
-test('everything is read again when the event itself changed, a category is new or the short read fails', async (t) => {
+test('everything is read again when the event itself changed, a category is new, a winner is not on screen or the short read fails', async (t) => {
   const changes: Array<(server: ReturnType<typeof ceremony>['server']) => void> = [
     (server) => void (server.event = { ...server.event, status: 'results_published' }),
     (server) => void (server.categories = [...server.categories, { ...server.categories[0], id: 'new' }]),
+    (server) => void (server.categories = server.categories.map((row, at) => (at === 1 ? { ...row, winner_nominee_id: 'added-later' } : row))),
     (server) => void (server.online = false),
   ];
   for (const change of changes) {

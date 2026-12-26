@@ -72,7 +72,7 @@ export interface GotyRefresh {
 
 export async function refreshGotyResults({ queryClient, goty, queryKey, editionYear, isCurrent }: GotyRefresh): Promise<void> {
   const before = queryClient.getQueryState<GotyFullState>(queryKey);
-  if (before?.data && before.fetchStatus === 'idle' && !before.isInvalidated && votesAreFinal(before.data, before.dataUpdatedAt)) {
+  if (before?.data && before.fetchStatus === 'idle' && !before.isInvalidated && votesAreFinal(before.data)) {
     const results = await goty.readResults(editionYear).catch(() => null);
     if (!isCurrent()) return;
     const next = results && queryClient.getQueryState(queryKey) === before ? applyGotyResults(before.data, results) : null;

@@ -445,14 +445,20 @@ export function gotyEventValue(event: GotyEventConfig | undefined, field: keyof 
   return event.personal_voting_open;
 }
 
-export function votesAreFinal(state: GotyFullState, loadedAt: number): boolean {
-  return !isBolaoVotingOpen(state.event, new Date(loadedAt)) && state.categories.some(category => category.winner_nominee_id);
+export function votesAreFinal({ canManage, event, categories }: GotyFullState): boolean {
+  if (canManage) return false;
+  const closedAt = event.status === 'open' ? Date.parse(event.voting_closes_at ?? '') : -Infinity;
+  return categories.some(category => category.winner_nominee_id && Date.parse(category.winner_set_at ?? '') > closedAt);
 }
 
 export function applyGotyResults(state: GotyFullState, results: GotyResults): GotyFullState | null {
   const rows = new Map(results.categories.map(row => [row.id, row]));
   const sameEvent = GOTY_EVENT_FIELDS.every(field => gotyEventValue(state.event, field) === gotyEventValue(results.event, field));
-  if (!sameEvent || rows.size !== state.categories.length || !state.categories.every(category => rows.has(category.id))) return null;
+  const onScreen = (category: GotyCategory) => {
+    const row = rows.get(category.id);
+    return row && (!row.winner_nominee_id || category.nominees.some(nominee => nominee.id === row.winner_nominee_id));
+  };
+  if (!sameEvent || rows.size !== state.categories.length || !state.categories.every(onScreen)) return null;
   return { ...state, event: results.event, categories: state.categories.map(category => ({ ...category, ...rows.get(category.id) })) };
 }
 
