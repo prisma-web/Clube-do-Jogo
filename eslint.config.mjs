@@ -236,11 +236,13 @@ const rulesHash = createHash("sha256");
 for (const path of RULE_SOURCES) rulesHash.update(`${path}\0`).update(readFileSync(new URL(path, import.meta.url))).update("\0");
 const cacheKey = { settings: { rulesHash: rulesHash.digest("hex") } };
 
+const withoutCheckoutPaths = ({ settings, ...config }) => (settings ? { ...config, settings: { react: settings.react } } : config);
+
 const eslintConfig = defineConfig([
   cacheKey,
   {
     files: [ALL_SOURCE_FILES],
-    extends: [nextVitals, nextTs],
+    extends: [nextVitals.map(withoutCheckoutPaths), nextTs],
     settings: { next: { rootDir: "apps/web/" } },
   },
   {
