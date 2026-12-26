@@ -3893,6 +3893,10 @@ export type Database = {
         Returns: Json
       }
       list_own_sessions: { Args: never; Returns: Json }
+      list_summaries: {
+        Args: { as_follower?: boolean; target_owner: string }
+        Returns: Json
+      }
       manage_club_member: {
         Args: { action: string; target_club: string; target_user: string }
         Returns: undefined
