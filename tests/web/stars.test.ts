@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
+test.use({ trace: 'off' });
+
 let script = '';
 
 test.beforeAll(async () => {
