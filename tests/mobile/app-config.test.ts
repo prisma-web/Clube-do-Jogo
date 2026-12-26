@@ -1,23 +1,58 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const mobileRoot = fileURLToPath(new URL('../../apps/mobile/', import.meta.url));
 const expoBin = fileURLToPath(new URL('../../node_modules/expo/bin/cli', import.meta.url));
 
-function readConfig(variables: Record<string, string> = {}) {
+const mobileRequire = createRequire(new URL('../../apps/mobile/package.json', import.meta.url));
+const { getConfig } = createRequire(mobileRequire.resolve('expo/package.json'))('@expo/config') as typeof import('expo/config');
+const appConfig = mobileRequire.resolve('./app.config.ts');
+
+const CONFIG_VARIABLES = ['APP_VARIANT', 'APP_VERSION', 'EAS_BUILD_PROFILE', 'EXPO_APPLICATION_ID', 'EXPO_EAS_PROJECT_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PRODUCT_UPDATES_RELEASES_URL', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'EXPO_PUBLIC_SITE_URL', 'IOS_BUILD_NUMBER'];
+
+function configEnv(variables: Record<string, string>) {
   const env = { ...process.env };
-  for (const key of ['APP_VARIANT', 'APP_VERSION', 'EAS_BUILD_PROFILE', 'EXPO_APPLICATION_ID', 'EXPO_EAS_PROJECT_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PRODUCT_UPDATES_RELEASES_URL', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'EXPO_PUBLIC_SITE_URL', 'IOS_BUILD_NUMBER']) {
-    delete env[key];
+  for (const key of CONFIG_VARIABLES) delete env[key];
+  return { ...env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', ...variables };
+}
+
+function readConfig(variables: Record<string, string> = {}) {
+  const inherited = process.env;
+  process.env = configEnv(variables);
+  delete mobileRequire.cache[appConfig];
+  try {
+    const { exp } = getConfig(mobileRoot, { skipSDKVersionRequirement: true, isPublicConfig: true });
+    return { status: 0, stdout: JSON.stringify(exp), stderr: '' };
+  } catch (error) {
+    return { status: 1, stdout: '', stderr: String(error) };
+  } finally {
+    process.env = inherited;
   }
+}
+
+function readConfigFromCli(variables: Record<string, string> = {}) {
   return spawnSync(process.execPath, [expoBin, 'config', '--type', 'public', '--json'], {
     cwd: mobileRoot,
-    env: { ...env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', ...variables },
+    env: configEnv(variables),
     encoding: 'utf8',
     timeout: 30_000,
   });
 }
+
+test('a leitura direta dá o mesmo resultado que `expo config`, com e sem erro', () => {
+  const variables = { APP_VARIANT: 'production', EXPO_APPLICATION_ID: 'com.example.club', APP_VERSION: '1.2.3' };
+  const cli = readConfigFromCli(variables);
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.equal(JSON.parse(cli.stdout).version, '1.2.3');
+  assert.deepEqual(JSON.parse(readConfig(variables).stdout), JSON.parse(cli.stdout));
+
+  const refused = readConfigFromCli({ APP_VARIANT: 'staging' });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /APP_VARIANT deve ser/);
+});
 
 test('build local tem identidade própria, para instalar ao lado do app de produção, e usa somente o bundle embarcado', () => {
   const result = readConfig();
