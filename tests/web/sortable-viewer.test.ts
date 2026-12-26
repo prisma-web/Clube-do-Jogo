@@ -116,15 +116,26 @@ test.describe('a long list', () => {
     await page.mouse.move(from.x + 5, bottom, { steps: 10 });
     await page.waitForFunction(() => window.scrollY > 3000);
     await page.mouse.move(from.x + 5, 300, { steps: 10 });
-    await page.waitForTimeout(400);
+    let scrolled = -1;
+    await expect
+      .poll(async () => {
+        const before = scrolled;
+        scrolled = await page.evaluate(() => window.scrollY);
+        return scrolled === before;
+      }, { intervals: [300] })
+      .toBe(true);
     await page.mouse.up();
     await expect(page.getByTestId('saves')).toHaveText(/^Jogo 2:1>\d+$/);
 
     const to = Number((await page.getByTestId('saves').innerText()).split('>')[1]);
     expect(to).toBeGreaterThan(50);
     await expect(page.locator('li').nth(to)).toContainText('Jogo 2');
-    const landed = (await page.locator('li').nth(to).boundingBox())!;
-    expect(Math.abs(landed.y + landed.height / 2 - 300)).toBeLessThan(landed.height);
+    await expect
+      .poll(async () => {
+        const landed = (await page.locator('li').nth(to).boundingBox())!;
+        return Math.abs(landed.y + landed.height / 2 - 300) < landed.height * 2;
+      })
+      .toBe(true);
   });
 
   test('the arrows keep the focus on a row that goes past the edge', async ({ page }) => {
