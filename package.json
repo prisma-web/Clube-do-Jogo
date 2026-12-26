@@ -106,6 +106,7 @@
     "expo-router": "~58.0.33",
     "prettier": "^3.6.2",
     "tsx": "^4.23.13",
+    "typescript-native": "npm:typescript@7.1.2",
     "vercel": "^58.4.4"
   }
 }

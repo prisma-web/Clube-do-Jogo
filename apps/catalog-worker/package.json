@@ -6,7 +6,7 @@
   "scripts": {
     "worker": "node --experimental-strip-types src/cli.ts",
     "daemon": "node --experimental-strip-types src/daemon.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit"
   },
   "dependencies": {
     "pg": "^8.16.3",

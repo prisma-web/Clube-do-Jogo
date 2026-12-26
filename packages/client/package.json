@@ -19,6 +19,6 @@
     "react": "19.3.0"
   },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit"
   }
 }
