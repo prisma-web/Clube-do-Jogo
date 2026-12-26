@@ -166,8 +166,8 @@ test('pg_dump and pg_restore log in with a password that never reaches their com
   const log = join(work, 'argv.log');
   const recorder = (binary: string) => `#!/bin/sh
 { printf 'argv:'; for arg in "$@"; do printf ' %s' "$arg"; done; printf '\\n'
-  printf 'cmdline: %s\\n' "$(tr '\\000' ' ' < /proc/$$/cmdline)"
-  printf 'PGPASSWORD=%s PGPASSFILE_MODE=%s\\n' "\${PGPASSWORD-unset}" "$(stat -c %a "$PGPASSFILE")"; } >> "$ARGV_LOG"
+  printf 'cmdline: %s\\n' "$(if [ -r /proc/$$/cmdline ]; then tr '\\000' ' ' < /proc/$$/cmdline; else ps -ww -o args= -p $$; fi)"
+  printf 'PGPASSWORD=%s PGPASSFILE_MODE=%s\\n' "\${PGPASSWORD-unset}" "$(stat -c %a "$PGPASSFILE" 2>/dev/null || stat -f %Lp "$PGPASSFILE")"; } >> "$ARGV_LOG"
 exec ${binary} "$@"
 `;
   try {

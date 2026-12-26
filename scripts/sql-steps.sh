@@ -36,7 +36,7 @@ SQL_STEPS=(
 
 while IFS= read -r sql_step_file; do
   [[ " ${SQL_STEPS[*]} " == *" supabase/migrations/$sql_step_file "* ]] || SQL_STEPS+=("supabase/migrations/$sql_step_file")
-done < <(find "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | LC_ALL=C sort)
+done < <(cd "$(dirname "${BASH_SOURCE[0]}")/../supabase/migrations" && printf '%s\n' *.sql | LC_ALL=C sort)
 unset sql_step_file
 
 sql_step_seed() {
@@ -70,6 +70,6 @@ apply_sql_steps() {
       sql_step_seed "${step#seed:}" | "$@"
     else
       "$@" < "$root/$step"
-    fi
+    fi || { echo "SQL step failed: $step" >&2; return 1; }
   done
 }
