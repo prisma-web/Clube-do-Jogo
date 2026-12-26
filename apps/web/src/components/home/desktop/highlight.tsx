@@ -7,8 +7,8 @@ import {
   genreLabels,
   homeSectionLinks,
   homeSectionTitles,
-  type Game,
   type HomeHighlight,
+  type HomeSceneGame,
   type HomeShelfEntry,
 } from "@clube-do-jogo/domain";
 import { GameLink, type LinkedGame } from "@/components/game/game-link";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { SectionTitle } from "./shelves";
 
-function SceneHero({ game, label }: { game: Game; label: string }) {
+function SceneHero({ game, label }: { game: HomeSceneGame; label: string }) {
   const [broken, setBroken] = useState<string | null>(null);
   const found = gameScene(game);
   const scene = found === broken ? null : found;

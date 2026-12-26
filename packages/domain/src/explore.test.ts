@@ -9,7 +9,9 @@ import {
   friendMoments,
   friendPeriods,
   friendShelf,
+  gameScene,
   homeHighlight,
+  homePayload,
   friendSections,
   friendsEmptyState,
   HOME_PEOPLE,
@@ -52,6 +54,25 @@ test('a section with too little to show comes empty, a full one comes whole', ()
   assert.equal(thin.upcoming.length, HOME_SECTION_MINIMUM.upcoming);
   const full = home(HOME_SECTION_MINIMUM.recent);
   assert.deepEqual(withoutThinSections(full), full);
+});
+
+test('the home travels with only what its screens show, and shows the same', () => {
+  const full = (id: string, extra: Partial<Game> = {}): Game => ({
+    ...game(id), image_url: `/${id}.webp`, release_date: '2027-01-15', description: `Sobre ${id}.`, trailer_url: 'https://video.test/a', genres: ['RPG'], platforms: ['PC'],
+    screenshot_urls: [`/${id}.webp`, `/${id}-1.jpg`, `/${id}-2.jpg`], ...extra,
+  });
+  const announced = Array.from({ length: 4 }, (_, n) => ({ game: full(`n${n}`), announcement: { announced_at: '2026-12-10', source: 'wikidata-p6949' as const } }));
+  const whole = withFeatured({ ...home(4), recent: [0, 1, 2, 3].map((n) => full(`r${n}`)), upcoming: [full('u0'), full('u1', { screenshot_urls: null }), full('u2'), full('u3')], announced }, []);
+  const sent = homePayload(whole);
+  const base = { title: 'r1', image_url: '/r1.webp', release_year: 2020, release_date: '2027-01-15' };
+  assert.deepEqual(sent.recent[1], { id: 'r1', ...base });
+  assert.deepEqual(sent.announced[0], { game: { id: 'n0', title: 'n0', image_url: '/n0.webp', release_year: 2020 }, announcement: announced[0].announcement });
+  assert.deepEqual(sent.upcoming.map((item) => item.screenshot_urls), [['/u0-1.jpg'], [], ['/u2-1.jpg'], ['/u3-1.jpg']]);
+  assert.deepEqual(sent.upcoming.map(gameScene), whole.upcoming.map(gameScene));
+  assert.deepEqual(everyoneSections(sent, true), everyoneSections(whole, true));
+  const [before, after] = [homeHighlight(whole).game!, homeHighlight(sent).game!];
+  assert.deepEqual([after.id, gameScene(after), after.description], [before.id, gameScene(before), before.description]);
+  assert.equal(homePayload({ ...whole, featured: null }).featured, null);
 });
 
 test('catalog popularity becomes a trend without a people count', () => {

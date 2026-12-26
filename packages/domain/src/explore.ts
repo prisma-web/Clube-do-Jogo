@@ -84,11 +84,22 @@ export interface AnnouncedGame {
   announcement: GameAnnouncement;
 }
 
+export interface HomeGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+  release_year?: number | null;
+}
+
+export type HomeSceneGame = HomeGame & Pick<Game, 'release_date' | 'screenshot_urls'> & Partial<Pick<Game, 'description'>>;
+
+type HomeAnnounced = Pick<AnnouncedGame, 'announcement'> & { game: HomeGame };
+
 export interface ExploreHome extends CommunityHome {
-  recent: Game[];
-  upcoming: Game[];
-  announced: AnnouncedGame[];
-  featured?: Game | null;
+  recent: HomeSceneGame[];
+  upcoming: HomeSceneGame[];
+  announced: HomeAnnounced[];
+  featured?: HomeSceneGame | null;
 }
 
 export type HomeShelfKey = Exclude<keyof ExploreHome, 'featured'>;
@@ -152,7 +163,7 @@ export function gameScene(game: Pick<Game, 'screenshot_urls' | 'image_url'>): st
   return gameGalleryImages(game)[0]?.trim() || null;
 }
 
-function firstWithScene(home: Pick<ExploreHome, 'recent' | 'upcoming'>): Game | null {
+function firstWithScene(home: Pick<ExploreHome, 'recent' | 'upcoming'>): HomeSceneGame | null {
   return [...home.recent, ...home.upcoming].find((game) => gameScene(game)) ?? null;
 }
 
@@ -168,8 +179,24 @@ export function withFeatured(home: ExploreHome, ranked: readonly Game[]): Explor
   };
 }
 
+function withScene(game: HomeSceneGame): HomeSceneGame {
+  const scene = gameScene(game);
+  return { ...homeGame(game), screenshot_urls: scene ? [scene] : [] };
+}
+
+export function homePayload(home: ExploreHome): ExploreHome {
+  const { featured } = home;
+  return {
+    ...home,
+    recent: home.recent.map((game) => ({ ...homeGame(game), release_date: game.release_date })),
+    upcoming: home.upcoming.map((game) => ({ ...withScene(game), release_date: game.release_date })),
+    announced: home.announced.map(({ game, announcement }) => ({ game: homeGame(game), announcement })),
+    featured: featured && { ...withScene(featured), description: featured.description },
+  };
+}
+
 export interface HomeHighlight {
-  game: Game | null;
+  game: HomeSceneGame | null;
   trending: boolean;
   ranked: Array<TrendingGame & { rank: number }>;
 }
@@ -286,13 +313,6 @@ export function friendPeriods(moments: readonly FriendMoment[], now: Date = new 
   return periods.filter(({ reviews, games }) => reviews.length || games.length);
 }
 
-export interface HomeGame {
-  id: string;
-  title: string;
-  image_url: string | null;
-  release_year?: number | null;
-}
-
 export interface HomeShelfEntry {
   key: string;
   game: HomeGame;
@@ -343,7 +363,7 @@ function homeGame(game: HomeGame): HomeGame {
   return { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year };
 }
 
-function datedEntry(game: Game): HomeShelfEntry {
+function datedEntry(game: HomeSceneGame): HomeShelfEntry {
   const date = game.release_date;
   return { key: game.id, game: homeGame(game), meta: date?.length === 10 ? formatShortDay(date) : null };
 }
@@ -368,7 +388,7 @@ export function announcementMeta(announcedAt: string, now: Date | string = new D
   return plural(Math.floor(days / 365), 'ano', 'anos');
 }
 
-export function announcedEntry({ game, announcement }: AnnouncedGame, now: Date | string = new Date()): HomeShelfEntry {
+export function announcedEntry({ game, announcement }: HomeAnnounced, now: Date | string = new Date()): HomeShelfEntry {
   return { key: game.id, game: homeGame(game), meta: announcementMeta(announcement.announced_at, now) };
 }
 

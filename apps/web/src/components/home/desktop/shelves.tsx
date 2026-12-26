@@ -7,8 +7,8 @@ import {
   gameScene,
   profileLabels,
   type CommunityLog,
+  type HomeSceneGame,
   type HomeShelfEntry,
-  type Game,
   linkPath,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
@@ -93,7 +93,7 @@ export function CoverShelf({ label, tiles }: { label: string; tiles: readonly Ti
   );
 }
 
-function SceneCard({ game, meta }: { game: Game; meta: string | null }) {
+function SceneCard({ game, meta }: { game: HomeSceneGame; meta: string | null }) {
   const [broken, setBroken] = useState(false);
   const scene = broken ? null : gameScene(game);
   return (
@@ -116,7 +116,7 @@ function SceneCard({ game, meta }: { game: Game; meta: string | null }) {
   );
 }
 
-export function SceneShelf({ label, games, entries }: { label: string; games: readonly Game[]; entries: readonly HomeShelfEntry[] }) {
+export function SceneShelf({ label, games, entries }: { label: string; games: readonly HomeSceneGame[]; entries: readonly HomeShelfEntry[] }) {
   const meta = new Map(entries.map((entry) => [entry.key, entry.meta]));
   return (
     <Shelf label={label} className="dh-scenes">

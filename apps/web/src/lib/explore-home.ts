@@ -3,6 +3,7 @@ import {
   ANNOUNCEMENT_WINDOW_DAYS,
   ANNOUNCEMENTS_HOME_LIMIT,
   HOME_RANKED,
+  homePayload,
   withFeatured,
   withoutThinSections,
   type AnnouncedGame,
@@ -54,7 +55,7 @@ export async function readExploreHome(
   if (!community && !recent && !upcoming && !announced) return null;
   const home = withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [], announced: announced ?? [] });
   return {
-    home: withFeatured(home, ranked ?? []),
+    home: homePayload(withFeatured(home, ranked ?? [])),
     complete: Boolean(community && recent && upcoming && announced && ranked),
   };
 }
