@@ -1032,6 +1032,69 @@ describe("realtime writes: authoritative targets, database notifications and no-
     for (const socket of [...Object.values(t.sockets), replied]) socket.close();
   });
 
+  describe("reads after a message changes", () => {
+    const THREADS = [
+      { route: "cycle-comments", table: "club_comments", column: "cycle_id" },
+      { route: "club-messages", table: "club_messages", column: "thread_id" },
+    ];
+
+    async function change(route: string, table: string, action: "edit" | "delete", replies: (row: Record<string, unknown>) => Parameters<typeof serve>[1]) {
+      const [club, actor, thread, id] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      const socket = await rt.connect(actor, { scope: "club", clubId: club });
+      const column = THREADS.find((item) => item.route === route)!.column;
+      const row = { id, club_id: club, [column]: thread, user_id: actor, body: "triste" };
+      serve(rt, replies(row));
+      const start = rt.calls.length;
+      const args = action === "edit" ? { message_id: id, message_body: "triste" } : { message_id: id };
+      const response = await write(rt, actor, route, { action, args });
+      assert.ok(response.ok);
+      const event = await socket.nextChange();
+      const reads = called(rt, start, `GET ${table}`).length;
+      assert.equal(socket.messages.some((raw) => raw.includes("triste")), false);
+      socket.close();
+      return { event, reads, ids: { id, club_id: club, [column]: thread } };
+    }
+
+    for (const { route, table, column } of THREADS) {
+      it(`announces an edit in ${table} from the answer of the write`, async () => {
+        const { event, reads, ids } = await change(route, table, "edit", (row) => ({
+          "POST rpc/edit_thread_message": { body: threadItem({ ...row, thread_id: row[column] }) },
+          [`GET ${table}`]: { body: [row] },
+        }));
+        assert.deepEqual([event.table, event.eventType, event.new], [table, "UPDATE", ids]);
+        assert.equal(reads, 0);
+      });
+
+      it(`reads ${table} when the edit answers without the thread`, async () => {
+        const { event, reads, ids } = await change(route, table, "edit", (row) => ({
+          "POST rpc/edit_thread_message": { body: { id: row.id, club_id: row.club_id } },
+          [`GET ${table}`]: { body: [row] },
+        }));
+        assert.deepEqual([event.eventType, event.new], ["UPDATE", ids]);
+        assert.equal(reads, 1);
+      });
+    }
+
+    it("announces a deleted meeting message from the row read before the write", async () => {
+      const { event, reads, ids } = await change("club-messages", "club_messages", "delete", (row) => ({
+        "POST rpc/delete_thread_message": { status: 204 },
+        "GET club_messages": { body: [row] },
+      }));
+      assert.deepEqual([event.eventType, event.new], ["UPDATE", ids]);
+      assert.equal(reads, 1);
+    });
+
+    it("reads a deleted meeting message again when the first read found nothing", async () => {
+      let answers = 0;
+      const { event, reads, ids } = await change("club-messages", "club_messages", "delete", (row) => ({
+        "POST rpc/delete_thread_message": { status: 204 },
+        "GET club_messages": () => ({ body: answers++ ? [row] : [] }),
+      }));
+      assert.deepEqual([event.eventType, event.new], ["UPDATE", ids]);
+      assert.equal(reads, 2);
+    });
+  });
+
   describe("message content in the event", () => {
     type Block = [from: string, to: string];
     type Club = { members?: string[]; blocks?: Block[]; replyTo?: string; item?: Record<string, unknown>; failing?: string; truncated?: boolean; quoteHidden?: boolean; meanwhile?: (id: string) => Promise<unknown> };

@@ -218,6 +218,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
   const fixed = { thread_kind: kind };
   const spoiler = { message_spoiler: optional(bool), message_spoiler_hint: optional(nullable(text(200))) };
   const reread = (id: string, ctx: Context) => first(ctx.db, messages, { id: eq(id) });
+  const rowOf = (item: PostgrestRow): PostgrestRow => ({ id: item.id, club_id: item.club_id, [threadColumn]: item.thread_id });
   return {
     create: rpcAction(
       "post_thread_message",
@@ -228,7 +229,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
         const id = idOf(body);
         if (!id) return [];
         const [content, notifications] = await Promise.all([messageContent(ctx, messages, message), messageNotifications(ctx, id)]);
-        const posted = routed(messages, "INSERT", { id, club_id: message.club_id, [threadColumn]: message.thread_id });
+        const posted = routed(messages, "INSERT", rowOf(message));
         return [...posted.map((delivery) => ({ ...delivery, content })), ...notifications];
       },
       { fixed, queuesPush: true },
@@ -237,7 +238,11 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
       "edit_thread_message",
       { message_id: required(uuid), message_body: required(text(4000, 1)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
       ["message_id", "message_body", "mentions", "message_spoiler", "message_spoiler_hint"],
-      async (ctx, args) => routed(messages, "UPDATE", await reread(String(args.message_id), ctx)),
+      async (ctx, args, body) => {
+        const message = rowsOf(body)[0];
+        const answered = message?.id && message.club_id && message.thread_id;
+        return routed(messages, "UPDATE", answered ? rowOf(message) : await reread(String(args.message_id), ctx));
+      },
       { fixed },
     ),
     delete: rpcAction(
@@ -245,7 +250,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
       { message_id: required(uuid) },
       ["message_id"],
       async (ctx, args, _body, before) =>
-        kind === "cycle" ? routed(messages, "DELETE", before) : routed(messages, "UPDATE", await reread(String(args.message_id), ctx)),
+        kind === "cycle" ? routed(messages, "DELETE", before) : routed(messages, "UPDATE", before ?? (await reread(String(args.message_id), ctx))),
       { fixed, before: (ctx, args) => reread(String(args.message_id), ctx) },
     ),
   };
