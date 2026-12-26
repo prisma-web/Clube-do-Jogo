@@ -297,6 +297,7 @@ function OrganizeShelf({ shelf, entries, onDone }: { shelf: GameStatus; entries:
         {freeOrderLabels.organizeHint}
       </p>
       <SortableList
+        nearOnly
         items={ids}
         nameOf={(id) => byId.get(id)?.game.title ?? ""}
         onCommit={(next, move) => {

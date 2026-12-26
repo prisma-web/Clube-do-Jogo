@@ -59,4 +59,36 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Page />);
+function LongPage({ rows }: { rows: number }) {
+  const [order, setOrder] = useState(() => Array.from({ length: rows }, (_, n) => `Jogo ${n + 1}`));
+  const [saves, setSaves] = useState<string[]>([]);
+  return (
+    <main>
+      <output data-testid="saves">{saves.join(',')}</output>
+      <SortableList
+        nearOnly
+        items={order}
+        nameOf={(id) => id}
+        onCommit={(next, move) => {
+          setOrder(next);
+          setSaves((list) => [...list, `${move.id}:${move.from}>${move.to}`]);
+        }}
+      >
+        {(id) => (
+          <SortableItem key={id} id={id} className="row">
+            {(handle) => (
+              <>
+                <span>{id}</span>
+                <Grip label={`Mover ${id}`} handle={handle} />
+              </>
+            )}
+          </SortableItem>
+        )}
+      </SortableList>
+    </main>
+  );
+}
+
+const root = document.getElementById('root')!;
+const rows = Number(root.dataset.rows);
+createRoot(root).render(rows ? <LongPage rows={rows} /> : <Page />);
