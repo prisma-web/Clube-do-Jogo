@@ -18,11 +18,10 @@ trap 'throwaway_pg_stop "$WORK/live"; throwaway_pg_stop "$WORK/empty"; throwaway
 QUIET=(psql -X -q -v ON_ERROR_STOP=1)
 
 echo "> empty: a cluster that never saw the app's roles"
-throwaway_pg_start "$WORK/empty" "$((PORT + 1))" cloud_admin
+cp -R "$ROOT/tests/parity/pg_session_jwt" "$WORK/trusted-extension"
+echo 'trusted = true' >> "$WORK/trusted-extension/pg_session_jwt.control"
+throwaway_pg_start "$WORK/empty" "$((PORT + 1))" cloud_admin "$WORK/trusted-extension"
 EMPTY_ADMIN_URL="$THROWAWAY_PG_URL"
-EXTENSIONS="$WORK/empty/pg/package/native/share/postgresql/extension"
-cp "$ROOT"/tests/parity/pg_session_jwt/pg_session_jwt* "$EXTENSIONS/"
-echo 'trusted = true' >> "$EXTENSIONS/pg_session_jwt.control"
 "${QUIET[@]}" "$EMPTY_ADMIN_URL" -c 'CREATE ROLE neondb_owner LOGIN CREATEDB CREATEROLE REPLICATION BYPASSRLS'
 
 echo "> live: the club's database, as neondb_owner"
