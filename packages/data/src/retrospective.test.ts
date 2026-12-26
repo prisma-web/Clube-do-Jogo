@@ -27,6 +27,11 @@ function recorder(results: Record<string, Result> = {}) {
       });
       return query;
     },
+    rpc: (name: string, args: unknown) => {
+      calls.push({ table: name, chain: [['rpc', args]] });
+      const found = results[name] ?? { error: { code: 'PGRST202' } };
+      return Promise.resolve({ data: found.data ?? null, error: found.error ?? null });
+    },
   } as unknown as SupabaseClient;
   return { client: createDataClient({ supabase, clubId: CLUB }), calls };
 }
@@ -212,6 +217,38 @@ test('readYear normalizes rows before building the year', async () => {
   assert.deepEqual(me.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameId: null, gameTitle: 'Hades', imageUrl: null }]);
   assert.equal(year.personalByUserId.u2.privateNotesCount, null);
   assert.equal(year.personalByUserId.u2.stages[1].myVoteReason, null);
+});
+
+const COUNTED = ['ranking_snapshots', 'votes', 'club_comments', 'comment_reactions'];
+const { ranking_snapshots: ranking, votes, club_comments: comments, comment_reactions: reactions, ...others } = liveRows;
+const tallies = {
+  chosen: (ranking.data as object[]).slice(0, 1),
+  runners_up: [{ target_month: '2026-09', game_id: 'g-runner', position: 2 }],
+  votes: votes.data,
+  vote_totals: [{ user_id: 'u1', choice: 'neutral', count: 1 }, { user_id: 'u2', choice: 'unavailable', count: 1 }, { user_id: 'u2', choice: 'would_not_play', count: 1 }],
+  comments: (comments.data as object[]).map(row => ({ ...row, count: 1 })),
+  reactions: (reactions.data as object[]).map(row => ({ ...row, count: 1 })),
+};
+
+test('readYear asks the server to count the year and builds the same year as from every row', async () => {
+  const counted = recorder({ ...others, club_year_tallies: { data: tallies } });
+  const year = await counted.client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false });
+  assert.deepEqual(chainOf(counted.calls, 'club_year_tallies'), [[['rpc', { target_club: CLUB, target_year: 2026 }]]]);
+  assert.deepEqual(counted.calls.filter(call => COUNTED.includes(call.table)), []);
+  assert.deepEqual(year, await recorder(liveRows).client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false }));
+
+  const many = { ...tallies, vote_totals: [{ user_id: 'u1', choice: 'would_play', count: 900 }], comments: [{ user_id: 'u2', game_id: 'g-active', club_month: '2026-10', count: 40 }], reactions: [{ game_id: 'g-active', club_month: '2026-10', emoji: '🎮', count: 7 }] };
+  const busy = await recorder({ ...others, club_year_tallies: { data: many } }).client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false });
+  assert.deepEqual([busy.totalVotes, busy.totalComments, busy.totalReactions], [900, 40, 7]);
+  assert.equal(busy.personalByUserId.u1.voteCounts.would_play, 900);
+  assert.equal(busy.personalByUserId.u2.commentsCount, 40);
+  assert.deepEqual(busy.stages[1].topReaction, { emoji: '🎮', count: 7 });
+});
+
+test('readYear does not hide an error of the count behind the old read', async () => {
+  const { client, calls } = recorder({ ...liveRows, club_year_tallies: { error: { code: '42501' } } });
+  await assert.rejects(client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false }), DataError);
+  assert.deepEqual(calls.filter(call => COUNTED.includes(call.table)), []);
 });
 
 test('readYear skips game lookups when the year has no cycles', async () => {
