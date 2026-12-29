@@ -1,0 +1,193 @@
+name: Android
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches: [smoke]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.ref_name }}
+      REF_TYPE: ${{ github.ref_type }}
+      SOURCE_REPO: prisma-web/Clube-do-Jogo-code
+      BUILD_LOG: ${{ github.workspace }}/../build.log
+      LOG_RECIPIENT: age1sgthwlrmpqqf8lk5kgu32h24qeh27zta6r0wx2026nmv03f85vhsq92qa6
+      APP_VARIANT: production
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_APPLICATION_ID: ${{ vars.EXPO_APPLICATION_ID }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_SITE_URL: ${{ vars.EXPO_PUBLIC_SITE_URL }}
+      EXPO_PUBLIC_CF_API_URL: ${{ vars.EXPO_PUBLIC_CF_API_URL }}
+      EXPO_PUBLIC_NEON_DATA_API_URL: ${{ vars.EXPO_PUBLIC_NEON_DATA_API_URL }}
+      EXPO_PUBLIC_DATA_VIA_SITE: ${{ vars.EXPO_PUBLIC_DATA_VIA_SITE }}
+      EXPO_PUBLIC_MEDIA_UPLOADS: ${{ vars.EXPO_PUBLIC_MEDIA_UPLOADS }}
+      EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.EXPO_PUBLIC_TURNSTILE_SITE_KEY }}
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check tag and release configuration
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          SOURCE_SSH_KEY: ${{ secrets.SOURCE_SSH_KEY }}
+        run: |
+          sha="$(jq -r '.sha // empty' release/source.json 2>/dev/null || true)"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::release/source.json não traz o commit do código."
+            exit 1
+          fi
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          if [[ "$REF_TYPE" == tag ]]; then
+            if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+              echo "::error::A tag $TAG não é vX.Y.Z com minor e patch abaixo de 100."
+              exit 1
+            fi
+            echo "APP_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          fi
+          missing=()
+          for name in SOURCE_SSH_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
+            EXPO_APPLICATION_ID EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_API_BASE_URL EXPO_PUBLIC_SITE_URL; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if [[ -n "$EXPO_PROJECT_ID" && -z "$GOOGLE_SERVICES_JSON_BASE64" ]]; then missing+=(GOOGLE_SERVICES_JSON_BASE64); fi
+          if (( ${#missing[@]} )); then
+            echo "::error::Faltam secrets ou variables deste repositório: ${missing[*]}."
+            exit 1
+          fi
+          origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?'
+          cf_api_url="$origin"'(/[A-Za-z0-9._~/-]*)?$'
+          neon_data_api_url="$origin"'(/[A-Za-z0-9._~/-]*)?/rest/v1/*$'
+          if [[ -n "$EXPO_PUBLIC_CF_API_URL$EXPO_PUBLIC_NEON_DATA_API_URL" ]] &&
+            ! [[ "$EXPO_PUBLIC_CF_API_URL" =~ $cf_api_url && "$EXPO_PUBLIC_NEON_DATA_API_URL" =~ $neon_data_api_url ]]; then
+            echo "::error::EXPO_PUBLIC_CF_API_URL e EXPO_PUBLIC_NEON_DATA_API_URL precisam estar as duas vazias ou as duas com URLs https válidas."
+            exit 1
+          fi
+          if [[ "$EXPO_PUBLIC_MEDIA_UPLOADS" != 1 ]]; then
+            echo "::warning::A variable EXPO_PUBLIC_MEDIA_UPLOADS não vale 1."
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: ${{ env.SOURCE_SHA }}
+          ssh-key: ${{ secrets.SOURCE_SSH_KEY }}
+          path: src
+          persist-credentials: false
+          show-progress: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Decode the keystore and the Firebase config
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          keystore="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]] || exit 0
+          file="$RUNNER_TEMP/google-services.json"
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$file"
+          if ! node -e 'const [file, pkg] = process.argv.slice(1); const json = JSON.parse(require("fs").readFileSync(file, "utf8")); process.exit(json.client?.some((c) => c.client_info?.android_client_info?.package_name === pkg) ? 0 : 1)' "$file" "$EXPO_APPLICATION_ID"; then
+            echo "::error::O google-services.json de GOOGLE_SERVICES_JSON_BASE64 não registra o pacote $EXPO_APPLICATION_ID."
+            exit 1
+          fi
+          echo "GOOGLE_SERVICES_JSON=$file" >> "$GITHUB_ENV"
+
+      - name: Build the release APK
+        timeout-minutes: 75
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          quiet() { echo "▸ $1"; shift; "$@" >> "$BUILD_LOG" 2>&1 || { echo "::error::Falhou. A saída está no artefato build-log, criptografada (docs/mobile-release.md no código)."; return 1; }; }
+          cd src
+          quiet 'npm ci' npm ci --no-audit --no-fund
+          cd apps/mobile
+          quiet 'expo prebuild' npx expo prebuild --platform android --clean --no-install
+          cd android
+          quiet 'gradle assembleRelease' ./gradlew assembleRelease --no-daemon -x lintVitalRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError" \
+            -Pkotlin.daemon.jvmargs=-Xmx2g
+
+      - name: Verify signature and version
+        if: github.ref_type == 'tag'
+        run: |
+          apk=src/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$build_tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apksigner.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/apksigner.txt"; then
+            echo "::error::O APK saiu assinado com a keystore de debug."
+            exit 1
+          fi
+          if [[ "$("$build_tools/aapt2" dump badging "$apk")" != *"versionName='$APP_VERSION'"* ]]; then
+            echo "::error::O APK não tem versionName $APP_VERSION."
+            exit 1
+          fi
+          mv "$apk" "$RUNNER_TEMP/clube-do-jogo-$TAG.apk"
+          echo "APK assinado, versão $APP_VERSION."
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          assets=("$RUNNER_TEMP/clube-do-jogo-$TAG.apk")
+          for notes in product-update.json product-updates.json; do
+            if [[ -f "release/$notes" ]]; then assets+=("release/$notes"); fi
+          done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --notes-from-tag --verify-tag
+          fi
+
+      - name: Encrypt the build log
+        if: always()
+        run: |
+          [[ -f "$BUILD_LOG" ]] || exit 0
+          curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/age/age" -r "$LOG_RECIPIENT" -o "$RUNNER_TEMP/build.log.age" "$BUILD_LOG"
+          rm -f "$BUILD_LOG"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log.age
+          retention-days: 14
+          if-no-files-found: ignore
