@@ -1,0 +1,11 @@
+{
+  "id": "v4.9.1",
+  "version": "v4.9.1",
+  "title": "Novidades da v4.9.1",
+  "steps": [],
+  "minor": [
+    "A aba Membros mostra o progresso de todos no jogo do clube, incluindo status marcados antes do ciclo começar.",
+    "Os convites agora respeitam o limite de membros do plano do clube.",
+    "A prévia do link de um perfil mostra a capa como você ajustou, e compartilhar manda só o link."
+  ]
+}

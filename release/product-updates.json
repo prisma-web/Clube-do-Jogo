@@ -1,0 +1,572 @@
+{
+  "id": "v4.9.1",
+  "releases": [
+    {
+      "id": "v4.9.1",
+      "version": "v4.9.1",
+      "title": "Novidades da v4.9.1",
+      "steps": [],
+      "minor": [
+        "A aba Membros mostra o progresso de todos no jogo do clube, incluindo status marcados antes do ciclo começar.",
+        "Os convites agora respeitam o limite de membros do plano do clube.",
+        "A prévia do link de um perfil mostra a capa como você ajustou, e compartilhar manda só o link."
+      ]
+    },
+    {
+      "id": "v4.9.0",
+      "version": "v4.9.0",
+      "title": "Novidades da v4.9.0",
+      "steps": [],
+      "minor": [
+        "Suas listas e as listas dos perfis abrem mais rápido, mesmo com muitos jogos.",
+        "A retrospectiva do clube abre mais rápido, principalmente em clubes grandes.",
+        "Bibliotecas com muitos jogos abrem mais rápido, e limpar a busca não trava mais a tela.",
+        "Em internet lenta, o site mostra seus clubes mais rápido ao abrir.",
+        "A tela do GOTY baixa menos dados e abre mais rápido em internet lenta.",
+        "Quando a internet volta depois de uma queda, a conversa volta a receber mensagens na hora.",
+        "Organizar uma estante ou lista grande ficou muito mais rápido no site.",
+        "Os avisos no navegador chegam em segundos para o clube todo, mesmo nos clubes grandes.",
+        "No app, deixar uma tela parada não mantém mais o processador do celular ocupado nem enche a memória.",
+        "O Início carrega com menos dados, o que ajuda em conexões lentas.",
+        "Criar uma lista ficou mais rápido.",
+        "Abrir um perfil ficou mais leve.",
+        "A página do jogo abre mais rápido: os registros de quem você segue chegam logo depois.",
+        "Organizar uma estante ou lista grande abre muito mais rápido no app.",
+        "No app para iPhone, os temas animados e as telas de carregamento exigem bem menos do aparelho.",
+        "No GOTY, sair da tela logo depois de um anúncio não esconde mais o novo vencedor quando você volta.",
+        "No site, leitores de tela dizem o nome de todos os jogos ao organizar uma lista grande.",
+        "Quando alguém apaga uma resposta para você, o número de avisos não lidos diminui na hora.",
+        "Com o relógio do aparelho adiantado, as atualizações ao vivo não ficam mais reconectando sem parar.",
+        "Acertar o relógio do aparelho não interrompe mais as atualizações ao vivo.",
+        "Se a rede falhar enquanto o app se conecta, as atualizações ao vivo voltam sozinhas em vez de parar.",
+        "No site, o Início parou de repetir sem fim o pedido do GOTY quando ele não carrega.",
+        "Quando o servidor cai e volta, as telas com erro carregam sozinhas, sem tocar em Tentar de novo.",
+        "No Android, abrir uma estante grande em ordem de título ficou muito mais rápido.",
+        "O site abre mais rápido depois de um tempo sem ninguém usar.",
+        "O link de um jogo abre com o nome e a capa na hora.",
+        "O site abre direto na sua conta com o que já estava salvo no navegador, mesmo quando o servidor demora.",
+        "O app abre direto na sua conta com o que já estava salvo no aparelho, mesmo sem internet.",
+        "No site, as telas do clube, como a conversa e os encontros, abrem sem esperar o servidor.",
+        "No site, a página inicial do clube abre no toque, sem esperar o servidor.",
+        "Quem abre o link de um jogo sem entrar na conta já lê a descrição na hora.",
+        "Links de perfis, listas e jogos abrem mais rápido para quem já entrou.",
+        "Links de perfis, listas e convites começam a aparecer na hora em que você toca neles.",
+        "No app, digitar uma anotação ficou mais leve em jogos com muitas anotações.",
+        "No app, escrever uma anotação com foto anexada deixou de salvar a foto de novo a cada letra.",
+        "O site abre já com o que você tinha visto, mesmo em outra aba ou no dia seguinte, e atualiza em seguida.",
+        "Faltando 20, 15, 7 e 2 dias para o encontro, uma notificação pergunta se você já começou a jogar o jogo.",
+        "A votação rápida abre com menos travamento no site.",
+        "No site, anexar uma foto a uma anotação ou trocar a foto do clube trava menos a página.",
+        "No site, passar várias vezes pela aba Votação não deixa mais a página pesada.",
+        "Anotações com foto abrem e salvam bem mais rápido no app e gastam menos internet. No site, salvar também ficou mais leve.",
+        "No site, abrir de novo as anotações com foto deixou de travar a tela por um instante.",
+        "Ao tocar em uma cena, capa ou foto de perfil, a imagem ampliada aparece na hora e ganha nitidez em seguida.",
+        "As listas do site aparecem já no tamanho certo, sem o pulo de um instante.",
+        "Páginas de jogo e de perfil abrem mais rápido no site, com menos tempo de tela cinza e sem piscar.",
+        "No site, listas, diário, análises, seguidores, registros e anotações abrem na hora do toque.",
+        "Editar uma anotação de novo enquanto ela ainda está sendo enviada não perde mais o texto novo."
+      ]
+    },
+    {
+      "id": "v4.8.0",
+      "version": "v4.8.0",
+      "title": "Novidades da v4.8.0",
+      "steps": [
+        {
+          "eyebrow": "BIBLIOTECA",
+          "title": "Ordem livre nas prateleiras e listas",
+          "body": "Cada prateleira da biblioteca agora fica na ordem que você escolher. Toque em “Organizar” e arraste os jogos; jogos novos entram no topo.",
+          "highlights": [
+            "A ordem escolhida fica salva para cada prateleira e cada lista sua, no site e no app.",
+            "Trocou para outra ordem? Volte para “Ordem livre” e a sua arrumação continua lá.",
+            "Na lista de outra pessoa, mude a ordem só para você; ao sair, ela volta à ordem de quem criou."
+          ]
+        }
+      ],
+      "minor": [
+        "Quando a rede falha, membros, estante, ranking e as outras listas já abertas continuam na tela, também nas próximas vezes que você abrir.",
+        "Se só os jogos do clube não carregam, sua conta e a lista de clubes abrem normalmente.",
+        "Com a rede travada, o aviso de erro aparece na metade do tempo.",
+        "Um clube que ainda não escolheu o primeiro jogo abre na hora.",
+        "No site, uma página que trava no meio do carregamento abre de novo sozinha.",
+        "Se a sua conta parar de responder com o site ou o app abertos, você vê um aviso só, e as telas voltam quando a conta responder.",
+        "Sair da conta funciona no aparelho mesmo quando o servidor não responde, e você é avisado se ele não confirmar.",
+        "No app, a demonstração não é mais trocada pela sua conta durante o uso.",
+        "No app, sua conta continua conectada mesmo quando o celular falha mais de uma vez ao guardar a sessão.",
+        "No Android, o leitor de tela não lê mais as telas que ficam atrás do aviso de sessão.",
+        "No app, você troca seu avatar por uma foto da galeria do celular.",
+        "Quando as estrelas da nota não cabem ao lado do jogo, aparece uma estrela com o número.",
+        "A faixa da votação secreta agora ocupa uma linha só.",
+        "As bordas das fileiras esmaecem menos.",
+        "Na votação, “Não tenho interesse” entrou como motivo para um “Não”.",
+        "No site, a barra de ações do jogo não embaralha mais os botões quando você começa ou termina um jogo.",
+        "No app, os atalhos Anúncios, Vêm aí, Listas e Pessoas da Início abrem a Busca já na aba e na ordem certas.",
+        "Na votação rápida, o som de papel só toca quando você joga a carta com um gesto rápido.",
+        "Links de jogos, perfis e listas agora mostram o nome, como /jogos/hades-ii. Os antigos continuam abrindo.",
+        "Notas e análises dos amigos agora aparecem agrupadas por dia, com cada registro em seu cartão.",
+        "Em Jogando, veja quem mais está jogando o mesmo jogo e toque para abrir a lista."
+      ]
+    },
+    {
+      "id": "v4.7.1",
+      "version": "v4.7.1",
+      "title": "Novidades da v4.7.1",
+      "steps": [],
+      "minor": [
+        "Sem conta, a busca volta a mostrar as listas públicas e as pessoas.",
+        "Quando o clube não carrega, a tela avisa e oferece “Tentar de novo” em vez de parecer um clube sem jogos.",
+        "Sem conta, o link de uma lista pública volta a abrir a lista.",
+        "No site, uma página que falha ao carregar abre de novo sozinha em vez de ficar em branco.",
+        "Quando a conexão falha ao abrir sua conta, aparece um botão para tentar de novo, em vez do carregamento sem fim ou da tela de login.",
+        "Sem conta, o link de um perfil público volta a abrir o perfil.",
+        "Sem conta, o link de um convite volta a mostrar o clube.",
+        "Links de listas, perfis e convites voltam a mostrar nome e imagem na prévia das conversas.",
+        "No site, os botões de uma lista cabem na tela do celular: o de exibição não passa mais da margem direita.",
+        "No app, a anotação escrita sem internet é enviada assim que a conexão volta, mesmo com outra tela aberta.",
+        "No app, reagir a uma mensagem não abre mais o teclado por cima da conversa."
+      ]
+    },
+    {
+      "id": "v4.7.0",
+      "version": "v4.7.0",
+      "title": "Novidades da v4.7.0",
+      "steps": [],
+      "minor": [
+        "Sem entrar na conta, o Início, a busca e a lista de jogos respondem mais rápido.",
+        "O Início e a tela Buscar respondem mais rápido: o site agora roda em São Paulo.",
+        "O Início carrega em menos etapas e abre mais rápido.",
+        "Baixar os seus dados ficou bem mais rápido.",
+        "No site, votar no ranking e abrir quem votou ficou mais rápido, principalmente em clubes com muitos jogos na lista.",
+        "Capas e imagens dos jogos gastam menos dados e aparecem mais rápido, no site e no app.",
+        "Fotos de perfil e imagens da galeria dos jogos gastam menos dados no celular.",
+        "No site, as páginas abrem com menos downloads em segundo plano. Com a economia de dados do navegador ligada, jogos e perfis só são adiantados quando você toca neles.",
+        "O Início e o Explorar abrem um pouco mais rápido para quem tem conta.",
+        "O clube que você já visitou abre mais rápido em uma aba nova do site.",
+        "Na conversa do clube, mensagens e reações aparecem mais rápido e gastam bem menos internet.",
+        "Todo dia, às 19h, uma notificação avisa quantos jogos você ainda tem para votar.",
+        "O site baixa menos dados para abrir, e o app ficou mais leve.",
+        "No site, o Início e a Buscar já abrem com os jogos na tela, sem esperar o resto carregar."
+      ]
+    },
+    {
+      "id": "v4.6.0",
+      "version": "v4.6.0",
+      "title": "Novidades da v4.6.0",
+      "steps": [],
+      "minor": [
+        "Sem conta, a página de um jogo no computador mostra as resenhas e as listas públicas.",
+        "O link de um clube compartilhado mostra o nome e a imagem do clube.",
+        "Quem não tem conta volta a ver a busca, o Explorar e as páginas de jogo.",
+        "Abrir o link de um jogo com a conta conectada não mostra mais um erro."
+      ]
+    },
+    {
+      "id": "v4.5.0",
+      "version": "v4.5.0",
+      "title": "Novidades da v4.5.0",
+      "steps": [
+        {
+          "eyebrow": "SITE NO COMPUTADOR",
+          "title": "O site ganhou um jeito próprio de ser usado no computador",
+          "body": "No computador, uma barra estreita à esquerda leva a Início, Buscar, Biblioteca e aos seus clubes. O Início abre com o jogo em alta da semana, e o clube mostra o jogo do mês e a conversa lado a lado.",
+          "highlights": [
+            "Jogos, listas e perfis ganharam páginas largas, com capas sempre do mesmo tamanho.",
+            "A página de um jogo mostra resenhas e listas públicas que trazem esse jogo.",
+            "Links do site enviados no WhatsApp ou no Discord aparecem com imagem."
+          ],
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v4.5.0/updates/notes/site-no-computador.webp",
+            "alt": "Início no computador, com o jogo em alta da semana, a lista Em alta e os clubes logo abaixo.",
+            "width": 860,
+            "height": 500,
+            "position": "top"
+          }
+        }
+      ],
+      "minor": [
+        "O endereço do site abre direto no Início, e a apresentação do Clube do Jogo foi para Sobre.",
+        "Ajustes tem a página Suporte, com respostas rápidas e um e-mail para relatar problemas.",
+        "A tela de entrada tem ajuda para quem não recebeu o código.",
+        "Quando o Início não carrega para quem não tem conta, aparece a apresentação do Clube do Jogo."
+      ]
+    },
+    {
+      "id": "v4.4.2",
+      "version": "v4.4.2",
+      "title": "Novidades da v4.4.2",
+      "steps": [],
+      "minor": [
+        "Na votação rápida, o letreiro que aparece ao arrastar a carta agora é em pixel, fica mais leve no celular, e a borda da tela acende na cor do voto.",
+        "O som da carta passando ficou mais suave e toca assim que você solta a carta."
+      ]
+    },
+    {
+      "id": "v4.4.1",
+      "version": "v4.4.1",
+      "title": "Novidades da v4.4.1",
+      "steps": [],
+      "minor": [
+        "Na votação rápida, Jogaria, Não e Neutro ganharam letreiros novos quando você arrasta a carta.",
+        "Soltar a carta com o voto decidido agora vibra e faz um som baixo de carta passando.",
+        "No app, jogos personalizados voltaram a mostrar a capa na votação rápida.",
+        "No app, a carta voltou a inclinar para frente e para trás como antes.",
+        "Os sons da abertura da votação rápida acompanham a animação."
+      ]
+    },
+    {
+      "id": "v4.4.0",
+      "version": "v4.4.0",
+      "title": "Novidades da v4.4.0",
+      "steps": [],
+      "minor": [
+        "No app Android, as atualizações ao vivo voltaram: notificações, votos e conversas aparecem sem precisar recarregar.",
+        "A votação rápida tem uma abertura nova: a logo se carrega e vira o baralho.",
+        "A abertura e o fim da votação rápida agora têm som.",
+        "No site, a votação rápida ganhou o impacto da abertura e a animação do fim que o app já tinha.",
+        "Os botões da logo afundam ao serem apertados, e o carregamento joga num ritmo mais calmo.",
+        "Segurar um botão principal faz ele tremer de leve, e soltar o faz saltar.",
+        "O som dos cliques ficou mais baixo, principalmente depois de segurar."
+      ]
+    },
+    {
+      "id": "v4.3.0",
+      "version": "v4.3.0",
+      "title": "Novidades da v4.3.0",
+      "steps": [
+        {
+          "eyebrow": "INÍCIO",
+          "title": "Veja os jogos recém-anunciados",
+          "body": "O Início ganhou a seção Anúncios, logo depois de Lançamentos, com os jogos anunciados mais recentemente. Toque no título para ver a lista completa, também disponível em Buscar, na ordem Anúncios.",
+          "highlights": [
+            "Cada jogo mostra há quanto tempo foi anunciado.",
+            "Vêm aí agora aparece logo depois de Anúncios."
+          ],
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v4.3.0/updates/notes/anuncios.webp",
+            "alt": "Início com a seção Anúncios, mostrando capas de jogos e há quantos dias cada um foi anunciado.",
+            "width": 860,
+            "height": 500,
+            "position": "top"
+          }
+        },
+        {
+          "eyebrow": "APARÊNCIA",
+          "title": "O clique da logo",
+          "body": "Os botões principais respondem com um plim e um pulso nas quatro cores da logo.",
+          "highlights": [
+            "Segure o botão antes de soltar: o som e o pulso crescem com o tempo segurado.",
+            "Desligue o som em Ajustes › Aparência › Sons."
+          ],
+          "android": {
+            "body": "Ao puxar a tela para atualizar, os quatro botões da logo acendem um a um, apertam com um plim e jogam combos enquanto a lista carrega.",
+            "highlights": [
+              "Os botões principais respondem com o plim, uma vibração e um pulso nas quatro cores. Segure antes de soltar para um clique mais forte.",
+              "O app abre com a logo jogando até tudo ficar pronto.",
+              "Desligue o som em Ajustes › Aparência › Sons."
+            ]
+          }
+        }
+      ],
+      "minor": [
+        "A busca de jogos entende 4 e IV como o mesmo número.",
+        "A votação rápida só abre quando você toca no botão.",
+        "Abrir as notificações já marca todas como lidas.",
+        "Futuros acompanha adiamentos e lançamentos: as datas são conferidas de novo no Wikidata a cada atualização do catálogo.",
+        "Em Futuros, jogos do mesmo ano aparecem do mais aguardado para o menos, e os anunciados ainda sem data ficam no fim."
+      ]
+    },
+    {
+      "id": "v4.1.1",
+      "version": "v4.1.1",
+      "title": "Novidades da v4.1.1",
+      "steps": [],
+      "minor": [
+        "“Comecei a jogar” ganhou uma animação de apertar o start, com brilho e faíscas, sem mexer nos outros botões.",
+        "No editor de capa, mexer no contraste ou em outro controle não pergunta mais se você quer descartar as alterações.",
+        "O botão Salvar capa não fica mais embaixo dos botões do Android.",
+        "O brilho das cartas do baralho voltou ao nível de antes e fica só um pouco mais forte quando você inclina o celular, sem cobrir a ilustração.",
+        "A carta do baralho agora inclina para o mesmo lado que o celular.",
+        "Trocar de aba nas telas com abas, como a do clube, ficou mais fluido no app."
+      ]
+    },
+    {
+      "id": "v4.1.0",
+      "version": "v4.1.0",
+      "title": "Novidades da v4.1.0",
+      "steps": [
+        {
+          "eyebrow": "PERFIL",
+          "title": "Capa do perfil com cores originais e contraste ajustável",
+          "body": "Em Editar capa, a prévia fica sempre à vista e as ferramentas ficam em abas: Jogos, Cor, Contraste e Ajuste. Toque num jogo da capa para mudar só ele, ou aplique na capa inteira.",
+          "highlights": [
+            "Use as cores originais de cada jogo ou escolha uma cor.",
+            "O contraste vai do suave ao forte, sem degraus.",
+            "Quem visita seu perfil vê a capa e os favoritos do mesmo jeito que você."
+          ],
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v4.1.0/updates/notes/capa-cores-contraste.webp",
+            "alt": "Editor de capa com a prévia no topo, as abas Jogos, Cor, Contraste e Ajuste e só o primeiro jogo nas cores originais.",
+            "width": 860,
+            "height": 500,
+            "position": "top"
+          }
+        }
+      ],
+      "minor": [
+        "Botões, abas do clube e o selo de data cabem melhor em telas estreitas e com fonte grande.",
+        "O voto “Neutro” agora aparece claramente marcado.",
+        "No app, o aviso com “Desfazer” some ao deslizar para o lado.",
+        "No app Android, o trailer fica acima de tudo e vira um miniplayer que você arrasta enquanto rola a página do jogo.",
+        "Ao criar ou editar um encontro, escolha de qual jogo ele é: o atual, o próximo (ainda em votação) ou nenhum.",
+        "Um encontro do próximo jogo ganha o nome do jogo quando o ciclo começa, e o clube é avisado.",
+        "As notificações de encontro mostram o nome atual do encontro.",
+        "No app, ao puxar para atualizar, os quatro botões do logo do clube acendem um a um.",
+        "“Comecei a jogar” mostra o jogo sendo salvo no próprio botão.",
+        "Marcar “Já joguei” ou terminar o jogo do mês mostra um aviso de conquista com a capa.",
+        "Nos temas Fogueira Cósmica e Bosque Luminoso, os botões principais soltam faíscas ou vaga-lumes.",
+        "O sino mostra um “!” quando há notificações não lidas.",
+        "Votos, pontos e outros contadores giram quando mudam.",
+        "Na votação rápida, ao arrastar para Jogaria ou para baixo a carta segue direto para fora da tela, sem travar no meio.",
+        "As cartas da votação rápida ganharam moldura nova, pilha alinhada, foil que reage quando você inclina o celular e uma entrada e um final com mais impacto.",
+        "No app, o botão Jogaria da votação rápida aparece apagado quando o limite de votos já foi usado.",
+        "No app, a votação rápida abre mais depressa e o botão Votar rápido não fica mais girando ao ser tocado.",
+        "No app, a carta de um jogo sem capa disponível vira na votação rápida, com título e ano."
+      ]
+    },
+    {
+      "id": "v4.0.0",
+      "version": "v4.0.0",
+      "title": "Novidades da v4.0.0",
+      "steps": [],
+      "minor": [
+        "As abas da barra de baixo acendem no instante em que você encosta o dedo e trocam ao soltar; segurar continua abrindo o menu da aba.",
+        "Telas que ainda estão carregando mostram o esqueleto na hora, sem a espera de antes, e o conteúdo aparece sem esmaecer.",
+        "Voltar e abrir abas por links e notificações ficou mais rápido no app.",
+        "No site, as imagens de destaque do clube e do perfil carregam primeiro.",
+        "A busca de jogos e as listas de Lançamentos, Em breve e Melhor avaliados carregam mais rápido.",
+        "Os menus de segurar, as barras de progresso, os anéis da Retrospectiva e as seções que abrem ficaram mais leves no celular.",
+        "As cenas dos temas Bosque Luminoso e Fogueira Cósmica param enquanto um menu ou uma folha está aberta.",
+        "O editor da capa do perfil acompanha o dedo sem engasgar.",
+        "No app, votar dá um toque de vibração mais firme e escolher jogos para uma prateleira também vibra.",
+        "Votar salva o voto em um passo só e já mostra a contagem atualizada.",
+        "O Explorar e o feed de amigos abrem mais rápido.",
+        "Os cartões de jogos mostram status e favoritos sem carregar a biblioteca inteira.",
+        "Uma conexão travada deixa de prender a tela: o pedido desiste depois de 15 segundos.",
+        "Na votação rápida, uma carta de trás não aparece mais por cima da carta do topo.",
+        "A votação rápida conta os jogos do mês inteiro: o número não cresce mais a cada voto.",
+        "O número de pendentes da aba Votação acompanha os votos da votação rápida na hora.",
+        "Quando um voto não é salvo, a carta volta para o topo e o aviso diz qual jogo ficou sem voto.",
+        "As cartas da votação rápida deslizam com menos travadas no app e no site.",
+        "O app abre direto na sua conta, sem esperar a internet para mostrar o que já estava salvo.",
+        "A página inicial, a entrada e a retrospectiva do site carregam cerca de um terço menos código.",
+        "As fotos dos jogos aparecem mais rápido ao abrir a galeria e ao passar de uma para a outra."
+      ]
+    },
+    {
+      "id": "v3.8.1",
+      "version": "v3.8.1",
+      "title": "Novidades da v3.8.1",
+      "steps": [],
+      "minor": [
+        "No app, as cartas da votação rápida mostram sempre a frente do jogo, mesmo enquanto a imagem da carta ainda está sendo preparada.",
+        "No app, a votação rápida abre sobre a página do clube, que continua visível ao fundo.",
+        "No app, o trailer toca dentro da página do jogo em vez de abrir o YouTube."
+      ]
+    },
+    {
+      "id": "v3.8.0",
+      "version": "v3.8.0",
+      "title": "Novidades da v3.8.0",
+      "steps": [],
+      "minor": [
+        "No app, as páginas começam a deslizar mais cedo depois do toque.",
+        "No app, trocar de aba pela barra de baixo é imediato.",
+        "No app, as abas dentro das páginas respondem já no toque.",
+        "No app, a barra de baixo continua na aba de onde você abriu a página.",
+        "No app, páginas longas mostram primeiro o topo e montam o resto em partes, sem travar o deslize."
+      ]
+    },
+    {
+      "id": "v3.7.0",
+      "version": "v3.7.0",
+      "title": "Novidades da v3.7.0",
+      "steps": [],
+      "minor": [
+        "Tocar num jogo, perfil ou página abre a tela na hora, já com o título e a capa ou a foto de quem você tocou.",
+        "O conteúdo aparece de uma vez, sem piscar nem empurrar o que já estava na tela.",
+        "Tocar numa notificação abre a página na hora.",
+        "O logo do ícone do app no Android ficou um pouco maior.",
+        "As prateleiras horizontais não piscam mais ao voltar para o começo."
+      ]
+    },
+    {
+      "id": "v3.6.0",
+      "version": "v3.6.0",
+      "title": "Novidades da v3.6.0",
+      "steps": [],
+      "minor": [
+        "No app, a barra de baixo troca de página na hora, e tocar de novo na aba ativa volta ao topo.",
+        "Listas grandes (biblioteca, diário, estante, ranking, notificações, perfil) rolam sem travar no app.",
+        "A busca de jogos responde mais rápido no site e no app.",
+        "O clube abre mais rápido, e trocar de clube não recarrega o resto do app.",
+        "Capas largas ganharam um acabamento de vidro mais leve, no site e no app.",
+        "No site, as abas não ficam mais deslocadas para o lado nem voltam sozinhas para a primeira, e a página não carrega duas vezes."
+      ]
+    },
+    {
+      "id": "v3.5.0",
+      "version": "v3.5.0",
+      "title": "Novidades da v3.5.0",
+      "steps": [],
+      "minor": [
+        "No app, a abertura do baralho da votação rápida e o arrastar das cartas não engasgam mais."
+      ]
+    },
+    {
+      "id": "v3.4.1",
+      "version": "v3.4.1",
+      "title": "Novidades da v3.4.1",
+      "steps": [],
+      "minor": [
+        "No app, as abas Entrar e Criar conta ocupam a largura toda da tela de login."
+      ]
+    },
+    {
+      "id": "v3.4.0",
+      "version": "v3.4.0",
+      "title": "Novidades da v3.4.0",
+      "steps": [],
+      "minor": [
+        "No app, as abas dentro das páginas mostram a aba escolhida enquanto você desliza, sem atraso.",
+        "No app, a barra de abas responde no toque e Buscar abre mais rápido."
+      ]
+    },
+    {
+      "id": "v3.3.0",
+      "version": "v3.3.0",
+      "title": "Novidades da v3.3.0",
+      "steps": [],
+      "minor": [
+        "Tocar em um link, uma aba ou um jogo abre a página na hora; o conteúdo que ainda carrega aparece no lugar certo, sem esperar na página anterior.",
+        "No app, trocar de clube leva direto ao clube, que carrega na própria aba."
+      ]
+    },
+    {
+      "id": "v3.2.0",
+      "version": "v3.2.0",
+      "title": "Novidades da v3.2.0",
+      "steps": [],
+      "minor": [
+        "Menos saltos ao carregar páginas do app.",
+        "Os gêneros preferidos do perfil mostram cinco e têm \"Ver menos\" depois de abertos, como os consoles.",
+        "No modo demonstração, a estante do clube mostra os jogos de cada mês, sem repetir Hades.",
+        "No app, tocar numa aba distante abre direto a aba, sem passar pelas do meio.",
+        "O site guarda o que você já abriu e mostra na hora ao voltar.",
+        "No site, as abas dentro das páginas deslizam acompanhando o dedo e mostram a aba vizinha enquanto você arrasta.",
+        "No app, as abas Início, Clube, Buscar e Biblioteca mudam só pelo toque; arrastar para os lados não troca mais de aba.",
+        "No app, as capas largas ganham o mesmo reflexo do site.",
+        "Em Biblioteca › Jogos, cada situação virou uma prateleira de capas; “Ver tudo” abre a lista inteira, com busca e filtros.",
+        "No app, páginas de jogo e de perfil começam a abrir logo no toque, e trocar de aba ficou mais leve."
+      ]
+    },
+    {
+      "id": "v3.1.0",
+      "version": "v3.1.0",
+      "title": "Novidades da v3.1.0",
+      "steps": [
+        {
+          "eyebrow": "BIBLIOTECA",
+          "title": "Biblioteca em abas: Jogos, Diário e Listas",
+          "body": "A Biblioteca abre direto nos seus jogos, com abas no topo para Diário e Listas. A barra de cima continua lá, com notificações e o seu perfil, e o botão + faz o que a aba pede: adicionar jogo, registrar um jogo ou criar lista.",
+          "highlights": [
+            "Em Jogos, a situação (Jogando, Quero jogar, Favoritos…) fica em etiquetas, como os filtros de Buscar.",
+            "No app, as seções do clube, o Encontro e a Conversa e os modos da Retrospectiva também viraram abas, como no site."
+          ],
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v3.1.0/updates/notes/biblioteca-abas.webp",
+            "alt": "Biblioteca com as abas Jogos, Diário e Listas, as etiquetas de situação e a busca.",
+            "width": 860,
+            "height": 573,
+            "position": "top"
+          }
+        }
+      ],
+      "minor": [
+        "No app, as abas Início, Clube, Buscar e Biblioteca deslizam para os lados com o dedo, e a aba vizinha já aparece durante a troca.",
+        "O app guarda o que você já abriu: voltar a uma aba, um jogo ou um clube mostra o conteúdo na hora, inclusive depois de fechar o app, e ele se atualiza em seguida.",
+        "No app, o botão de voltar usa a cor de destaque do tema, e a página do jogo ganha uma barra no topo ao rolar.",
+        "No app, capas que não são verticais aparecem no mesmo palco com reflexo do site, em todas as telas.",
+        "No app, os cartões de jogo mostram o seu status desde o primeiro carregamento.",
+        "No app, as novidades da versão têm o botão Fechar, como no site.",
+        "No app, os carregamentos só aparecem depois de um instante, pulsam com calma e ocupam o lugar do conteúdo, sem pulos quando ele chega.",
+        "No app, o Início ganhou a barra do topo e não mostra mais a tela de visitante enquanto a conta abre.",
+        "No app, a aba Agora do clube segue a ordem do site, com a retrospectiva, e a presença no encontro vira \"Vou · Alterar\" depois de responder.",
+        "No app, os membros do clube têm o botão de ações visível e os banidos podem ser desbanidos na lista.",
+        "Os clubes aparecem em ordem alfabética também no app.",
+        "Em alta mostra os jogos que mais gente da comunidade mostra no perfil nos últimos dias, atualizado toda madrugada.",
+        "Em Meus consoles, arraste os seus consoles para escolher a ordem em que eles aparecem no seu perfil.",
+        "Os consoles do perfil têm “Ver menos” para recolher a lista depois de abri-la.",
+        "No site, a busca de emojis das reações agora é em português.",
+        "No app, a abertura da votação rápida começa mais rápido e ficou fluida: as cartas chegam e viram sem travar nem pular etapas.",
+        "No site, para mudar a ordem de listas, favoritos, capa do perfil e consoles no celular, toque e segure a alça antes de arrastar.",
+        "No computador, o visualizador de imagens tem botões para ampliar e reduzir."
+      ]
+    },
+    {
+      "id": "v3.0.0",
+      "version": "v3.0.0",
+      "title": "Novidades da v3.0.0",
+      "steps": [
+        {
+          "eyebrow": "VOTAÇÃO",
+          "title": "Coloque um jogo na votação de vários clubes",
+          "body": "Na página do jogo, toque em “Votação” para colocá-lo na votação com o seu voto “Jogaria”. Se você participa de mais de um clube, escolha em quais e veja o resultado de cada um.",
+          "highlights": [
+            "O mesmo caminho vale no menu que abre ao segurar a capa de um jogo.",
+            "Cada clube mostra se o jogo entrou, já estava na votação ou se seus votos “Jogaria” acabaram.",
+            "Com um clube só, o jogo entra direto, e você pode desfazer pelo aviso."
+          ],
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v3.0.0/updates/notes/adicionar-a-votacao-varios-clubes.webp",
+            "alt": "Janela Adicionar à votação com três clubes: um com votos trancados e dois com o jogo adicionado.",
+            "width": 780,
+            "height": 630,
+            "position": "top"
+          }
+        },
+        {
+          "eyebrow": "APP ANDROID",
+          "title": "O app Android foi refeito",
+          "body": "O app agora tem as mesmas telas, regras e temas do site, com gestos e recursos do celular: segure um jogo para abrir a roda de ações, deslize as cartas da votação rápida e compartilhe a retrospectiva como imagem.",
+          "highlights": [
+            "Todos os temas do site, com as mesmas cores, fontes e artes.",
+            "Login com Google e Discord numa janela do próprio celular.",
+            "Fotos enviadas pelo app perdem a localização e os dados da câmera."
+          ],
+          "android": {
+            "body": "Esta versão tem as mesmas telas, regras e temas do site, com gestos e recursos do celular: segure um jogo para abrir a roda de ações, deslize as cartas da votação rápida e compartilhe a retrospectiva como imagem."
+          },
+          "image": {
+            "src": "https://raw.githubusercontent.com/prisma-web/Clube-do-Jogo/v3.0.0/updates/notes/app-android-refeito.webp",
+            "alt": "Início do app Android no tema Ilha Pacífica, com a fileira de lançamentos e a barra de abas.",
+            "width": 860,
+            "height": 438,
+            "position": "top"
+          }
+        }
+      ],
+      "minor": [
+        "O aviso de votos pendentes no Início ficou mais curto e mostra o nome inteiro do clube.",
+        "A votação rápida termina de carregar antes de abrir, e a abertura ficou mais suave.",
+        "Começar a votação rápida pelo Início agora mostra a animação de abertura.",
+        "Com os votos revelados, cada jogo mostra o seu voto e o botão “Ver votos”.",
+        "Anotações saiu da Biblioteca.",
+        "Tocar em qualquer parte de um cartão de lista abre a lista.",
+        "Cada console tem o seu ícone, e os consoles do perfil aparecem em blocos com ícone e nome.",
+        "Fotos enviadas pelo site perdem a localização e os dados da câmera.",
+        "Votos dados na votação rápida também avisam o clube quando um jogo assume a liderança ou atinge o mínimo de votos.",
+        "Horários digitados precisam ter os minutos com dois dígitos, como 7:05 ou 19h30."
+      ]
+    }
+  ]
+}
