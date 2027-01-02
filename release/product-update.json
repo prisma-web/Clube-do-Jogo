@@ -1,0 +1,10 @@
+{
+  "id": "v4.9.2",
+  "version": "v4.9.2",
+  "title": "Novidades da v4.9.2",
+  "steps": [],
+  "minor": [
+    "Quando uma conversa demora demais para carregar, o aviso agora aparece em português e explica o que fazer.",
+    "Quando a conversa do clube demora para responder, o site e o app tentam carregar mais uma vez antes de mostrar o aviso."
+  ]
+}
